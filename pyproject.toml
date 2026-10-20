@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reflexbot"
+version = "0.1.0"
+description = "Shem/Ark-optimized analog controllers that learn reflexes for a simulated 2D robot (CS 349H project)"
+readme = "README.md"
+requires-python = ">=3.11"
+# Versions follow Ark's requirement.txt (CPU build of jax, so it runs on a Mac),
+# except jax 0.7.2 instead of 0.7.0: 0.7.0 aborted at interpreter exit
+# ("corrupted size vs. prev_size") after reverse-mode gradients through diffrax.
+dependencies = [
+    "jax==0.7.2",
+    "diffrax==0.7.0",
+    "equinox==0.13.0",
+    "jaxtyping==0.3.2",
+    "lineax",
+    "optax==0.2.5",
+    "numpy>=2.0",
+    "scipy",
+    "sympy==1.14.0",
+    "networkx",
+    "matplotlib",
+    "PySMT==0.9.6",
+    "graphviz",
+    "tqdm",
+    # Ark + Shem (Wang & Achour), pinned to a known-good commit.
+    "ark @ git+https://github.com/WangYuNeng/Ark.git@b7c92449685b4e4be2abc4f50157dd766304ccf2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
