@@ -72,7 +72,7 @@ def estimate(run) -> float:
         return 3.0
     sde_train = cfg.train_hw.noise_std > 0
     sde_eval = cfg.eval_hw.noise_std > 0
-    steps = 0 if cfg.params_from else cfg.train.steps
+    steps = 0 if (cfg.params_from and not cfg.train.finetune) else cfg.train.steps
     return (steps * (COST["step_sde"] if sde_train else COST["step_ode"])
             + (COST["eval_sde"] if sde_eval else COST["eval_ode"]) * (1 if steps == 0 else 2))
 

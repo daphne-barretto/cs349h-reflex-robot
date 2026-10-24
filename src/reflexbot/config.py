@@ -67,6 +67,7 @@ class TrainCfg:
     gumbel_temp_end: float = 0.1
     hard_from: float = 1.0           # fraction of the steps after which few-bit training uses hard (straight-through) sampling
     warm_sharpness: float = 8.0      # logit sharpness when few-bit logits are initialised from params_from
+    finetune: bool = False           # with params_from: continue training from the loaded parameters (two-stage training)
 
 
 @dataclass(frozen=True)

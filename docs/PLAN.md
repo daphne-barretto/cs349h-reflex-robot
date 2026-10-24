@@ -521,6 +521,133 @@ Cut now (not "by remaining time"): Stage D of rev. 1 (trainable per-cell `τ`, m
 5. **Hand analog timer:** fixed turn direction (one hidden cell) with the val-set grid choosing the rotation band 145°–215°, plus A0w as the no-hidden-cell hand alternative. A direction-aware analog timer is left to training (T2), not hand design.
 6. **Scope:** Stage D (trainable per-cell `τ`, mixed arena) dropped from the plan; C5 (T0 in every cell) is the first thing to reinstate, then T2 (C6).
 
+## Reflex 2: build and first results (Oct 24, evening)
+
+Built the same day as the design (stages 1–2 of section 7 in two commits;
+reflex-1 losses bit-identical, regression test in `tests/test_ledge.py`).
+Everything below is on the committed evaluation sets; selection decisions
+on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
+`docs/results/ledge_results.md`; calibration: `scripts/ledge_calibrate.py`
+→ `docs/results/ledge_calibration.md`.
+
+### Day-1 calibration (design 4.2 gate and the solver step)
+
+* **`dt 0.025` is not converged for this task** (the design's step). Head-on
+  A1 positions differ by 438 mm between `dt 0.025` and `0.0125` and the D1
+  head-on outcome flips; `0.0125` vs `0.00625` agree to 1–45 mm with
+  identical outcomes (the 45 mm is the head-on case, whose reversal
+  timing is a knife edge). **Every ledge config, test and the calibration
+  use `dt 0.0125`** (`sim.n_save 241`), about 2× the design's cost: one
+  hidden cell, batch 32: compile 9 s, **0.17 s per ODE step**, a 300-step
+  run ≈ 60 s plus evaluation.
+* **`latch_len` 0.005 → 0.003.** At 0.005 the latched fall price charged
+  the hand timer 1.4 for a 1.1 cm near miss, so the pre-registered pricing
+  gate failed (1.46× < 1.5×). At 0.003 the gate passes: cheapest degenerate
+  behaviour (park, 4.06) / most expensive hand manoeuvre (A1 +45°, 1.89)
+  = **1.66×**. Pricing table in `ledge_calibration.md`.
+* **Metric rule fixed:** D1's head-on recovery resumes at wheel margin
+  0.092 m while driving away, which the bare `μ_w < 0.10` re-onset test
+  scored `wrong_heading`. The design's own rule ("a new onset needs
+  `μ_w > 0.15` first") is now implemented as hysteresis
+  (`_onsets_hysteresis`, `onset_rearm 0.15`) for both the re-onset check and
+  `n_onsets`.
+
+### Stage A: H1 supported, hand designs selected (59 eval-only runs, `ledge_val_v1`)
+
+| family | best design (val set) | success | falls | note |
+|---|---|---|---|---|
+| D0 memoryless, digital | any | **0.00** | 0 (`k_t 0`, parks) / 1.0 (`k_t 4`, turns into the void) | `k_t 1`: edge-follows at 4–6 mm, heading −21° |
+| A0 motor-τ only, analog | any | **0.00** | 0 / 0.94 (`g0 4, kt0 4`) | parks or edge-follows like D0 |
+| D1 two-state timer, digital | `T_rev 0.6, T_turn 1.6` | **1.00** | 0 | `T_turn 1.2` under-rotates (0.67) |
+| A0w motor self-coupling, no hidden cell | `w_RR 0.95, w_LL 0` | **1.00** (ideal) → 0.74 at 5 % | 0 | `w_RR 0.9`: 1.00 → 0.96 at 5 %; `0.98` parks (latched spin) |
+| A1 hidden-cell timer, analog | `w_hh 0.8, G 8, A 5, B 1.3` | **1.00** (ideal) → 0.95 at 5 % | 0 | all 12 designs ≥ 0.92 ideal; `w_hh 0.9` drops to 0.71–0.73 at 5 % (stalls) |
+
+* **H1 holds exactly as predicted:** without memory the robot parks at the
+  edge (success 0, stalled 1.0) or edge-follows (`wrong_heading`); both
+  timers recover every encounter at every approach angle (0–15°, 15–30°,
+  30–45° bins all 1.00).
+* **A0w is a real no-hidden-cell hand design** (the design's 2.2 fallback):
+  the motor cell's own self-coupling at 0.9–0.95 holds the reversal long
+  enough. It is less robust than A1 at 5 % mismatch (0.74–0.96 vs
+  0.90–0.97) and runs 1 cm from the edge (min wheel margin 1.0–1.1 cm vs
+  2.2 cm for A1), which is the Stage C question.
+* Selected by the pre-registered rule (max success, fewest falls, heading
+  change in 145–215°, smallest `w_hh`): D1 (0.6, 1.6), A0w (0.95, 0),
+  A1 (0.8, 8, 1.3; heading change −154°). The rule selects on ideal
+  hardware; at 5 % the best A1 is `(0.8, 4, 1.6)` at 0.97, within 0.02 of
+  the selected one.
+
+### Stage B: H2 NOT supported with the design's loss; the loophole is "brief reversal + slow circling" (negative result)
+
+`ledge_B` (5 % mismatch, 300 steps, `ledge_v1`, 2048 rollouts per run):
+
+| arm | success per seed | falls | quiet speed | quiet \|ω\| (rad/s) |
+|---|---|---|---|---|
+| T0 (no hidden cell) ×5 | 0.94, 0.00, 0.00, 0.00, 0.89 | 0 | 0.18 | 0.22–0.49 |
+| T1 (one hidden cell) ×5 | 0.00, 0.00, 0.00, 0.28, 0.94 | 0 | 0.18 | 0.26–0.40 |
+| T1, 600 steps ×2 | 0.00, 0.69 | 0 | 0.18 | 0.22–0.38 |
+| T1w (warm start from the selected A1) ×3 | 0.12, 0.00, 0.00 (**from 0.90 at step 0**) | 0 | 0.19 | 0.30–0.45 |
+| T2 (two hidden cells) ×3 | 0.90, 0.91, 0.89 | 0 | 0.18 | 0.26–0.31 |
+
+* **No trained circuit falls** (0/2048 everywhere) and every one reacts to
+  the cliff sensor (the videos show a 0.5 s hard reversal), but 11 of 18
+  runs score `stalled`: after the reversal they never meet the resume
+  criterion (`v ≥ 0.15` and `|ω| ≤ 0.3` for 0.5 s) because they drive in
+  a permanent 0.3–0.5 rad/s circle (quiet turn rate column). **The warm
+  start proves it is the loss, not the optimiser:** from the A1 design
+  (success 0.90, training loss 1.76–1.83) Adam descends to 1.26–1.39 and
+  success 0–0.12. Loss decomposition on 16 val poses (weighted terms):
+
+  | behaviour | total | cruise | turn (gated) | barrier | latch |
+  |---|---|---|---|---|---|
+  | A1 hand design, 5 % | 1.87 | **1.35** | 0.00 | 0.47 | 0.04 |
+  | D1 digital timer (0.6, 1.6) | 1.78 | **1.34** | 0.00 | 0.43 | 0.01 |
+  | T1 seed 0, trained (circles at 0.40 rad/s) | **1.22** | 0.32 | 0.43 | 0.26 | 0.22 |
+  | T1 seed 4, trained (success 0.94, 0.26 rad/s) | 1.74 | 0.48 | 0.13 | 0.49 | 0.64 |
+
+  The correct manoeuvre's cost is the **ungated cruise term during its
+  own reversal and turn** (`v ≈ 0` for ~4 s of 12 s → 1.35), which the
+  design's toy pricing counted but compared only against pure degenerate
+  behaviours. The toy table's "slow circle, no edge: 0.45" row assumed a
+  circle "cannot replace the reflex"; the optimiser found the combination:
+  a 0.5 s reversal (cruise 0.3–0.5) plus a 0.4 rad/s circle whose gated
+  turn cost is only 0.4 (the gate is open for 5 s after each encounter).
+  Reflex 1's Finding 1 (circling) in a new coat, at a lower turn rate.
+* **Mismatch is not the problem:** T1w's step-0 success on `ledge_v1` at
+  5 % is 0.90, i.e. the hand design in the circuit is fine; training
+  degrades it.
+* **Loss tier B5** (val set, 150 steps, 2 seeds; `ledge_results.md`):
+  `w_latch 0` → falls 0.72 / 1.00 (the latch is the fall price, as
+  designed); `w_turn 1` → pure circling at 0.9–1.1 rad/s, never meets an
+  edge (min wheel margin 18–26 cm); `w_turn 10` → 1.00 / 0.00 (seed 1
+  cruises straight at 0.16 rad/s, seed 0 creeps at 0.10 m/s); gate
+  `T_g 2.5` → 0.88 / 0.00; no gate, `w_bl 5` → no better than default.
+  150 steps are too few to separate variants (default itself 0.31 / 0.00
+  there).
+* **Loss tier 2 (`ledge_B5b`, val set, 300 steps, 3 seeds): a stronger
+  turn penalty alone does not work.** `w_turn 10` → 0.31 / 1.00 / 0.91
+  (seed 0 falls 48 %, its loss never settles: 2.7–4.7); `w_turn` 20, 50,
+  100 → **creep on every seed**: 0.05 m/s, no turning, loss flat at 3.1
+  from step 25, success 0 (stalled). The creep is a local minimum far
+  above the hand design's cost at the same weights (A1 costs 1.87 at any
+  `w_turn`, its turn being gated), so this is an optimisation failure, not
+  a loophole: from a random circuit every speed increase is punished
+  (encounters cost barrier and latch, turning away costs `w_turn`) and the
+  coordinated reversal is not reachable by gradient.
+* **Two-stage training fixes it (`ledge_B5c`, val set, 3 seeds).** Stage 1
+  = 150 steps at `w_turn 5` (the circling solutions, every one of which
+  already carries a working reversal reflex), stage 2 = 150 more steps
+  from the stage-1 parameters at a higher `w_turn` (new flag
+  `train.finetune` with `params_from`): `w_turn 20` → **1.00 / 1.00 /
+  0.88**, quiet \|ω\| 0.07–0.25 rad/s, 0 falls; `w_turn 50` → 0.92 / 1.00 /
+  0.00; `w_turn 10` → 0.97 / 0.00 / 0.00. Circling is the stepping stone
+  to the reflex and the turn weight then straightens it. **Decision (val
+  set only): every trained arm is trained in two stages, `w_turn 5 → 20`**
+  (Stage B `ledge_B2`: the existing 300-step runs + 150 steps; Stage C
+  likewise). The two-stage circuits cost about the same as the hand design
+  under the stage-2 loss (1.6–1.9 vs 1.87) and recover faster: a 5 cm
+  reversal and a 100–160° turn, resume in ≈ 3.3 s vs 4.4 s for A1.
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

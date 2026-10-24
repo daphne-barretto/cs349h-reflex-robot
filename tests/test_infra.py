@@ -165,6 +165,12 @@ def test_run_experiment_end_to_end_and_deterministic(tmp_path):
     d = cfg.with_overrides([f"params_from={tmp_path / 'a' / 'params.npz'}", "eval_hw.mismatch_rstd=0"])
     md = run_experiment(d, tmp_path / "d", log=lambda *a: None)
     assert md["params"]["trained"] == m1["params"]["trained"] and md["eval_set"]["n_distinct"] == 3
+    assert len(open(tmp_path / "d" / "history.csv").read().strip().splitlines()) <= 1      # no training steps ran
+    # two-stage training: fine-tune from the loaded parameters ("initial" is the stage-1 result)
+    ft = cfg.with_overrides([f"params_from={tmp_path / 'a' / 'params.npz'}", "train.finetune=true", "train.steps=2"])
+    mf = run_experiment(ft, tmp_path / "f", log=lambda *a: None)
+    assert mf["params"]["initial"] == m1["params"]["trained"] and mf["params"]["trained"] != m1["params"]["trained"]
+    assert len(open(tmp_path / "f" / "history.csv").read().strip().splitlines()) == 3        # header + 2 steps
     # digital hand reflex through the same path
     dig = cfg.with_overrides(["method=digital_turn_away"])
     mg = run_experiment(dig, tmp_path / "g", log=lambda *a: None)
