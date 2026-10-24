@@ -228,13 +228,22 @@ def main(argv=None):
     p.add_argument("--video", action="store_true")
     a = p.parse_args(argv)
     if a.group:
+        import traceback
         jobs = json.loads(Path(a.group).read_text())
+        failed = []
         for j in jobs:
             cfg = RunConfig.from_dict(j["config"])
             if (Path(j["out"]) / "DONE").exists():
                 print(f"skip {j['out']} (DONE)"); continue
             print(f"run  {j['out']}")
-            run_experiment(cfg, j["out"], variant=j.get("variant", ""))
+            try:
+                run_experiment(cfg, j["out"], variant=j.get("variant", ""))
+            except Exception:              # one failing run must not take the rest of the worker's jobs with it
+                failed.append(j["out"]); traceback.print_exc()
+                print(f"FAILED {j['out']}", flush=True)
+        if failed:
+            print(f"{len(failed)} job(s) failed: {failed}")
+            sys.exit(1)
         return
     cfg = RunConfig.load(a.config) if a.config else RunConfig()
     cfg = cfg.with_overrides(a.set + (["video=true"] if a.video else []))

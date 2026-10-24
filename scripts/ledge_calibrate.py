@@ -5,8 +5,9 @@ Measures, on the real simulator rather than the design's numpy toy:
      head-on and +-45 deg approaches: reverse / turn / resume timings, heading change, min wheel margin;
   2. the loss of the hand manoeuvres against the degenerate behaviours the design prices (park, straight
      back-and-forth, edge-follow, fall) and the pre-registered 1.5x gate;
-  3. dt 0.025 vs 0.0125 agreement of the A1 robot path;
-  4. per-step training cost with one hidden cell at dt 0.025, batch 32.
+  3. solver step: A1 robot paths at dt 0.025 vs 0.0125 and 0.0125 vs 0.00625, and the D1 head-on outcome at each
+     (the design asked for 0.025; it is not converged, so every ledge config uses 0.0125);
+  4. per-step training cost with one hidden cell at dt 0.0125, batch 32.
 Writes docs/results/ledge_calibration.md.
 """
 
@@ -107,16 +108,22 @@ def main():
     lines += ["", f"Gate (cheapest degenerate / most expensive hand manoeuvre) = **{gate:.2f}×** (pre-registered threshold 1.5×).", ""]
     terms = {k: float(v) for k, v in ledge_loss_terms(rollout(a1, starts["head-on"], 5_000_000), arena, robot, task).items()}
     lines += ["A1 head-on loss terms (unweighted): " + ", ".join(f"{k} {v:.4f}" for k, v in terms.items()), ""]
-    # 3. dt check
-    sim2 = SimConfig(duration=12.0, dt=0.00625, n_save=241)
-    ctrl2 = build_analog(cfg, HardwareCfg(0.0, 0.0)); rollout2 = make_rollout(ctrl2, arena, robot, sim2)
-    a1b = with_params(ctrl2.model, hand_params_ledge(ctrl2.param_names, cfg.hand))
-    diffs = []
-    for s in starts.values():
-        ra, rb = rollout(a1, s, 5_000_000)["robot"], rollout2(a1b, s, 5_000_000)["robot"]
-        diffs.append(float(jnp.max(jnp.linalg.norm(ra[:, :2] - rb[:, :2], axis=1))))
-    lines += ["## 3. Solver step", "", f"Max position difference between dt 0.0125 and 0.00625 over the three A1 approaches: "
-              f"{', '.join(f'{d * 1000:.2f} mm' for d in diffs)} (design asked for < 1 mm).", ""]
+    # 3. dt check: A1 paths at the design's dt 0.025, the adopted 0.0125 and a 0.00625 reference; D1 head-on outcome at each
+    paths, d1_outcome = {}, {}
+    for dt_ in (0.025, 0.0125, 0.00625):
+        sim_ = SimConfig(duration=12.0, dt=dt_, n_save=241)
+        ctrl_ = build_analog(cfg, HardwareCfg(0.0, 0.0)); roll_ = make_rollout(ctrl_, arena, robot, sim_)
+        a1_ = with_params(ctrl_.model, hand_params_ledge(ctrl_.param_names, cfg.hand))
+        paths[dt_] = {k: roll_(a1_, s, 5_000_000)["robot"] for k, s in starts.items()}
+        d1_ = make_stateful_policy_rollout(cliff_timer_policy(cfg.hand.T_rev, cfg.hand.T_turn), 2, arena, robot, sim_)
+        m_ = ledge_metrics(d1_(starts["head-on"]), arena, robot, task)
+        d1_outcome[dt_] = next(k for k in ("recovered", "fell_first", "stalled", "wrong_heading") if bool(m_[k]))
+    def maxdiff(a, b):
+        return ", ".join(f"{float(jnp.max(jnp.linalg.norm(paths[a][k][:, :2] - paths[b][k][:, :2], axis=1))) * 1000:.2f} mm" for k in starts)
+    lines += ["## 3. Solver step", "",
+              f"Max A1 position difference over the three approaches (head-on / +45 / -45): dt 0.025 vs 0.0125: {maxdiff(0.025, 0.0125)}; "
+              f"dt 0.0125 vs 0.00625: {maxdiff(0.0125, 0.00625)} (design asked for < 1 mm).", "",
+              "D1 head-on outcome: " + ", ".join(f"dt {dt_:g}: {o}" for dt_, o in d1_outcome.items()) + ".", ""]
     # 4. cost
     tcfg = cfg.with_overrides(["ctrl.init=random", "train.steps=3"])
     ctrl_t = build_analog(tcfg, HardwareCfg(0.05, 0.0))

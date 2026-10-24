@@ -445,6 +445,7 @@ episodes (lax.scan): onset when μ_w < 0.10 (geometric); reaction = first v < 0.
     hit and μ_w > 0.02; no new onset within 2 s after resume), fell, stalled (no resume: park, dither, latched spin), wrong_heading (resumed pointing < 100°: edge-
     following, under- or over-rotation, straight back-and-forth); cut (rollout ends first) reported as cut_fraction and excluded; a new onset needs μ_w > 0.15 first
     n_encounters, n_recovered, n_fell, n_stalled, n_wrong_heading, n_reentries (μ_w crossings of 0.10 inside an episode: dithering)
+    [built Oct 24 as `n_onsets` with the hysteresis rule of the next line, so dithering inside the 0.10–0.15 band counts once; see the results section]
 first encounter: outcome, recovery_time, heading_change = ∫ ω dt onset→resume (unwrapped, signed; under-rotation < 90°, over-rotation > 220°), reverse_dist = ∫ relu(−v) dt,
     approach_angle (heading vs the normal of the side hit, deg; binned for F2), t_detect − t_onset (first c > 0.3; negative = early trigger)
 edge_follow_fraction (μ_w < 0.02 and v > 0.1), stall_fraction (|v| < 0.02)
@@ -532,18 +533,22 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 
 ### Day-1 calibration (design 4.2 gate and the solver step)
 
-* **`dt 0.025` is not converged for this task** (the design's step). Head-on
-  A1 positions differ by 438 mm between `dt 0.025` and `0.0125` and the D1
-  head-on outcome flips; `0.0125` vs `0.00625` agree to 1–45 mm with
-  identical outcomes (the 45 mm is the head-on case, whose reversal
-  timing is a knife edge). **Every ledge config, test and the calibration
+* **`dt 0.025` is not converged for this task** (the design's step). A1
+  positions differ by 439 / 31 / 12 mm (head-on / +45° / −45°) between
+  `dt 0.025` and `0.0125`, and under the first metric rule the D1 head-on
+  outcome flipped between the two; `0.0125` vs `0.00625` agree to
+  45 / 5 / 1 mm with identical outcomes (the 45 mm is the head-on case,
+  whose reversal timing is a knife edge). Reproduced by
+  `scripts/ledge_calibrate.py` section 3 (under the final rule D1 head-on
+  is `recovered` at every step size). **Every ledge config, test and the calibration
   use `dt 0.0125`** (`sim.n_save 241`), about 2× the design's cost: one
   hidden cell, batch 32: compile 9 s, **0.17 s per ODE step**, a 300-step
   run ≈ 60 s plus evaluation.
 * **`latch_len` 0.005 → 0.003.** At 0.005 the latched fall price charged
   the hand timer 1.4 for a 1.1 cm near miss, so the pre-registered pricing
   gate failed (1.46× < 1.5×). At 0.003 the gate passes: cheapest degenerate
-  behaviour (park, 4.06) / most expensive hand manoeuvre (A1 +45°, 1.89)
+  behaviour (park, 4.06) / most expensive hand manoeuvre over A1 and D1
+  (D1 head-on, 2.44; A1's worst is +45° at 1.89)
   = **1.66×**. Pricing table in `ledge_calibration.md`.
 * **Metric rule fixed:** D1's head-on recovery resumes at wheel margin
   0.092 m while driving away, which the bare `μ_w < 0.10` re-onset test
@@ -563,7 +568,7 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 
 | family | best design (val set) | success | falls | note |
 |---|---|---|---|---|
-| D0 memoryless, digital | any | **0.00** | 0 (`k_t 0`, parks) / 1.0 (`k_t 4`, turns into the void) | `k_t 1`: edge-follows at 4–6 mm, heading −21° |
+| D0 memoryless, digital | any | **0.00** | 0 (`k_t 0`, parks) / 1.0 (`k_t 4` with `k_r` 2 or 4, turns into the void; `k_r 8` edge-follows) | `k_t 1`: edge-follows at 4–6 mm, heading −21° |
 | A0 motor-τ only, analog | any | **0.00** | 0 / 0.94 (`g0 4, kt0 4`) | parks or edge-follows like D0 |
 | D1 two-state timer, digital | `T_rev 0.6, T_turn 1.6` | **1.00** | 0 | `T_turn 1.2` under-rotates (0.67) |
 | A0w motor self-coupling, no hidden cell | `w_RR 0.95, w_LL 0` | **1.00** (ideal) → 0.74 at 5 % | 0 | `w_RR 0.9`: 1.00 → 0.96 at 5 %; `0.98` parks (latched spin) |
@@ -576,7 +581,8 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 * **A0w is a real no-hidden-cell hand design** (the design's 2.2 fallback):
   the motor cell's own self-coupling at 0.9–0.95 holds the reversal long
   enough. It is less robust than A1 at 5 % mismatch (0.74–0.96 vs
-  0.90–0.97) and runs 1 cm from the edge (min wheel margin 1.0–1.1 cm vs
+  0.88–0.97 for the `w_hh` ≤ 0.85 designs, 0.71–0.73 for `w_hh 0.9`) and
+  runs 1 cm from the edge (min wheel margin 1.0–1.1 cm vs
   2.2 cm for A1), which is the Stage C question.
 * Selected by the pre-registered rule (max success, fewest falls, heading
   change in 145–215°, smallest `w_hh`): D1 (0.6, 1.6), A0w (0.95, 0),
@@ -598,6 +604,7 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 
 * **No trained circuit falls** (0/2048 everywhere) and every one reacts to
   the cliff sensor (the videos show a 0.5 s hard reversal), but 11 of 18
+  (8 of the 15 random-init runs and all 3 warm starts)
   runs score `stalled`: after the reversal they never meet the resume
   criterion (`v ≥ 0.15` and `|ω| ≤ 0.3` for 0.5 s) because they drive in
   a permanent 0.3–0.5 rad/s circle (quiet turn rate column). **The warm
@@ -623,18 +630,20 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 * **Mismatch is not the problem:** T1w's step-0 success on `ledge_v1` at
   5 % is 0.90, i.e. the hand design in the circuit is fine; training
   degrades it.
-* **Loss tier B5** (val set, 150 steps, 2 seeds; `ledge_results.md`):
+* **Loss tier B5** (val set, 150 steps, seeds 0 and 1 in seed order; `ledge_results.md`):
   `w_latch 0` → falls 0.72 / 1.00 (the latch is the fall price, as
-  designed); `w_turn 1` → pure circling at 0.9–1.1 rad/s, never meets an
-  edge (min wheel margin 18–26 cm); `w_turn 10` → 1.00 / 0.00 (seed 1
-  cruises straight at 0.16 rad/s, seed 0 creeps at 0.10 m/s); gate
-  `T_g 2.5` → 0.88 / 0.00; no gate, `w_bl 5` → no better than default.
-  150 steps are too few to separate variants (default itself 0.31 / 0.00
-  there).
+  designed); `w_turn 1` → circling at 0.9–1.1 rad/s that rarely reaches
+  an edge (mean min wheel margin 18–26 cm; seed 1 still falls in 5.5 % of
+  rollouts); `w_turn 10` → 0.00 / 1.00 (seed 0 creeps at 0.10 m/s, seed 1
+  cruises straight at 0.16 rad/s); gate `T_g 2.5` → 0.00 / 0.88; no gate,
+  `w_bl 5` → no better than default. 150 steps are too few to separate
+  variants (default itself 0.00 / 0.31 / 0.00 over seeds 0–2; seed 2 was
+  added as the third stage-1 run for the two-stage tier).
 * **Loss tier 2 (`ledge_B5b`, val set, 300 steps, 3 seeds): a stronger
   turn penalty alone does not work.** `w_turn 10` → 0.31 / 1.00 / 0.91
   (seed 0 falls 48 %, its loss never settles: 2.7–4.7); `w_turn` 20, 50,
-  100 → **creep on every seed**: 0.05 m/s, no turning, loss flat at 3.1
+  100 → **creep on every seed**: 0.05–0.07 m/s, little turning (0.03–0.06
+  rad/s; `w_turn 20` seed 1 0.22), loss flat at 3.1
   from step 25, success 0 (stalled). The creep is a local minimum far
   above the hand design's cost at the same weights (A1 costs 1.87 at any
   `w_turn`, its turn being gated), so this is an optimisation failure, not
@@ -653,7 +662,9 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   (Stage B `ledge_B2`: the existing 300-step runs + 150 steps; Stage C
   likewise). The two-stage circuits cost about the same as the hand design
   under the stage-2 loss (1.6–1.9 vs 1.87) and recover faster: a 5 cm
-  reversal and a 100–160° turn, resume in ≈ 3.3 s vs 4.4 s for A1.
+  reversal and a 100–160° turn, resume in 3.1–4.7 s (mean 3.8 s; the
+  Stage B2 runs below: 3.1–3.3 s) vs 4.8 s for the selected A1 and 3.1 s
+  for D1.
 
 ### Stage B, stage 2 (`ledge_B2`: the 300-step runs + 150 steps at `w_turn 20`, `ledge_v1`, 5 % mismatch)
 
@@ -663,15 +674,16 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 | T1 ×5 | 0.87, 0.85, 0.83, 0.93, 0.90 | 0 | 0.19 | 0.05–0.17 | 1.0–1.3 cm |
 | T1w ×3 | 0.89, 0.84, 0.98 | 0 | 0.19 | 0.07–0.13 | 1.1 cm |
 | T2 ×3 | 0.75, 0.91, 0.90 | 0 | 0.19 | 0.05–0.18 | 0.9–1.5 cm |
-| A1 hand design at 5 % (Stage A, val set) | 0.90–0.97 | 0 | 0.20 | 0.00 | 1.7–2.8 cm |
+| A1 hand design at 5 % (Stage A, val set, `w_hh` ≤ 0.85) | 0.88–0.97 | 0 | 0.20 | 0.00 | 1.7–2.8 cm |
 | D1 digital timer | 1.00 | 0 | 0.20 | 0.00 | 2.5 cm |
 
 * **H2 as written is not met** (success ≥ 0.9 on ≥ 4 of 5 T1 seeds: 1 of
   5), but the two-stage circuits are **no longer degenerate**: 16 of 16
   runs reverse at the edge, 0 falls in 2048 rollouts each, cruise at
   0.19 m/s with quiet \|ω\| ≤ 0.18 (except T0 seed 3). The residual
-  failures are all `wrong_heading` (0.04–0.17 per run): the trained turn
-  stops at 106–150° from the edge, close to the 100° line, where A1 turns
+  failures are `wrong_heading` (0.02–0.23 per run; T2 seed 0 also stalls
+  on 2 %): the trained turn stops at 106–154° from the edge, close to the
+  100° line, where A1 turns
   154° and D1 118°. The loss has no reason to turn further; the metric's
   100° is the design's choice (open decision 4 listed 90° / 120°).
 * **T0 ≈ T1 (the hidden-cell claim falls, as the design allowed):** the

@@ -36,8 +36,10 @@ A1 head-on loss terms (unweighted): cruise 0.0118, turn_gated 0.0001, fall_hinge
 
 ## 3. Solver step
 
-Max position difference between dt 0.0125 and 0.00625 over the three A1 approaches: 44.61 mm, 4.80 mm, 1.43 mm (design asked for < 1 mm).
+Max A1 position difference over the three approaches (head-on / +45 / -45): dt 0.025 vs 0.0125: 438.84 mm, 31.15 mm, 11.85 mm; dt 0.0125 vs 0.00625: 44.61 mm, 4.80 mm, 1.43 mm (design asked for < 1 mm).
+
+D1 head-on outcome: dt 0.025: recovered, dt 0.0125: recovered, dt 0.00625: recovered.
 
 ## 4. Training cost (one hidden cell, dt 0.0125, batch 32, unpinned)
 
-compile 8.8 s, 0.172 s per step, first losses 11.446; a 300-step run ≈ 60 s.
+compile 9.2 s, 0.185 s per step, first losses 11.446; a 300-step run ≈ 65 s.

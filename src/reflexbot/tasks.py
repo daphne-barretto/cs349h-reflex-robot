@@ -309,7 +309,8 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     the margin above onset_rearm first), fell_first, stalled (no resume),
     wrong_heading.
     A rollout that ends before the window is "cut" (encounter_valid = 0) and
-    does not count. Quiet = far from any edge with
+    does not count; the re-onset window of a resume later than
+    duration - reonset_window is truncated by the end of the rollout. Quiet = far from any edge with
     the gate closed; cruise metrics are measured there.
     """
     mu, v, omega, c, q = ledge_signals(traj, arena, robot, task)

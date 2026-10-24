@@ -159,6 +159,22 @@ TINY = ["sim.duration=3", "sim.n_save=31", "train.steps=3", "train.batch=4", "ev
 
 
 @pytest.mark.slow
+def test_worker_group_continues_past_a_failing_job(tmp_path, capsys):
+    """A worker runs every job of its group even when one raises, and exits non-zero so the sweep reports it."""
+    import json
+    from reflexbot.experiment import main
+    good = RunConfig().with_overrides(TINY + ["name=good"])
+    bad = good.with_overrides(["name=bad", "eval.eval_set=no_such_set"])
+    group = [{"name": "bad", "config": bad.to_dict(), "out": str(tmp_path / "bad"), "variant": "x"},
+             {"name": "good", "config": good.to_dict(), "out": str(tmp_path / "good"), "variant": "x"}]
+    (tmp_path / "g.json").write_text(json.dumps(group))
+    with pytest.raises(SystemExit) as e:
+        main(["--group", str(tmp_path / "g.json")])
+    assert e.value.code == 1 and (tmp_path / "good" / "DONE").exists() and not (tmp_path / "bad" / "DONE").exists()
+    assert "FAILED" in capsys.readouterr().out
+
+
+@pytest.mark.slow
 def test_run_experiment_end_to_end_and_deterministic(tmp_path):
     cfg = RunConfig().with_overrides(TINY + ["name=t"])
     m1 = run_experiment(cfg, tmp_path / "a", log=lambda *a: None)
