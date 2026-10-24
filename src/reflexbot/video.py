@@ -32,6 +32,8 @@ ARENA_H_IN = 4.4
 TRACE_H_IN = 1.6
 MAX_RAY_DRAWN = 0.3       # metres of sensor ray drawn beyond the body (a reading at 0.3 m gap is 0.05)
 STATUS_BAND = 0.32        # metres of space above the arena for the status text
+PANELS = ("initial", "trained", "hand")
+MP4_FPS, GIF_FPS = 20, 10   # GIF frames are all held in RAM (~2 bytes per pixel per frame) and Pillow GIFs are large
 
 
 @dataclass
@@ -43,6 +45,8 @@ class Panel:
 
 def video_sim(sim: SimConfig, fps: int, speed: float = 1.0) -> SimConfig:
     """A SimConfig that saves one state per video frame (speed 1.0 = real time)."""
+    if fps <= 0 or speed <= 0:
+        raise ValueError(f"fps and speed must be positive, got fps={fps}, speed={speed}")
     return replace(sim, n_save=int(round(sim.duration * fps / speed)) + 1)
 
 
@@ -51,12 +55,28 @@ def ffmpeg_available() -> bool:
 
 
 def choose_format(fmt: str = "auto") -> str:
-    """'auto' -> 'mp4' if ffmpeg is installed, else 'gif'."""
+    """'auto' -> 'mp4' if ffmpeg is installed, else 'gif'; 'mp4' requires ffmpeg."""
     if fmt == "auto":
         return "mp4" if ffmpeg_available() else "gif"
     if fmt not in ("mp4", "gif"):
         raise ValueError(f"unknown video format {fmt!r}")
+    if fmt == "mp4" and not ffmpeg_available():
+        raise RuntimeError("ffmpeg is not on the PATH: install it (macOS: brew install ffmpeg) or use gif")
     return fmt
+
+
+def default_fps(out) -> int:
+    """Frames per second by output type: 20 for mp4, 10 for gif."""
+    return GIF_FPS if str(out).lower().endswith(".gif") else MP4_FPS
+
+
+def check_panels(which):
+    """Validate a list of panel names against PANELS."""
+    which = list(which)
+    bad = [w for w in which if w not in PANELS]
+    if bad or not which:
+        raise ValueError(f"panels must be one or more of {PANELS}, got {which}")
+    return which
 
 
 def simulate_panels(controllers, starts, args_seeds, noise_seeds):
@@ -76,22 +96,27 @@ def simulate_panels(controllers, starts, args_seeds, noise_seeds):
 
 
 def _ray_geometry(robot_states, arena: Arena, p: RobotParams):
-    """Start and end points of each drawn sensor ray: two arrays (N, T, S, 2)."""
+    """Start and end points of each drawn sensor ray: two arrays (N, T, S, 2).
+
+    The drawn length is clamped to [0, MAX_RAY_DRAWN]: a body outside the
+    arena (collided robots drive through walls) or overlapping a wall gets a
+    zero-length ray at the sensor, consistent with its saturated reading.
+    """
     x, y, th = robot_states[..., 0], robot_states[..., 1], robot_states[..., 2]
     ang = th[..., None] + np.asarray(p.sensor_angles)
     dist = np.asarray(arena.ray_distance(jnp.asarray(x)[..., None], jnp.asarray(y)[..., None], jnp.asarray(ang)))
     c, s = np.cos(ang), np.sin(ang)
-    r0, r1 = p.radius, np.minimum(dist, p.radius + MAX_RAY_DRAWN)
+    r0, r1 = p.radius, np.clip(dist, p.radius, p.radius + MAX_RAY_DRAWN)
     start = np.stack([x[..., None] + r0 * c, y[..., None] + r0 * s], axis=-1)
     end = np.stack([x[..., None] + r1 * c, y[..., None] + r1 * s], axis=-1)
     return start, end
 
 
 class _FrameSink:
-    """Where rendered RGBA frames go: an ffmpeg process (mp4) or a list of Pillow images (gif)."""
+    """Where rendered RGBA frames go: an ffmpeg process (mp4) or a list of Pillow palette images (gif)."""
 
     def __init__(self, out: Path, width: int, height: int, fps: int):
-        self.out, self.fps, self.frames, self.proc = out, fps, [], None
+        self.out, self.fps, self.frames, self.proc, self.palette = out, fps, [], None, None
         if out.suffix.lower() == ".mp4":
             if not ffmpeg_available():
                 raise RuntimeError("ffmpeg is not on the PATH: install it (macOS: brew install ffmpeg) or write a .gif")
@@ -108,41 +133,65 @@ class _FrameSink:
             self.proc.stdin.write(rgba)
         else:
             from PIL import Image
-            im = Image.frombuffer("RGBA", (rgba.shape[1], rgba.shape[0]), rgba, "raw", "RGBA", 0, 1)
-            self.frames.append(im.convert("RGB").quantize(colors=128))   # palette frames keep memory ~1 MB each
+            im = Image.frombuffer("RGBA", (rgba.shape[1], rgba.shape[0]), rgba, "raw", "RGBA", 0, 1).convert("RGB")
+            if self.palette is None:                 # one palette from the first frame, no dither: small deltas
+                self.palette = im.quantize(colors=128)
+            self.frames.append(im.quantize(palette=self.palette, dither=Image.Dither.NONE))
 
     def close(self):
         if self.proc is not None:
             self.proc.stdin.close()
             err = self.proc.stderr.read().decode(errors="replace")
-            if self.proc.wait() != 0:
-                raise RuntimeError(f"ffmpeg failed: {err.strip()}")
+            rc = self.proc.wait()
+            if rc != 0:
+                raise RuntimeError(f"ffmpeg exited with code {rc}: {err.strip() or '(no stderr output)'}")
         else:
-            self.frames[0].save(self.out, save_all=True, append_images=self.frames[1:],
-                                duration=int(round(1000 / self.fps)), loop=0, optimize=False)
+            # GIF delays live on a 10 ms grid: cumulative rounding keeps the average rate exact.
+            cs = [round(i * 100 / self.fps) for i in range(len(self.frames) + 1)]
+            durations = [10 * (cs[i + 1] - cs[i]) for i in range(len(self.frames))]
+            self.frames[0].save(self.out, save_all=True, append_images=self.frames[1:], duration=durations,
+                                loop=0, optimize=True)
 
 
 def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = RobotParams(),
-                 fps: int = 20, traces: bool = True, title: str | None = None):
+                 fps: int | None = None, traces: bool = True, title: str | None = None,
+                 trace_robot: int | None = None, freeze_collided: bool = True):
     """Write the animation of `panels` (list of Panel) to `out` (.mp4 or .gif). Returns the path.
 
-    The static parts (arena, trace curves, titles) are rasterized once; each
-    frame restores that background and redraws only the moving artists, then
-    the pixels go straight to ffmpeg or Pillow. That is ~10x faster than
-    matplotlib's FuncAnimation.save, which re-renders the whole figure per frame.
+    All panels must share the same time axis (use the same video_sim). The
+    trace strip and the status readout follow `trace_robot` (default: the
+    robot that sees walls most across the panels), drawn with a black edge.
+    With `freeze_collided` a robot stays where it first touched a wall and
+    turns solid red (the simulator itself has no contact and drives on).
+    The static parts are rasterized once; each frame restores that
+    background and redraws only the moving artists, then the pixels go to
+    ffmpeg or Pillow (~10x faster than FuncAnimation.save).
     """
+    import matplotlib as mpl
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
     from matplotlib.patches import Circle, Rectangle
-    import matplotlib.pyplot as plt
 
     out = Path(out)
+    fps = default_fps(out) if fps is None else fps
+    if fps <= 0:
+        raise ValueError(f"fps must be positive, got {fps}")
     P = len(panels)
     T = min(len(pn.traj["t"]) for pn in panels)
     N = min(pn.traj["robot"].shape[0] for pn in panels)
+    t_ref = np.asarray(panels[0].traj["t"])[:T]
+    if any(not np.allclose(np.asarray(pn.traj["t"])[:T], t_ref) for pn in panels):
+        raise ValueError("all panels must share the same time axis (simulate them with the same video_sim)")
     L = arena.half_width
-    cmap = plt.get_cmap("tab10" if N <= 10 else "tab20")
-    colors = [cmap(k % cmap.N) for k in range(N)]
+    base = mpl.colormaps["tab10" if N <= 9 else "tab20"]
+    palette = [base(k) for k in range(base.N) if k not in ({3} if N <= 9 else {6, 7})]   # red is reserved for collisions
+    colors = [palette[k % len(palette)] for k in range(N)]
+    if trace_robot is None:   # the robot that comes closest to a wall, summed over panels
+        k0 = int(np.argmax(sum(pn.traj["sensors"][:N, :T].max(axis=(1, 2)) for pn in panels)))
+    else:
+        k0 = int(trace_robot)
+        if not 0 <= k0 < N:
+            raise ValueError(f"trace_robot must be in [0, {N}), got {k0}")
 
     rows = 2 if traces else 1
     fig_h = ARENA_H_IN + (TRACE_H_IN if traces else 0.0) + (0.3 if title else 0.0)
@@ -153,74 +202,84 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
     if title:
         fig.suptitle(title, fontsize=12)
 
-    def animated(artist):
+    def animated(artist, clip=None):
         artist.set_animated(True)       # excluded from the background draw; redrawn per frame
+        if clip is not None:
+            artist.set_clip_path(clip)
         return artist
 
-    # Precompute per-panel geometry and build the artists.
     art = []
     for j, pn in enumerate(panels):
         tr = pn.traj
         rs = tr["robot"][:N, :T]
         clearance = np.minimum(L - np.abs(rs[..., 0]), L - np.abs(rs[..., 1])) - robot.radius
         collided_by = np.minimum.accumulate(clearance, axis=1) < 0.0        # (N, T): collided at or before t
+        first_coll = np.where(collided_by.any(axis=1), collided_by.argmax(axis=1), T - 1)
         ray0, ray1 = _ray_geometry(rs, arena, robot)
+        v, om = body_velocity(np.moveaxis(tr["motor"][:N, :T], -1, 0), robot)   # (N, T) each
         ax = axes[0, j]
-        ax.add_patch(Rectangle((-L, -L), 2 * L, 2 * L, fill=False, lw=2, color="k"))
+        rect = ax.add_patch(Rectangle((-L, -L), 2 * L, 2 * L, fill=False, lw=2, color="k"))
         ax.set_xlim(-L - 0.1, L + 0.1); ax.set_ylim(-L - 0.1, L + STATUS_BAND)
         ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(pn.title, fontsize=11)
-        status = animated(ax.text(-L, L + STATUS_BAND - 0.04, "", va="top", ha="left",
-                                  fontsize=9, family="monospace"))
+        status = animated(ax.text(-L, L + STATUS_BAND - 0.03, "", va="top", ha="left", fontsize=8,
+                                  family="monospace", linespacing=1.3))
         robots = []
         for k in range(N):
             col = colors[k]
-            trail = animated(ax.plot([], [], lw=1.0, color=col, alpha=0.6)[0])
-            body = animated(ax.add_patch(Circle((0, 0), robot.radius, fc=col, ec="k" if k == 0 else col,
-                                                alpha=0.5, lw=1.8 if k == 0 else 1.0)))
-            heading = animated(ax.plot([], [], lw=1.5, color="k")[0])
-            rays = [animated(ax.plot([], [], lw=0.6, color="0.2", solid_capstyle="round")[0])
+            trail = animated(ax.plot([], [], lw=1.0, color=col, alpha=0.6)[0], rect)
+            body = animated(ax.add_patch(Circle((0, 0), robot.radius, fc=col, ec="k" if k == k0 else col,
+                                                alpha=0.5, lw=2.0 if k == k0 else 1.0)), rect)
+            heading = animated(ax.plot([], [], lw=1.5, color="k")[0], rect)
+            rays = [animated(ax.plot([], [], lw=0.6, color="0.2", solid_capstyle="round")[0], rect)
                     for _ in range(ray0.shape[2])]
             robots.append((trail, body, heading, rays))
         cursor = None
         if traces:
             axt = axes[1, j]
             t = tr["t"][:T]
-            s = tr["sensors"][0, :T]
-            m = tr["motor"][0, :T]
-            axt.plot(t, s[:, 0], color="tab:blue", lw=1.2, label="sensor L")
-            axt.plot(t, s[:, 1], color="tab:orange", lw=1.2, label="sensor R")
-            axt.plot(t, m[:, 0], color="tab:green", lw=1.2, ls="--", label="motor L")
-            axt.plot(t, m[:, 1], color="tab:red", lw=1.2, ls="--", label="motor R")
+            s_ = tr["sensors"][k0, :T]
+            m_ = tr["motor"][k0, :T]
+            axt.axhline(0.0, color="0.85", lw=0.6, zorder=0)
+            axt.plot(t, s_[:, 0], color="tab:blue", lw=1.2, label="sensor L")
+            axt.plot(t, s_[:, 1], color="tab:orange", lw=1.2, label="sensor R")
+            axt.plot(t, m_[:, 0], color="tab:green", lw=1.2, ls="--", label="motor L")
+            axt.plot(t, m_[:, 1], color="tab:purple", lw=1.2, ls="--", label="motor R")
+            if collided_by[k0].any():
+                axt.axvline(t[first_coll[k0]], color="red", lw=1.0, ls=":", label="collision")
             axt.set_ylim(-1.05, 1.05); axt.set_xlim(t[0], t[-1])
             axt.set_xlabel("time (s)", fontsize=8); axt.tick_params(labelsize=7)
             axt.set_title("robot with the black edge: sensors (solid), motor commands (dashed)", fontsize=8)
             if j == 0:
-                axt.legend(fontsize=6, loc="lower left", ncol=4, frameon=False)
+                axt.legend(fontsize=6, loc="lower left", ncol=5, frameon=False)
             cursor = animated(axt.axvline(t[0], color="k", lw=0.8))
         art.append(dict(ax=ax, axt=axes[1, j] if traces else None, rs=rs, sens=tr["sensors"][:N, :T],
-                        collided_by=collided_by, ray0=ray0, ray1=ray1, status=status, robots=robots,
-                        cursor=cursor, t=tr["t"][:T]))
+                        collided_by=collided_by, first_coll=first_coll, ray0=ray0, ray1=ray1, v=v, om=om,
+                        status=status, robots=robots, cursor=cursor, t=tr["t"][:T]))
     fig.tight_layout(rect=(0, 0, 1, 0.96) if title else None)
 
     def update(i):
         for a in art:
             t = a["t"][i]
             for k, (trail, body, heading, rays) in enumerate(a["robots"]):
-                x, y, th = a["rs"][k, i]
-                trail.set_data(a["rs"][k, :i + 1, 0], a["rs"][k, :i + 1, 1])
+                hit = bool(a["collided_by"][k, i])
+                jdx = min(i, int(a["first_coll"][k])) if (freeze_collided and hit) else i
+                x, y, th = a["rs"][k, jdx]
+                trail.set_data(a["rs"][k, :jdx + 1, 0], a["rs"][k, :jdx + 1, 1])
                 body.center = (x, y)
-                if a["collided_by"][k, i]:
-                    body.set_facecolor("red"); body.set_edgecolor("k" if k == 0 else "red")
+                if hit:
+                    body.set_facecolor("red"); body.set_edgecolor("k" if k == k0 else "red"); body.set_alpha(1.0)
                 heading.set_data([x, x + robot.radius * np.cos(th)], [y, y + robot.radius * np.sin(th)])
                 for q, ray in enumerate(rays):
-                    reading = float(a["sens"][k, i, q])
-                    ray.set_data([a["ray0"][k, i, q, 0], a["ray1"][k, i, q, 0]],
-                                 [a["ray0"][k, i, q, 1], a["ray1"][k, i, q, 1]])
+                    reading = float(a["sens"][k, jdx, q])
+                    ray.set_data([a["ray0"][k, jdx, q, 0], a["ray1"][k, jdx, q, 0]],
+                                 [a["ray0"][k, jdx, q, 1], a["ray1"][k, jdx, q, 1]])
                     ray.set_linewidth(0.6 + 2.6 * reading)
                     ray.set_alpha(0.2 + 0.8 * reading)
             n_coll = int(a["collided_by"][:, i].sum())
-            a["status"].set_text(f"t = {t:5.2f} s   collided {n_coll}/{len(a['robots'])}")
+            j0 = min(i, int(a["first_coll"][k0])) if (freeze_collided and a["collided_by"][k0, i]) else i
+            a["status"].set_text(f"t = {t:5.2f} s   collided {n_coll}/{len(a['robots'])}\n"
+                                 f"black edge: v {a['v'][k0, j0]:.2f} m/s  w {a['om'][k0, j0]:+.2f} rad/s")
             if a["cursor"] is not None:
                 a["cursor"].set_xdata([t, t])
 
@@ -255,7 +314,7 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
 
 
 def render_controllers(controllers, starts, args_seeds, noise_seeds, out, arena: Arena = Arena(),
-                       robot: RobotParams = RobotParams(), fps: int = 20, traces: bool = True,
+                       robot: RobotParams = RobotParams(), fps: int | None = None, traces: bool = True,
                        title: str | None = None):
     """simulate_panels + render_video in one call. Returns the output path."""
     panels = simulate_panels(controllers, starts, args_seeds, noise_seeds)
@@ -275,14 +334,14 @@ def summarize_panels(panels, arena: Arena = Arena(), robot: RobotParams = RobotP
     return rows
 
 
-def render_run(run_dir, n: int = 6, fps: int = 20, speed: float = 1.0, fmt: str = "auto", traces: bool = True,
-               which=("initial", "trained", "hand"), out=None, log=print):
+def render_run(run_dir, n: int = 6, fps: int | None = None, speed: float = 1.0, fmt: str = "auto",
+               traces: bool = True, which=PANELS, out=None, log=print):
     """Render a run directory written by reflexbot.experiment (config.json + params.npz).
 
     The circuit is rebuilt for the run's evaluation hardware, the saved
     parameters are injected, and the initial circuit, the trained circuit and
     the digital hand reflex drive the first `n` evaluation poses of hardware
-    instance 0 side by side.
+    instance 0 side by side. fps defaults to 20 (mp4) or 10 (gif).
     """
     import time
     from .baselines import turn_away_policy
@@ -292,7 +351,12 @@ def render_run(run_dir, n: int = 6, fps: int = 20, speed: float = 1.0, fmt: str 
     from .evalset import load as load_eval_set
     from .methods import build_analog, sim_config
 
+    which = check_panels(which)
     run_dir = Path(run_dir)
+    out = Path(out) if out else run_dir / f"video.{choose_format(fmt)}"
+    if out.suffix.lower() not in (".mp4", ".gif"):
+        raise ValueError(f"output must end in .mp4 or .gif, got {out.name!r}")
+    fps = default_fps(out) if fps is None else fps
     cfg = RunConfig.load(run_dir / "config.json")
     d = np.load(run_dir / "params.npz")
     trained, names = load_params(run_dir / "params.npz")
@@ -317,9 +381,8 @@ def render_run(run_dir, n: int = 6, fps: int = 20, speed: float = 1.0, fmt: str 
     controllers = [available[w] for w in which]
     t0 = time.time()
     panels = simulate_panels(controllers, starts, chips, noises)
-    out = Path(out) if out else run_dir / f"video.{choose_format(fmt)}"
     title = (f"{run_dir.name}: loss {cfg.task.loss}, eval mismatch {cfg.eval_hw.mismatch_rstd:g}, "
-             f"noise {cfg.eval_hw.noise_std:g}, {speed:g}x speed")
+             f"noise {cfg.eval_hw.noise_std:g}, {speed:g}x speed, arena {2 * arena.half_width:g} m")
     render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title)
     log(f"  video {out} ({out.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f} s)")
     return out

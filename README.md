@@ -39,7 +39,7 @@ git clone https://github.com/daphne-barretto/cs349h-reflex-robot.git
 cd cs349h-reflex-robot
 bash scripts/setup_env.sh          # creates .venv and installs everything (incl. Ark/Shem)
 source .venv/bin/activate
-pytest -q                          # 6 smoke tests, under a minute
+pytest -q                          # 25 tests, about 2 minutes (-m "not slow" skips the end-to-end runs)
 ```
 
 ## Run the first reflex (wall avoidance)
@@ -101,10 +101,15 @@ python scripts/make_video.py runs/<dir> --n 8 --speed 0.5    # more robots, slow
 python scripts/make_video.py runs/<dir> --which trained,hand --fps 30 --format gif
 ```
 
-The run's circuit is rebuilt from `metrics.json` and `params.npz` and
+The run's circuit is rebuilt from the run's config and `params.npz` and
 re-simulated on the run's own evaluation poses and hardware instances.
-For MP4 output install ffmpeg (`brew install ffmpeg` on macOS); without it
-the script writes an animated GIF, which is larger. Videos are git-ignored.
+Collided robots freeze where they touched the wall and turn solid red (the
+simulator has no contact and would drive on); the trace strip follows the
+robot that gets closest to a wall (black edge). For MP4 output install
+ffmpeg (`brew install ffmpeg` on macOS); without it the script writes an
+animated GIF at 10 fps, which is larger and holds every frame in RAM (about
+2 bytes per pixel per frame, so keep GIFs short or use `--which`/`--no-traces`).
+Videos are git-ignored.
 
 ## Layout
 
