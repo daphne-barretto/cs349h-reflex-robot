@@ -59,8 +59,8 @@ def expand(sweep: dict):
                 if "params_from" in spec:
                     ovs.append("params_from=" + spec["params_from"].format(seed=seed))
                 cfg = base.with_overrides(ovs)
-                cell = (cfg.train_hw, cfg.eval_hw, cfg.task, cfg.sim, cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden,
-                        cfg.ctrl.train_bits)
+                cell = (cfg.task_name, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim, cfg.train.lr,
+                        cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params, tuple(cfg.ctrl.w_range))
                 runs.append({"name": name, "variant": vname, "config": cfg,
                              "out": str(Path(sweep["out"]) / name), "cell": cell})
     return runs
@@ -133,10 +133,12 @@ def run_sweep(sweep_path, jobs=None, dry_run=False, log=print):
     return runs
 
 
-SUMMARY_COLUMNS = ["variant", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "n_runs", "collision_rate_mean",
-                   "collision_rate_std", "collision_rate_min", "collision_rate_max", "se_cluster_mean",
-                   "mean_speed_mean_mean", "mean_speed_mean_std", "min_clearance_mean_mean",
-                   "quiet_turn_rate_mean_mean", "cruise_fraction_mean_mean", "near_wall_fraction_mean_mean"]
+SUMMARY_COLUMNS = ["variant", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "n_runs", "failure_rate_mean",
+                   "failure_rate_std", "failure_rate_min", "failure_rate_max", "se_cluster_mean",
+                   "encounter_success_mean", "encounter_success_std", "encounter_stalled_mean",
+                   "encounter_wrong_heading_mean", "mean_speed_mean_mean", "mean_speed_mean_std",
+                   "min_clearance_mean_mean", "min_wheel_clearance_mean_mean", "quiet_turn_rate_mean_mean",
+                   "quiet_speed_mean_mean", "cruise_fraction_mean_mean", "near_wall_fraction_mean_mean"]
 
 
 def group_keys(sweep_dir):

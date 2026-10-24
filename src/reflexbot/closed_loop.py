@@ -15,6 +15,7 @@ descent tunes the controller's physical parameters for a behaviour.
 from dataclasses import dataclass
 
 import diffrax
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import lineax
@@ -75,6 +76,8 @@ def make_rollout(ctrl: CompiledController, arena: Arena = Arena(),
     ts = jnp.linspace(0.0, sim.duration, sim.n_save)
 
     def rollout(model, robot_state0, args_seed, noise_seed=0, gumbel_temp=1.0):
+        if ctrl.config.clip_params and ctrl.config.train_bits == 0:
+            model = eqx.tree_at(lambda m: m.a_trainable, model, ctrl.clip(model.a_trainable))
         args = model.make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel)
         Y0 = jnp.concatenate([jnp.zeros(n_c), jnp.asarray(robot_state0, dtype=float)])
         terms = diffrax.ODETerm(drift(model))

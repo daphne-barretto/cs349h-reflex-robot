@@ -7,12 +7,44 @@ import numpy as np
 import optax
 
 from .arena import Arena
-from .baselines import turn_away_policy
-from .closed_loop import SimConfig, make_policy_rollout, make_rollout
+from .baselines import cliff_memoryless_policy, cliff_timer_policy, turn_away_policy
+from .closed_loop import SimConfig, make_policy_rollout, make_rollout, make_stateful_policy_rollout
 from .config import HardwareCfg, RunConfig
 from .controller import CompiledController, ControllerConfig, build_controller
 from .robot import RobotParams
-from .tasks import wall_avoid_loss, wall_avoid_metrics
+from .tasks import (LEDGE_METRIC_NAMES, METRIC_NAMES, ledge_loss, ledge_metrics, wall_avoid_loss,
+                    wall_avoid_metrics)
+
+
+def arena_robot(cfg: RunConfig):
+    """The arena and robot of a config (the ledge task reads the square's boundary as a floor edge)."""
+    r = cfg.robot
+    return Arena(), RobotParams(sensor_angles=tuple(r.sensor_angles), cliff_sensors=tuple(r.cliff_sensors),
+                                cliff_len=r.cliff_len)
+
+
+def task_of(cfg: RunConfig):
+    return cfg.ledge if cfg.task_name == "ledge" else cfg.task
+
+
+def loss_fn(cfg: RunConfig):
+    return ledge_loss if cfg.task_name == "ledge" else wall_avoid_loss
+
+
+def metrics_fn(cfg: RunConfig):
+    return ledge_metrics if cfg.task_name == "ledge" else wall_avoid_metrics
+
+
+def metric_names(cfg: RunConfig):
+    return LEDGE_METRIC_NAMES if cfg.task_name == "ledge" else METRIC_NAMES
+
+
+def failure_key(cfg: RunConfig):
+    return "fell" if cfg.task_name == "ledge" else "collided"
+
+
+def sens_names(cfg: RunConfig):
+    return ("cliffL", "cliffR") if (cfg.task_name == "ledge" and len(cfg.robot.sensor_angles) == 0) else None
 
 
 def sim_config(cfg: RunConfig) -> SimConfig:
@@ -26,10 +58,44 @@ def build_analog(cfg: RunConfig, hw: HardwareCfg, seed=None, train_bits: int = 0
     digital trainables (used for training only; evaluation always uses the
     analog build with the selected levels injected).
     """
+    _, robot = arena_robot(cfg)
+    init = "random" if cfg.ctrl.init == "hand" else cfg.ctrl.init    # "hand" parameters are injected afterwards
     return build_controller(ControllerConfig(
         n_hidden=cfg.ctrl.n_hidden, mismatch_rstd=hw.mismatch_rstd, noise_std=hw.noise_std,
-        init=cfg.ctrl.init, init_scale=cfg.ctrl.init_scale, turn_away_gain=cfg.ctrl.turn_away_gain,
-        seed=cfg.seed if seed is None else seed, train_bits=train_bits))
+        init=init, init_scale=cfg.ctrl.init_scale, turn_away_gain=cfg.ctrl.turn_away_gain,
+        seed=cfg.seed if seed is None else seed, train_bits=train_bits, clip_params=cfg.ctrl.clip_params,
+        w_range=tuple(cfg.ctrl.w_range)), n_sensors=robot.n_sensors, sens_names=sens_names(cfg))
+
+
+def hand_params_ledge(names, hand) -> np.ndarray:
+    """Parameter vector of a hand-designed analog ledge reflex (design 2.2), by parameter name.
+
+    All kinds: fast stop g = [[-g0 + kt0, -g0 - kt0], [-g0 - kt0, -g0 + kt0]] (rows motorL/R, cols cliffL/R).
+    a0w adds motor self-couplings w_LL, w_RR; a1 adds the hidden latch: cliff -> hidden G, hidden self w_hh,
+    hidden -> motorL -B, hidden -> motorR -A (right wheel reversed longest: a fixed clockwise turn).
+    """
+    v = {n: 0.0 for n in names}
+    def put(key, val):
+        if key not in v:
+            raise KeyError(f"hand design needs parameter {key!r}; the circuit has {names}")
+        v[key] = float(val)
+    put("g[cliffL->motorL]", -hand.g0 + hand.kt0); put("g[cliffR->motorL]", -hand.g0 - hand.kt0)
+    put("g[cliffL->motorR]", -hand.g0 - hand.kt0); put("g[cliffR->motorR]", -hand.g0 + hand.kt0)
+    if hand.kind == "a0w":
+        put("w[motorL->motorL]", hand.w_LL); put("w[motorR->motorR]", hand.w_RR)
+    elif hand.kind == "a1":
+        put("g[cliffL->hidden0]", hand.G); put("g[cliffR->hidden0]", hand.G)
+        put("w[hidden0->hidden0]", hand.w_hh); put("w[hidden0->motorL]", -hand.B); put("w[hidden0->motorR]", -hand.A)
+    elif hand.kind != "a0":
+        raise ValueError(f"unknown hand kind {hand.kind!r}")
+    return np.array([v[n] for n in names])
+
+
+def hand_params_for(cfg: RunConfig, ctrl: CompiledController) -> np.ndarray:
+    """Initial parameters for ctrl.init = "hand"."""
+    if cfg.task_name == "ledge":
+        return hand_params_ledge(ctrl.param_names, cfg.hand)
+    return hand_params(ctrl, cfg.ctrl.turn_away_gain)
 
 
 def gumbel_temperature(cfg: RunConfig, step: int):
@@ -63,11 +129,11 @@ def make_train_fns(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot
     part of few-bit training so the circuit is optimised as it will be read out.
     """
     rollout = make_rollout(ctrl, arena, robot, sim_config(cfg), hard_gumbel=hard_gumbel)
-    task = cfg.task
+    task, loss = task_of(cfg), loss_fn(cfg)
 
     def batch_loss(model, starts, chips, noises, gumbel_temp=1.0):
         def one(r0, s_a, s_n):
-            return wall_avoid_loss(rollout(model, r0, s_a, s_n, gumbel_temp), arena, robot, task)
+            return loss(rollout(model, r0, s_a, s_n, gumbel_temp), arena, robot, task)
         return jnp.mean(jax.vmap(one)(starts, chips, noises))
 
     opt = optax.chain(optax.clip_by_global_norm(cfg.train.clip), optax.adam(cfg.train.lr))
@@ -84,26 +150,42 @@ def make_train_fns(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot
 def make_eval_fn(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot: RobotParams):
     """eval_fn(model, starts, chips, noises) -> (metrics dict of (M,) arrays, trajectories dict of (M, T, ...))."""
     rollout = make_rollout(ctrl, arena, robot, sim_config(cfg))
-    task = cfg.task
+    task, metrics_of = task_of(cfg), metrics_fn(cfg)
 
     @eqx.filter_jit
     def eval_fn(model, starts, chips, noises):
         trajs = jax.vmap(lambda r0, a, n: rollout(model, r0, a, n))(starts, chips, noises)
-        metrics = jax.vmap(lambda tr: wall_avoid_metrics(tr, arena, robot, task))(trajs)
+        metrics = jax.vmap(lambda tr: metrics_of(tr, arena, robot, task))(trajs)
         return metrics, trajs
 
     return eval_fn
 
 
+def digital_policy(cfg: RunConfig):
+    """(policy, n_state) of a digital method, or of the task's reference hand policy for an analog run."""
+    method = cfg.method if cfg.method.startswith("digital") else (
+        "digital_cliff_timer" if cfg.task_name == "ledge" else "digital_turn_away")
+    if method == "digital_turn_away":
+        return turn_away_policy(cfg.hand_gain), 0
+    if method == "digital_cliff_memoryless":
+        return cliff_memoryless_policy(cfg.hand.k_r, cfg.hand.k_t), 0
+    if method == "digital_cliff_timer":
+        return cliff_timer_policy(cfg.hand.T_rev, cfg.hand.T_turn), 2
+    raise ValueError(f"unknown method {method!r}")
+
+
 def make_digital_eval_fn(cfg: RunConfig, arena: Arena, robot: RobotParams):
-    """eval_fn(starts) for the ideal digital turn-away policy (hardware seeds are irrelevant)."""
-    rollout = make_policy_rollout(turn_away_policy(cfg.hand_gain), arena, robot, sim_config(cfg))
-    task = cfg.task
+    """eval_fn(starts) for a digital policy (hardware seeds are irrelevant)."""
+    policy, n_state = digital_policy(cfg)
+    sim = sim_config(cfg)
+    rollout = (make_stateful_policy_rollout(policy, n_state, arena, robot, sim) if n_state > 0
+               else make_policy_rollout(policy, arena, robot, sim))
+    task, metrics_of = task_of(cfg), metrics_fn(cfg)
 
     @jax.jit
     def eval_fn(starts):
         trajs = jax.vmap(rollout)(starts)
-        metrics = jax.vmap(lambda tr: wall_avoid_metrics(tr, arena, robot, task))(trajs)
+        metrics = jax.vmap(lambda tr: metrics_of(tr, arena, robot, task))(trajs)
         return metrics, trajs
 
     return eval_fn

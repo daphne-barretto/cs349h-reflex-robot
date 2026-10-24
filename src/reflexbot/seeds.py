@@ -14,22 +14,31 @@ import jax
 import jax.numpy as jnp
 
 from .arena import Arena
-from .tasks import WallAvoidTask, sample_start_poses
+from .tasks import LedgeTask, WallAvoidTask, sample_poses_ledge, sample_start_poses
 
 TRAIN_SEED_MAX = 900_000
 EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY = 1_000_000, 2_000_000, 20261113
 VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY = 3_000_000, 4_000_000, 20261030
+LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE, LEDGE_EVAL_POSE_KEY = 5_000_000, 6_000_000, 20261210
+LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY = 7_000_000, 8_000_000, 20261120
 
 
 def train_key(seed: int):
     return jax.random.fold_in(jax.random.PRNGKey(seed), 1)
 
 
-def training_batch(seed: int, step: int, batch: int, arena: Arena = Arena(), task: WallAvoidTask = WallAvoidTask()):
+def sample_poses(key, n, arena: Arena, task):
+    """Start poses for a task: WallAvoidTask -> uniform interior; LedgeTask -> approach/random mixture."""
+    if isinstance(task, LedgeTask):
+        return sample_poses_ledge(key, n, arena, task)
+    return sample_start_poses(key, n, arena, task)
+
+
+def training_batch(seed: int, step: int, batch: int, arena: Arena = Arena(), task=WallAvoidTask()):
     """Start poses, hardware-instance seeds and noise seeds for one training step."""
     k = jax.random.fold_in(train_key(seed), step)
     k_start, k_chip, k_noise = jax.random.split(k, 3)
-    starts = sample_start_poses(k_start, batch, arena, task)
+    starts = sample_poses(k_start, batch, arena, task)
     chips = jax.random.randint(k_chip, (batch,), 0, TRAIN_SEED_MAX)
     noises = jax.random.randint(k_noise, (batch,), 0, TRAIN_SEED_MAX)
     return starts, chips, noises

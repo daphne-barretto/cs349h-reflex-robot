@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Optional
 
-from .tasks import WallAvoidTask
+from .tasks import LedgeTask, WallAvoidTask
 
 
 @dataclass(frozen=True)
@@ -23,11 +23,38 @@ class HardwareCfg:
 @dataclass(frozen=True)
 class CtrlCfg:
     n_hidden: int = 0
-    init: str = "random"          # "random" or "turn_away" (the hand reflex built into the circuit)
+    init: str = "random"          # "random", "turn_away" (the hand wall reflex) or "hand" (a HandCfg design, ledge task)
     init_scale: float = 0.1
     turn_away_gain: float = 2.0
     quant_bits: int = 0           # > 0: round the parameters to a b-bit DAC grid over PARAM_RANGE before evaluation
     train_bits: int = 0           # > 0: train b-bit digital parameters with Shem's Gumbel-softmax (levels read out at the end)
+    clip_params: bool = False     # straight-through clip of every trainable to its attribute range (ledge task: on)
+    w_range: tuple = (-10.0, 10.0)   # range of the recurrent couplings (ledge task: (-5, 5))
+
+
+@dataclass(frozen=True)
+class RobotCfg:
+    sensor_angles: tuple = (0.5, -0.5)   # proximity sensors (rad); () for the table
+    cliff_sensors: tuple = ()            # downward cliff sensors, body-frame (forward, lateral) spots (m)
+    cliff_len: float = 0.01
+
+
+@dataclass(frozen=True)
+class HandCfg:
+    """Hand-designed analog ledge reflexes (ctrl.init = "hand"; design section 2.2) and digital baselines."""
+    kind: str = "a1"              # a0 (tau-only map), a0w (motor-cell latch), a1 (hidden-cell latch)
+    g0: float = 10.0              # fast stop: cliff -> both motors, -g0
+    kt0: float = 0.0              # turn-away term on the direct couplings
+    w_hh: float = 0.85            # a1: hidden self-coupling (the timer's pole)
+    G: float = 4.0                # a1: cliff -> hidden pump
+    A: float = 5.0                # a1: hidden -> right motor (strong reverse drive)
+    B: float = 1.3                # a1: hidden -> left motor (weak reverse drive)
+    w_LL: float = 0.0             # a0w: motor self-couplings
+    w_RR: float = 0.0
+    k_r: float = 4.0              # digital memoryless (D0)
+    k_t: float = 1.0
+    T_rev: float = 1.0            # digital timer (D1)
+    T_turn: float = 1.6
 
 
 @dataclass(frozen=True)
@@ -61,13 +88,17 @@ class EvalCfg:
 @dataclass(frozen=True)
 class RunConfig:
     name: str = ""
-    method: str = "analog"               # "analog" (the circuit) or "digital_turn_away" (ideal hand policy)
+    method: str = "analog"               # analog | digital_turn_away | digital_cliff_memoryless | digital_cliff_timer
+    task_name: str = "wall_avoid"        # "wall_avoid" (reflex 1, task section) or "ledge" (reflex 2, ledge section)
     seed: int = 0                        # initial parameters, training batches, training hardware draws
     hand_gain: float = 2.0               # gain of the digital turn-away policy (method digital_turn_away)
     ctrl: CtrlCfg = CtrlCfg()
+    robot: RobotCfg = RobotCfg()
+    hand: HandCfg = HandCfg()
     train_hw: HardwareCfg = HardwareCfg()
     eval_hw: HardwareCfg = HardwareCfg()
     task: WallAvoidTask = WallAvoidTask()
+    ledge: LedgeTask = LedgeTask()
     train: TrainCfg = TrainCfg()
     sim: SimCfg = SimCfg()
     eval: EvalCfg = EvalCfg()
@@ -117,7 +148,12 @@ def _from_dict(cls, d):
     kwargs = {}
     for name, f in known.items():
         if name in d:
-            kwargs[name] = _from_dict(f.type, d[name]) if is_dataclass(f.type) else d[name]
+            v = d[name]
+            if is_dataclass(f.type):
+                v = _from_dict(f.type, v)
+            elif f.type is tuple and isinstance(v, list):      # JSON lists -> tuples (frozen dataclasses are hashed)
+                v = tuple(tuple(x) if isinstance(x, list) else x for x in v)
+            kwargs[name] = v
     return cls(**kwargs)
 
 
@@ -149,6 +185,14 @@ def _coerce(field_obj, raw: str):
         return float(raw)
     if t is str:
         return raw
+    if t is tuple:      # "0.3,0.6" -> (0.3, 0.6); "" -> (); "(0.04,0.08),(0.04,-0.08)" -> pairs
+        raw = raw.strip()
+        if raw in ("", "()"):
+            return ()
+        if "(" in raw:
+            pairs = [p.strip(" ()") for p in raw.replace("),(", ")|(").split("|")]
+            return tuple(tuple(float(x) for x in p.split(",")) for p in pairs)
+        return tuple(float(x) for x in raw.split(","))
     raise ValueError(f"cannot override field {field_obj.name} of type {t}")
 
 

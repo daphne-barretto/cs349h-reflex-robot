@@ -1,5 +1,6 @@
 {
 "name": "wall_avoid_v1",
+"task": "wall_avoid",
 "poses": [
 [
 0.343533382551525,

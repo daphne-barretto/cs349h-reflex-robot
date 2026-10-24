@@ -121,3 +121,108 @@ def test_digital_baselines_run_and_timer_recovers():
     assert not bool(m1["fell"]) and bool(m1["recovered"]), {k: float(v) for k, v in m1.items()}
     assert not bool(m0["recovered"]), {k: float(v) for k, v in m0.items()}        # the memoryless map parks or edge-follows
     assert d1["ctrl"].shape == (241, 2) and float(d1["ctrl"][:, 0].max()) > 0.5   # the latch was pumped
+
+
+# ---------------- stage 2: controller, config, evaluation sets, experiment ----------------
+
+from reflexbot.config import RunConfig
+from reflexbot.controller import ControllerConfig, build_controller
+from reflexbot.evalset import load as load_eval_set, standard_sets
+from reflexbot.experiment import run_experiment
+from reflexbot.methods import arena_robot, build_analog, hand_params_ledge
+from reflexbot.closed_loop import make_rollout
+
+LEDGE_OVS = ["task_name=ledge", "robot.sensor_angles=", "robot.cliff_sensors=(0.04,0.08),(0.04,-0.08)",
+             "eval.eval_set=ledge_v1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "sim.dt=0.025", "sim.n_save=241"]
+TINY = ["sim.duration=3", "sim.n_save=61", "train.steps=3", "train.batch=4", "eval.n_inst=2", "eval.n_pose=3",
+        "eval.save_trajectories=2"]
+
+
+def test_ledge_config_overrides_and_tuples(tmp_path):
+    cfg = RunConfig().with_overrides(LEDGE_OVS + ["ctrl.n_hidden=1", "ctrl.init=hand", "hand.kind=a1", "ledge.approach_dist=0.3,0.6"])
+    assert cfg.robot.sensor_angles == () and cfg.robot.cliff_sensors == ((0.04, 0.08), (0.04, -0.08))
+    assert cfg.ctrl.w_range == (-5.0, 5.0) and cfg.ledge.approach_dist == (0.3, 0.6)
+    cfg.save(tmp_path / "c.json")
+    back = RunConfig.load(tmp_path / "c.json")
+    assert back == cfg and hash(back) == hash(cfg)                  # JSON lists come back as tuples
+    arena, robot = arena_robot(cfg)
+    assert robot.n_sensors == 2 and robot.sensor_angles == () and len(robot.cliff_sensors) == 2
+    assert cfg.config_hash != RunConfig().config_hash
+
+
+def test_ledge_controller_hidden_cell_and_clipping():
+    cfg = RunConfig().with_overrides(LEDGE_OVS + ["ctrl.n_hidden=1", "ctrl.init=hand", "hand.kind=a1"])
+    from reflexbot.config import HardwareCfg
+    ctrl = build_analog(cfg, HardwareCfg(0.05, 0.0))
+    assert ctrl.n_state == 5 and len(ctrl.hidden_idx) == 1 and len(ctrl.sens_idx) == 2
+    names = ctrl.param_names
+    assert "g[cliffL->hidden0]" in names and "w[hidden0->hidden0]" in names and len(names) == 3 * 6
+    p = hand_params_ledge(names, cfg.hand)
+    assert p[names.index("w[hidden0->hidden0]")] == 0.85 and p[names.index("w[hidden0->motorR]")] == -5.0
+    assert p[names.index("g[cliffL->motorL]")] == -10.0 and p[names.index("g[cliffR->motorR]")] == -10.0
+    with pytest.raises(ValueError):
+        hand_params_ledge(names, cfg.hand.__class__(kind="nope"))
+    arena, robot = arena_robot(cfg)
+    from reflexbot.controller import with_params
+    from reflexbot.tasks import LedgeTask, ledge_loss
+    rollout = make_rollout(ctrl, arena, robot, SimConfig(duration=6.0, dt=0.025, n_save=121))
+    model = with_params(ctrl.model, p)
+    tr = rollout(model, jnp.array([0.45, 0.0, 0.0]), 5_000_000)
+    assert jnp.all(jnp.isfinite(tr["robot"])) and tr["ctrl"].shape == (121, 5)
+    assert float(jnp.abs(tr["ctrl"][:, ctrl.hidden_idx[0]]).max()) > 0.1     # the latch was pumped
+    import equinox as eqx
+    g = eqx.filter_grad(lambda m: ledge_loss(rollout(m, jnp.array([0.45, 0.0, 0.0]), 5_000_000), arena, robot, LedgeTask()))(model)
+    ga = g.a_trainable
+    assert jnp.all(jnp.isfinite(ga)) and float(ga[names.index("w[hidden0->hidden0]")]) != 0.0
+    # clip_params: a recurrent coupling of 7 behaves like 5 (the w_range bound) in the dynamics, with a
+    # straight-through gradient; the direct couplings keep the +-10 range
+    k = names.index("w[hidden0->hidden0]")
+    big = with_params(ctrl.model, np.where(np.arange(len(p)) == k, 7.0, p))
+    at5 = with_params(ctrl.model, np.where(np.arange(len(p)) == k, 5.0, p))
+    a, b = rollout(big, jnp.array([0.45, 0.0, 0.0]), 5_000_000), rollout(at5, jnp.array([0.45, 0.0, 0.0]), 5_000_000)
+    assert jnp.allclose(a["robot"], b["robot"], atol=1e-9)
+    assert float(ctrl.clip(jnp.full(len(p), 12.0))[k]) == 5.0 and float(ctrl.clip(jnp.full(len(p), 12.0))[0]) == 10.0
+    gb = eqx.filter_grad(lambda m: ledge_loss(rollout(m, jnp.array([0.45, 0.0, 0.0]), 5_000_000), arena, robot, LedgeTask()))(big)
+    assert float(gb.a_trainable[k]) != 0.0                      # straight-through: the clipped parameter still gets a gradient
+    plain = build_controller(ControllerConfig(mismatch_rstd=0.05, seed=0))
+    assert jnp.array_equal(plain.clip(jnp.full(10, 12.0)), jnp.full(10, 12.0))   # reflex 1: no clipping
+
+
+def test_ledge_eval_sets_committed():
+    for es in standard_sets():
+        committed = load_eval_set(es.name)
+        assert committed.sha256 == es.sha256 and committed.task == es.task
+    big, val = load_eval_set("ledge_v1"), load_eval_set("ledge_val_v1")
+    assert (big.n_inst, big.n_pose, val.n_inst, val.n_pose) == (32, 64, 16, 16) and big.task == "ledge"
+    assert int(big.chip_seeds.min()) == 5_000_000 and int(val.chip_seeds.min()) == 7_000_000
+    assert not set(big.chip_seeds) & set(load_eval_set("wall_avoid_v1").chip_seeds)
+    assert load_eval_set("wall_avoid_v1").task == "wall_avoid"
+
+
+@pytest.mark.slow
+def test_ledge_experiment_end_to_end(tmp_path):
+    base = RunConfig().with_overrides(LEDGE_OVS + TINY)
+    out = {}
+    for name, ovs in [("t1", ["ctrl.n_hidden=1", "name=t1"]),
+                      ("a1", ["ctrl.n_hidden=1", "ctrl.init=hand", "hand.kind=a1", "train.steps=0", "name=a1"]),
+                      ("d0", ["method=digital_cliff_memoryless", "name=d0"]),
+                      ("d1", ["method=digital_cliff_timer", "name=d1"])]:
+        m = run_experiment(base.with_overrides(ovs), tmp_path / name, log=lambda *a: None)
+        out[name] = m
+        assert (tmp_path / name / "DONE").exists() and m["results"]["trained"]["failure"] == "fell"
+        assert "encounter_success" in m["results"]["trained"] and m["results"]["trained"]["n_rollouts"] == 6
+    assert out["a1"]["params"]["trained"]["w[hidden0->hidden0]"] == 0.85
+    assert out["d1"]["eval_set"]["n_distinct"] == 3 and out["t1"]["eval_set"]["n_distinct"] == 6
+    ro = np.load(tmp_path / "t1" / "eval_rollouts.npz")
+    assert "recovered" in ro and ro["fell"].shape == (2, 3)
+
+
+def test_reflex1_regression_reference_losses():
+    """The first three training losses of the Phase 2 primary run (B_random, seed 0) measured before reflex 2 existed."""
+    cfg = RunConfig().with_overrides(["task.loss=barrier", "train.steps=3", "seed=0", "eval.n_inst=1", "eval.n_pose=2"])
+    from reflexbot.experiment import run_experiment as run
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        run(cfg, d, log=lambda *a: None)
+        h = np.loadtxt(f"{d}/history.csv", delimiter=",", skiprows=1)
+    assert np.allclose(h[:, 1], [42.8573, 16.3215, 4.46336], rtol=2e-5), h[:, 1]

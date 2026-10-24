@@ -27,23 +27,22 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .arena import Arena
 from .config import HardwareCfg, RunConfig
 from .controller import dac_grid, digital_levels, init_logits, load_params, quantize_params, with_logits, with_params
 from .evalset import load as load_eval_set
-from .methods import build_analog, gumbel_temperature, make_digital_eval_fn, make_eval_fn, make_train_fns
+from .methods import (arena_robot, build_analog, failure_key, gumbel_temperature, hand_params_for,
+                      make_digital_eval_fn, make_eval_fn, make_train_fns, metric_names, task_of)
 from .plotting import plot_loss, plot_trajectories
-from .robot import RobotParams
 from .seeds import training_batch
 from .summary import summarize_run
-from .tasks import METRIC_NAMES
 
 _CACHE = {}   # (cache key) -> dict(ctrl=..., step=..., eval=...): compiled once per process
 
 
 def _cache_key(cfg: RunConfig, hw: HardwareCfg, kind: str):
     bits = cfg.ctrl.train_bits if kind == "train" else 0
-    return (kind, cfg.ctrl.n_hidden, bits, hw, cfg.sim, cfg.task, cfg.train.lr, cfg.train.clip)
+    return (kind, cfg.task_name, cfg.robot, cfg.ctrl.n_hidden, bits, cfg.ctrl.clip_params, tuple(cfg.ctrl.w_range),
+            hw, cfg.sim, task_of(cfg), cfg.train.lr, cfg.train.clip)
 
 
 def _analog_fns(cfg: RunConfig, hw: HardwareCfg, arena, robot, kind: str):
@@ -78,6 +77,14 @@ def _reshape(metrics, n_inst, n_pose):
     return {k: np.asarray(v).reshape(n_inst, n_pose) for k, v in metrics.items()}
 
 
+def _digital_title(cfg: RunConfig) -> str:
+    if cfg.task_name == "ledge":
+        if cfg.method == "digital_cliff_memoryless":
+            return f"Memoryless cliff reflex, k_r {cfg.hand.k_r:g}, k_t {cfg.hand.k_t:g} (digital)"
+        return f"Digital cliff timer, T_rev {cfg.hand.T_rev:g} s, T_turn {cfg.hand.T_turn:g} s"
+    return f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)"
+
+
 def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     for stale in ("DONE",):
@@ -85,23 +92,26 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     cfg.save(out / "config.json")
     t_start = time.time()
     timing = {}
-    arena, robot = Arena(), RobotParams()
+    arena, robot = arena_robot(cfg)
     es = load_eval_set(cfg.eval.eval_set).subset(cfg.eval.n_inst, cfg.eval.n_pose)
+    if es.task != cfg.task_name:
+        raise ValueError(f"evaluation set {es.name} is for task {es.task!r}, the run is {cfg.task_name!r}")
+    failure = failure_key(cfg)
     starts, chips, noises = (jnp.asarray(a) for a in es.flatten())
-    n_distinct = (es.n_pose if cfg.method == "digital_turn_away"       # the digital policy ignores the hardware
+    n_distinct = (es.n_pose if cfg.method.startswith("digital")       # digital policies ignore the hardware
                   else es.n_distinct(cfg.eval_hw.mismatch_rstd, cfg.eval_hw.noise_std))
     k_save = min(cfg.eval.save_trajectories, es.n_pose)
     results, params, history, trajs_to_plot = {}, {}, [], []
 
-    if cfg.method == "digital_turn_away":
+    if cfg.method.startswith("digital"):
         t0 = time.time()
         metrics, trajs = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses))
         metrics = {k: np.tile(np.asarray(v)[None, :], (es.n_inst, 1)) for k, v in metrics.items()}
         timing["eval"] = time.time() - t0
-        results["trained"] = results["initial"] = summarize_run(metrics, n_distinct)
-        trajs_to_plot.append((f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)",
-                              np.asarray(trajs["robot"][:k_save])))
+        results["trained"] = results["initial"] = summarize_run(metrics, n_distinct, failure)
+        trajs_to_plot.append((_digital_title(cfg), np.asarray(trajs["robot"][:k_save])))
         rollouts = metrics
+        saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
     elif cfg.method == "analog":
         t0 = time.time()
         train = _analog_fns(cfg, cfg.train_hw, arena, robot, "train")
@@ -116,7 +126,8 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             model = with_logits(train["ctrl"].model, fresh.d_trainable)
             init_params = np.asarray(digital_levels(model, bits))     # nearest DAC level to the analog init
         else:
-            init_params = np.asarray(fresh.a_trainable)
+            init_params = (hand_params_for(cfg, train["ctrl"]) if cfg.ctrl.init == "hand"
+                           else np.asarray(fresh.a_trainable))
             model = with_params(train["ctrl"].model, init_params)
 
         if cfg.params_from:
@@ -136,7 +147,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
             t0 = time.time()
             for step in range(cfg.train.steps):
-                b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, cfg.task)
+                b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, task_of(cfg))
                 step_fn = (train["step_hard"] if (bits > 0 and "step_hard" in train
                                                   and step >= cfg.train.hard_from * cfg.train.steps) else train["step"])
                 model, opt_state, loss = step_fn(model, opt_state, b_starts, b_chips, b_noises,
@@ -166,28 +177,28 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                 continue
             metrics, trajs = ev["eval"](with_params(ev["ctrl"].model, p), starts, chips, noises)
             metrics = _reshape(metrics, es.n_inst, es.n_pose)
-            results[label] = summarize_run(metrics, n_distinct)
+            results[label] = summarize_run(metrics, n_distinct, failure)
             rollouts[label] = metrics
             if label == "initial":
                 plots["initial"] = (f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save]))
             else:
-                plots["trained"] = (f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}" if eval_only
+                plots["trained"] = ((f"Hand design {cfg.hand.kind} in the circuit" if cfg.ctrl.init == "hand" else
+                                     f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}") if eval_only
                                     else "Trained (Shem)", np.asarray(trajs["robot"][:k_save]))
                 saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
         trajs_to_plot += [plots[k] for k in ("initial", "trained") if k in plots]
         timing["eval"] = time.time() - t0
         rollouts = rollouts["trained"]
-        # Hand reflex (digital) on the same poses, for the trajectory plot.
+        # The task's digital reference policy on the same poses, for the trajectory plot.
         _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
-        trajs_to_plot.append((f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)",
-                              np.asarray(trajs_d["robot"])))
+        trajs_to_plot.append((_digital_title(cfg), np.asarray(trajs_d["robot"])))
         np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))
         np.savez(out / "trajectories.npz", **saved_trajs)
     else:
         raise ValueError(f"unknown method {cfg.method!r}")
 
     timing["total"] = time.time() - t_start
-    np.savez(out / "eval_rollouts.npz", **{k: rollouts[k] for k in METRIC_NAMES if k in rollouts})
+    np.savez(out / "eval_rollouts.npz", **{k: rollouts[k] for k in metric_names(cfg) if k in rollouts})
     with open(out / "history.csv", "w") as f:
         f.write("step,loss\n" + "".join(f"{s},{l:.6g}\n" for s, l in history))
     plot_trajectories(trajs_to_plot, out / "trajectories.png", arena.half_width, n=k_save)
@@ -203,9 +214,12 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         render_run(out, log=log)
     (out / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
     r = results["trained"]
-    log(f"  [{timing['total']:6.1f}s] {out.name}: collisions {r['n_collided']}/{r['n_rollouts']} "
-        f"({100 * r['collision_rate']:.1f} %), speed {r['mean_speed_mean']:.3f} m/s, "
-        f"min clearance {r['min_clearance_mean']:.3f} m, quiet |omega| {r['quiet_turn_rate_mean']:.3f} rad/s")
+    extra = (f", encounter success {r.get('encounter_success', float('nan')):.3f}, min wheel clearance "
+             f"{r.get('min_wheel_clearance_mean', float('nan')):.3f} m" if cfg.task_name == "ledge" else
+             f", min clearance {r.get('min_clearance_mean', float('nan')):.3f} m, quiet |omega| "
+             f"{r.get('quiet_turn_rate_mean', float('nan')):.3f} rad/s")
+    log(f"  [{timing['total']:6.1f}s] {out.name}: {failure} {r['n_failed']}/{r['n_rollouts']} "
+        f"({100 * r['failure_rate']:.1f} %), speed {r['mean_speed_mean']:.3f} m/s{extra}")
     return m
 
 

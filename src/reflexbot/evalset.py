@@ -16,7 +16,7 @@ import jax
 import numpy as np
 
 from .arena import Arena
-from .tasks import WallAvoidTask, sample_start_poses
+from .tasks import LedgeTask, WallAvoidTask
 
 EVALSET_DIR = Path(__file__).parent / "evalsets"
 
@@ -27,6 +27,7 @@ class EvalSet:
     poses: np.ndarray        # (n_pose, 3)
     chip_seeds: np.ndarray   # (n_inst,)
     noise_seeds: np.ndarray  # (n_inst, n_pose)
+    task: str = "wall_avoid"
 
     @property
     def n_inst(self): return int(self.chip_seeds.shape[0])
@@ -44,7 +45,7 @@ class EvalSet:
     def subset(self, n_inst=None, n_pose=None) -> "EvalSet":
         ni = self.n_inst if n_inst is None else min(n_inst, self.n_inst)
         npo = self.n_pose if n_pose is None else min(n_pose, self.n_pose)
-        return EvalSet(self.name, self.poses[:npo], self.chip_seeds[:ni], self.noise_seeds[:ni, :npo])
+        return EvalSet(self.name, self.poses[:npo], self.chip_seeds[:ni], self.noise_seeds[:ni, :npo], self.task)
 
     def flatten(self):
         """Arrays of length n_inst * n_pose (chip-major) for vmapped rollouts: starts, chips, noises."""
@@ -57,16 +58,17 @@ class EvalSet:
         return self.n_pose if (mismatch_rstd == 0 and noise_std == 0) else self.n_inst * self.n_pose
 
     def to_dict(self):
-        return {"name": self.name, "poses": self.poses.tolist(), "chip_seeds": self.chip_seeds.tolist(),
-                "noise_seeds": self.noise_seeds.tolist()}
+        return {"name": self.name, "task": self.task, "poses": self.poses.tolist(),
+                "chip_seeds": self.chip_seeds.tolist(), "noise_seeds": self.noise_seeds.tolist()}
 
 
 def make_eval_set(name, n_inst, n_pose, pose_key, chip_base, noise_base,
-                  arena: Arena = Arena(), task: WallAvoidTask = WallAvoidTask()) -> EvalSet:
-    poses = np.asarray(sample_start_poses(jax.random.PRNGKey(pose_key), n_pose, arena, task), dtype=float)
+                  arena: Arena = Arena(), task=WallAvoidTask()) -> EvalSet:
+    from .seeds import sample_poses
+    poses = np.asarray(sample_poses(jax.random.PRNGKey(pose_key), n_pose, arena, task), dtype=float)
     chips = chip_base + np.arange(n_inst)
     noises = noise_base + 1000 * np.arange(n_inst)[:, None] + np.arange(n_pose)[None, :]
-    return EvalSet(name, poses, chips, noises)
+    return EvalSet(name, poses, chips, noises, "ledge" if isinstance(task, LedgeTask) else "wall_avoid")
 
 
 def save(es: EvalSet, directory=EVALSET_DIR) -> Path:
@@ -78,14 +80,19 @@ def save(es: EvalSet, directory=EVALSET_DIR) -> Path:
 def load(name: str, directory=EVALSET_DIR) -> EvalSet:
     d = json.loads((Path(directory) / f"{name}.json").read_text())
     return EvalSet(d["name"], np.asarray(d["poses"], dtype=float), np.asarray(d["chip_seeds"]),
-                   np.asarray(d["noise_seeds"]))
+                   np.asarray(d["noise_seeds"]), d.get("task", "wall_avoid"))
 
 
 def standard_sets():
-    from .seeds import (EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE,
-                        VAL_POSE_KEY)
+    from .seeds import (EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY, LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE,
+                        LEDGE_EVAL_POSE_KEY, LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY,
+                        VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY)
     return [make_eval_set("wall_avoid_v1", 64, 32, EVAL_POSE_KEY, EVAL_CHIP_BASE, EVAL_NOISE_BASE),
-            make_eval_set("wall_avoid_val_v1", 16, 16, VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE)]
+            make_eval_set("wall_avoid_val_v1", 16, 16, VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE),
+            make_eval_set("ledge_v1", 32, 64, LEDGE_EVAL_POSE_KEY, LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE,
+                          task=LedgeTask()),
+            make_eval_set("ledge_val_v1", 16, 16, LEDGE_VAL_POSE_KEY, LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE,
+                          task=LedgeTask())]
 
 
 def main():

@@ -7,7 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-CONFIG_COLUMNS = ["method", "seed", "ctrl.init", "ctrl.turn_away_gain", "ctrl.quant_bits", "ctrl.train_bits", "hand_gain", "train_hw.mismatch_rstd",
+CONFIG_COLUMNS = ["method", "task_name", "seed", "ctrl.init", "ctrl.n_hidden", "ctrl.turn_away_gain", "ctrl.quant_bits",
+                  "ctrl.train_bits", "hand_gain", "hand.kind", "hand.w_hh", "hand.G", "hand.A", "hand.B", "hand.g0", "hand.kt0",
+                  "hand.w_LL", "hand.w_RR", "hand.k_r", "hand.k_t", "hand.T_rev", "hand.T_turn", "train_hw.mismatch_rstd",
                   "train_hw.noise_std", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "task.loss", "task.w_cruise",
                   "task.turn_gate", "task.cruise_gated", "task.margin", "train.steps", "params_from"]
 
@@ -23,25 +25,58 @@ def wilson_ci(k: int, n: int, z: float = 1.96):
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-def summarize_run(metrics: dict, n_distinct: int) -> dict:
-    """Summary of per-rollout metrics given as a dict of (n_inst, n_pose) arrays."""
-    coll = np.asarray(metrics["collided"], dtype=float)
+def _ratio_summary(num, den, prefix):
+    """Ratio estimator with per-chip and per-pose cluster SEs (e.g. recovered encounters / valid encounters)."""
+    num, den = np.asarray(num, dtype=float), np.asarray(den, dtype=float)
+    n_inst, n_pose = num.shape
+    tot = den.sum()
+    r = num.sum() / tot if tot > 0 else float("nan")
+    if tot <= 0 or not np.isfinite(r):
+        return {f"{prefix}": r, f"{prefix}_n": int(tot), f"{prefix}_se_cluster": float("nan")}
+    def cluster_se(axis):
+        n = num.sum(axis=axis); d = den.sum(axis=axis); k = len(n)
+        resid = n - r * d
+        return math.sqrt(k / (k - 1) * np.sum(resid ** 2)) / tot if k > 1 else 0.0
+    return {f"{prefix}": float(r), f"{prefix}_n": int(tot),
+            f"{prefix}_se_cluster": float(max(cluster_se(1), cluster_se(0)))}
+
+
+def summarize_run(metrics: dict, n_distinct: int, failure: str = "collided") -> dict:
+    """Summary of per-rollout metrics given as a dict of (n_inst, n_pose) arrays.
+
+    `failure` names the binary failure metric: "collided" (wall avoidance) or
+    "fell" (ledge). Its rate is reported as failure_rate and, for the wall task,
+    also under the historical collision_* names. For the ledge task the
+    per-encounter success (recovered / valid encounters) is added.
+    """
+    coll = np.asarray(metrics[failure], dtype=float)
     n_inst, n_pose = coll.shape
     k, n = int(coll.sum()), coll.size
     per_chip, per_pose = coll.mean(axis=1), coll.mean(axis=0)
     se_chips = per_chip.std(ddof=1) / math.sqrt(n_inst) if n_inst > 1 else 0.0
     se_poses = per_pose.std(ddof=1) / math.sqrt(n_pose) if n_pose > 1 else 0.0
     lo, hi = wilson_ci(round(k * n_distinct / n), n_distinct)
-    out = {"n_rollouts": n, "n_distinct": int(n_distinct), "n_collided": k, "collision_rate": k / n,
-           "collision_ci95_lo": lo, "collision_ci95_hi": hi,
+    out = {"n_rollouts": n, "n_distinct": int(n_distinct), "failure": failure, "n_failed": k, "failure_rate": k / n,
+           "failure_ci95_lo": lo, "failure_ci95_hi": hi,
            "se_chips": float(se_chips), "se_poses": float(se_poses), "se_cluster": float(max(se_chips, se_poses)),
-           "chips_with_zero_collisions": int((per_chip == 0).sum()), "collisions_per_metre":
-               k / max(float(np.asarray(metrics["path_length"]).sum()), 1e-9)}
+           "chips_with_zero_failures": int((per_chip == 0).sum())}
+    if failure == "collided":
+        out.update({"n_collided": k, "collision_rate": k / n, "collision_ci95_lo": lo, "collision_ci95_hi": hi,
+                    "chips_with_zero_collisions": out["chips_with_zero_failures"],
+                    "collisions_per_metre": k / max(float(np.asarray(metrics["path_length"]).sum()), 1e-9)})
+    if "recovered" in metrics:
+        valid = np.asarray(metrics["encounter_valid"], dtype=float)
+        out.update(_ratio_summary(metrics["recovered"], valid, "encounter_success"))
+        for name in ("fell_first", "stalled", "wrong_heading"):
+            out.update(_ratio_summary(metrics[name], valid, f"encounter_{name}"))
+        out["n_encounters_valid"] = int(valid.sum())
+        out["cut_fraction"] = float(1 - valid.sum() / max(np.asarray(metrics["has_encounter"], dtype=float).sum(), 1))
     for name, arr in metrics.items():
-        if name == "collided":
+        if name == failure:
             continue
         a = np.asarray(arr, dtype=float)
-        out[f"{name}_mean"] = float(a.mean())
+        a = a[np.isfinite(a)]
+        out[f"{name}_mean"] = float(a.mean()) if a.size else float("nan")
         out[f"{name}_std"] = float(a.std(ddof=1)) if a.size > 1 else 0.0
     return out
 

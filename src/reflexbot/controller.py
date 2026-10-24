@@ -24,6 +24,7 @@ Hardware nonidealities modelled by Shem:
 from dataclasses import dataclass
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 import numpy as np
 from diffrax import Heun
@@ -59,6 +60,8 @@ class ControllerConfig:
     seed: int = 0                # seed for the initial parameter values
     train_bits: int = 0          # > 0: couplings and biases are b-bit digital trainables (Shem Gumbel-softmax)
     logit_sharpness: float = 2.0 # initial logits = -sharpness * ((level - init) / step)^2
+    clip_params: bool = False    # straight-through clip of every trainable to its attribute range inside make_args
+    w_range: tuple = PARAM_RANGE # range of the recurrent couplings (a separate edge type when it differs from PARAM_RANGE)
 
 
 @dataclass
@@ -70,6 +73,16 @@ class CompiledController:
     n_state: int                # number of controller state variables
     param_names: list           # human-readable name of each analog parameter
     config: ControllerConfig
+    hidden_idx: jnp.ndarray = None   # state indices of the hidden cells (empty without hidden cells)
+    param_lo: jnp.ndarray = None     # per-parameter clip range (used when config.clip_params)
+    param_hi: jnp.ndarray = None
+
+    def clip(self, params):
+        """Straight-through clip of an analog parameter vector to its per-kind range (identity unless clip_params)."""
+        if not self.config.clip_params or self.config.train_bits > 0:
+            return params
+        clipped = jnp.clip(params, self.param_lo, self.param_hi)
+        return params + jax.lax.stop_gradient(clipped - params)
 
 
 def build_spec(cfg: ControllerConfig) -> CDGSpec:
@@ -102,7 +115,18 @@ def build_spec(cfg: ControllerConfig) -> CDGSpec:
     )
     MapE = EdgeType(name="MapE")
     W = EdgeType(name="W", attrs={"attr_def": {"g": coupling_def}})
-    spec.add_cdg_types([Sens, Cell, Act, MapE, W])
+    types = [Sens, Cell, Act, MapE, W]
+    # Recurrent couplings get their own edge type only when their range differs (keeps the default
+    # compile, and therefore every reflex-1 result, bit-identical).
+    if tuple(cfg.w_range) != tuple(PARAM_RANGE) and cfg.train_bits == 0:
+        rec_type = AnalogAttr(tuple(cfg.w_range))
+        rec_def = (AttrDefMismatch(attr_type=rec_type, rstd=cfg.mismatch_rstd) if cfg.mismatch_rstd > 0
+                   else AttrDef(attr_type=rec_type))
+        R = EdgeType(name="R", attrs={"attr_def": {"g": rec_def}})
+        types.append(R)
+    else:
+        R = W
+    spec.add_cdg_types(types)
 
     noise = cfg.noise_std if cfg.noise_std > 0 else None
     spec.add_production_rules([
@@ -110,16 +134,25 @@ def build_spec(cfg: ControllerConfig) -> CDGSpec:
         ProdRule(W, Sens, Cell, SRC, 0),                            # sensors have no own dynamics
         ProdRule(MapE, Cell, Act, DST, DST.act(VAR(SRC))),          # cell -> its output
         ProdRule(MapE, Cell, Cell, SELF, -VAR(SRC) + SRC.mm * SRC.z, noise_exp=noise),  # leak + bias
-        ProdRule(W, Act, Cell, DST, DST.mm * EDGE.g * VAR(SRC)),    # recurrent coupling
+        ProdRule(R, Act, Cell, DST, DST.mm * EDGE.g * VAR(SRC)),    # recurrent coupling
     ])
     return spec
 
 
-def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int = 2) -> CompiledController:
-    """Build the controller graph, compile it with Shem, and return it."""
+def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int = 2,
+                     sens_names=None) -> CompiledController:
+    """Build the controller graph, compile it with Shem, and return it.
+
+    sens_names: names of the sensor inputs (default sensL/sensR for two, sens{i} otherwise);
+    the ledge task uses ("cliffL", "cliffR").
+    """
     spec = build_spec(cfg)
     Sens, Cell, Act = spec.node_type("Sens"), spec.node_type("Cell"), spec.node_type("Act")
     MapE, W = spec.edge_type("MapE"), spec.edge_type("W")
+    try:
+        R = spec.edge_type("R")
+    except Exception:
+        R = W
 
     rng = np.random.default_rng(cfg.seed)
     mgr = TrainableMgr()
@@ -134,7 +167,10 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
 
     n_cells = 2 + cfg.n_hidden
     cell_names = ["motorL", "motorR"] + [f"hidden{i}" for i in range(cfg.n_hidden)]
-    sens_names = ["sensL", "sensR"][:n_sensors] if n_sensors <= 2 else [f"sens{i}" for i in range(n_sensors)]
+    if sens_names is None:
+        sens_names = ["sensL", "sensR"][:n_sensors] if n_sensors <= 2 else [f"sens{i}" for i in range(n_sensors)]
+    sens_names = list(sens_names)
+    assert len(sens_names) == n_sensors, (sens_names, n_sensors)
 
     graph = CDG()
     sens = [Sens() for _ in range(n_sensors)]
@@ -162,7 +198,7 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
                                         init_value("g", i))), s, c)
     for k, a in enumerate(acts):
         for i, c in enumerate(cells):
-            graph.connect(W(g=new_param(f"w[{cell_names[k]}->{cell_names[i]}]",
+            graph.connect(R(g=new_param(f"w[{cell_names[k]}->{cell_names[i]}]",
                                         init_value("w", i))), a, c)
 
     if cfg.train_bits > 0:
@@ -185,7 +221,10 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
     )
     sens_idx = jnp.array([model.node_to_init_state_id(s.name) for s in sens])
     motor_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[:2]])
-    return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg)
+    hidden_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[2:]], dtype=int)
+    lo = jnp.array([cfg.w_range[0] if n.startswith("w[") else PARAM_RANGE[0] for n in names], dtype=float)
+    hi = jnp.array([cfg.w_range[1] if n.startswith("w[") else PARAM_RANGE[1] for n in names], dtype=float)
+    return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg, hidden_idx, lo, hi)
 
 
 def with_params(model: BaseAnalogCkt, params) -> BaseAnalogCkt:
