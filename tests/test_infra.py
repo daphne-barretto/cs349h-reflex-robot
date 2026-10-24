@@ -1,0 +1,175 @@
+"""Tests for the experiment infrastructure: config, seeds, evaluation sets, losses, metrics, runner, summary."""
+
+import json
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from reflexbot.arena import Arena
+from reflexbot.baselines import turn_away_policy
+from reflexbot.closed_loop import SimConfig, make_policy_rollout, make_rollout
+from reflexbot.config import HardwareCfg, RunConfig
+from reflexbot.controller import with_params
+from reflexbot.evalset import load, standard_sets
+from reflexbot.experiment import run_experiment
+from reflexbot.methods import build_analog, hand_params
+from reflexbot.robot import RobotParams
+from reflexbot.seeds import TRAIN_SEED_MAX, training_batch
+from reflexbot.summary import aggregate, paired_collision_delta, summarize_run, wilson_ci
+from reflexbot.sweep import expand
+from reflexbot.tasks import METRIC_NAMES, WallAvoidTask, wall_avoid_loss, wall_avoid_loss_terms, wall_avoid_metrics
+
+SIM = SimConfig(duration=6.0, n_save=61)
+
+
+def test_config_roundtrip_overrides_and_hash(tmp_path):
+    cfg = RunConfig()
+    assert RunConfig.from_dict(json.loads(json.dumps(cfg.to_dict()))) == cfg
+    c2 = cfg.with_overrides(["train.steps=7", "task.loss=legacy", "eval_hw.noise_std=0.05", "video=true", "eval.n_inst=3"])
+    assert c2.train.steps == 7 and c2.task.loss == "legacy" and c2.eval_hw.noise_std == 0.05 and c2.video and c2.eval.n_inst == 3
+    assert c2.config_hash != cfg.config_hash
+    assert cfg.with_overrides(["name=x", "params_from=a/b.npz"]).config_hash == cfg.config_hash
+    with pytest.raises(ValueError):
+        cfg.with_overrides(["train.nope=1"])
+    with pytest.raises(ValueError):
+        RunConfig.from_dict({"train": {"steps": 1, "bogus": 2}})
+    cfg.save(tmp_path / "c.json"); assert RunConfig.load(tmp_path / "c.json") == cfg
+
+
+def test_training_batches_are_step_indexed_and_bounded():
+    s0, c0, n0 = training_batch(0, 5, 8)
+    s1, c1, n1 = training_batch(0, 5, 8)
+    s2, _, _ = training_batch(0, 6, 8)
+    assert jnp.array_equal(s0, s1) and jnp.array_equal(c0, c1) and not jnp.array_equal(s0, s2)
+    assert int(c0.max()) < TRAIN_SEED_MAX and int(n0.max()) < TRAIN_SEED_MAX and s0.shape == (8, 3)
+
+
+def test_eval_sets_committed_and_regenerable():
+    for es in standard_sets():
+        committed = load(es.name)
+        assert committed.sha256 == es.sha256, f"{es.name} on disk differs from a regeneration"
+        assert committed.noise_seeds.shape == (committed.n_inst, committed.n_pose)
+        assert int(committed.chip_seeds.min()) >= 1_000_000          # disjoint from training seeds
+        assert np.all(np.abs(committed.poses[:, :2]) <= 0.7 + 1e-9)
+        starts, chips, noises = committed.subset(2, 3).flatten()
+        assert starts.shape == (6, 3) and chips.tolist() == [committed.chip_seeds[0]] * 3 + [committed.chip_seeds[1]] * 3
+    big, val = load("wall_avoid_v1"), load("wall_avoid_val_v1")
+    assert (big.n_inst, big.n_pose, val.n_inst, val.n_pose) == (64, 32, 16, 16)
+    assert big.n_distinct(0.0, 0.0) == 32 and big.n_distinct(0.0, 0.05) == 2048 and big.n_distinct(0.1, 0.0) == 2048
+    assert not set(big.chip_seeds) & set(val.chip_seeds)
+
+
+def _policy_traj(policy, start=(0.3, -0.2, 0.4)):
+    return make_policy_rollout(policy, sim=SIM)(jnp.array(start))
+
+
+def test_legacy_loss_matches_old_expression():
+    tr = _policy_traj(turn_away_policy(2.0))
+    task = WallAvoidTask(loss="legacy")
+    arena, robot = Arena(), RobotParams()
+    x, y = tr["robot"][:, 0], tr["robot"][:, 1]
+    from reflexbot.robot import body_velocity
+    clearance = arena.wall_distance(x, y) - robot.radius
+    v, omega = jax.vmap(lambda m: body_velocity(m, robot))(tr["motor"])
+    old = (100.0 * jnp.mean(jax.nn.relu(0.05 - clearance) ** 2) + 30.0 * jnp.mean(jax.nn.relu(0.15 - v) ** 2)
+           + 0.1 * jnp.mean(omega ** 2))
+    assert abs(float(wall_avoid_loss(tr, arena, robot, task)) - float(old)) < 1e-12
+
+
+def test_barrier_loss_ranks_behaviours():
+    task = WallAvoidTask(loss="barrier")
+    L = lambda policy: float(wall_avoid_loss(_policy_traj(policy), task=task))
+    gain4, gain2 = L(turn_away_policy(4.0)), L(turn_away_policy(2.0))
+    circler = L(lambda s: jnp.array([0.5, -0.5]))        # spins in place-ish (turns with quiet sensors)
+    slow = L(lambda s: jnp.array([-0.17, -0.17]))        # drives at 0.15 m/s straight into a wall eventually
+    assert gain4 < gain2 < circler and gain2 < slow
+    terms = wall_avoid_loss_terms(_policy_traj(turn_away_policy(2.0)), task=task)
+    assert all(np.isfinite(float(v)) for v in terms.values())
+    with pytest.raises(ValueError):
+        wall_avoid_loss(_policy_traj(turn_away_policy(2.0)), task=WallAvoidTask(loss="nope"))
+
+
+def test_metrics_masking_and_names():
+    tr = _policy_traj(lambda s: jnp.array([0.0, 0.0]), start=(0.8, 0.0, 0.0))   # straight into the right wall
+    m = wall_avoid_metrics(tr)
+    assert set(m) == set(METRIC_NAMES)
+    assert bool(m["collided"]) and float(m["t_first_collision"]) < SIM.duration
+    assert 0 < float(m["path_length"]) < 0.2 * float(m["t_first_collision"]) + 0.05
+    assert float(m["cruise_fraction"]) == 1.0 and float(m["quiet_turn_rate"]) == 0.0
+    safe = wall_avoid_metrics(_policy_traj(turn_away_policy(2.0)))
+    assert not bool(safe["collided"]) and float(safe["t_first_collision"]) == SIM.duration
+
+
+def test_hand_params_and_injection_across_hardware():
+    cfg = RunConfig()
+    ideal = build_analog(cfg, HardwareCfg(0.0, 0.0))
+    mism = build_analog(cfg, HardwareCfg(1e-12, 0.0))
+    hand = build_analog(cfg.with_overrides(["ctrl.init=turn_away", "ctrl.turn_away_gain=3"]), HardwareCfg(0.0, 0.0))
+    assert ideal.param_names == mism.param_names == hand.param_names
+    assert np.allclose(hand_params(ideal, 3.0), np.asarray(hand.model.a_trainable))
+    p = np.asarray(hand.model.a_trainable)
+    a = make_rollout(ideal, sim=SIM)(with_params(ideal.model, p), jnp.array([0.5, 0.2, 0.0]), 123)
+    b = make_rollout(mism, sim=SIM)(with_params(mism.model, p), jnp.array([0.5, 0.2, 0.0]), 123)
+    assert jnp.allclose(a["robot"], b["robot"], atol=1e-8)
+
+
+def test_summary_math():
+    assert wilson_ci(0, 32)[0] == 0.0 and 0.1 < wilson_ci(0, 32)[1] < 0.11
+    coll = np.zeros((4, 8)); coll[0, :] = 1; coll[:, 0] = 1
+    metrics = {"collided": coll, "path_length": np.full((4, 8), 2.0), "mean_speed": np.full((4, 8), 0.2)}
+    s = summarize_run(metrics, 32)
+    assert s["n_collided"] == 11 and abs(s["collision_rate"] - 11 / 32) < 1e-12 and s["se_cluster"] > 0
+    assert s["chips_with_zero_collisions"] == 0 and abs(s["mean_speed_mean"] - 0.2) < 1e-12
+    delta, se = paired_collision_delta(coll, np.zeros_like(coll))
+    assert abs(delta - 11 / 32) < 1e-12 and se > 0
+    rows = [{"variant": "a", "seed": s, "x": v} for s, v in enumerate([1.0, 2.0, 3.0])]
+    agg = aggregate(rows, ["variant"])
+    assert agg[0]["n_runs"] == 3 and agg[0]["x_mean"] == 2.0 and abs(agg[0]["x_std"] - 1.0) < 1e-12
+
+
+def test_sweep_expansion(tmp_path):
+    sweep = {"out": str(tmp_path / "sw"), "seeds": [0, 1], "common": {"train.steps": 3},
+             "variants": {"hand": {"set": {"ctrl.init": "turn_away", "train.steps": 0},
+                                   "grid": {"eval_hw.mismatch_rstd": [0, 0.3], "eval_hw.noise_std": [0, 0.05]},
+                                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}},
+                          "d": {"params_from": "runs/x/trained__s{seed}/params.npz", "seeds": [5]}}}
+    runs = expand(sweep)
+    assert len(runs) == 4 * 2 + 1
+    r = next(r for r in runs if r["name"] == "hand__rstd0.3__noise0.05__s1")
+    assert r["config"].eval_hw.mismatch_rstd == 0.3 and r["config"].train_hw.mismatch_rstd == 0.3
+    assert r["config"].train.steps == 0 and r["config"].seed == 1 and r["config"].ctrl.init == "turn_away"
+    d = next(r for r in runs if r["variant"] == "d")
+    assert d["config"].params_from == "runs/x/trained__s5/params.npz" and d["config"].train.steps == 3
+
+
+TINY = ["sim.duration=3", "sim.n_save=31", "train.steps=3", "train.batch=4", "eval.n_inst=2", "eval.n_pose=3",
+        "eval.save_trajectories=2"]
+
+
+@pytest.mark.slow
+def test_run_experiment_end_to_end_and_deterministic(tmp_path):
+    cfg = RunConfig().with_overrides(TINY + ["name=t"])
+    m1 = run_experiment(cfg, tmp_path / "a", log=lambda *a: None)
+    m2 = run_experiment(cfg, tmp_path / "b", log=lambda *a: None)
+    for f in ("config.json", "metrics.json", "params.npz", "history.csv", "eval_rollouts.npz", "trajectories.png",
+              "loss.png", "DONE"):
+        assert (tmp_path / "a" / f).exists(), f
+    assert m1["results"]["trained"] == m2["results"]["trained"] and m1["params"] == m2["params"]
+    assert m1["eval_set"]["n_distinct"] == 6 and len(m1["results"]["trained"]) > 10
+    ro = np.load(tmp_path / "a" / "eval_rollouts.npz")
+    assert ro["collided"].shape == (2, 3)
+    # (d)-style run: load the trained parameters into an ideal-hardware evaluation.
+    d = cfg.with_overrides([f"params_from={tmp_path / 'a' / 'params.npz'}", "eval_hw.mismatch_rstd=0"])
+    md = run_experiment(d, tmp_path / "d", log=lambda *a: None)
+    assert md["params"]["trained"] == m1["params"]["trained"] and md["eval_set"]["n_distinct"] == 3
+    # digital hand reflex through the same path
+    dig = cfg.with_overrides(["method=digital_turn_away"])
+    mg = run_experiment(dig, tmp_path / "g", log=lambda *a: None)
+    assert mg["results"]["trained"]["n_rollouts"] == 6 and mg["eval_set"]["n_distinct"] == 3
+    # hand reflex in the circuit: zero training steps, initial == trained
+    hand = cfg.with_overrides(["ctrl.init=turn_away", "ctrl.turn_away_gain=3", "train.steps=0"])
+    mh = run_experiment(hand, tmp_path / "h", log=lambda *a: None)
+    assert mh["results"]["initial"] == mh["results"]["trained"] and mh["params"]["initial"] == mh["params"]["trained"]
+    assert mh["params"]["trained"]["g[sensL->motorL]"] == 3.0 and (tmp_path / "h" / "DONE").exists()

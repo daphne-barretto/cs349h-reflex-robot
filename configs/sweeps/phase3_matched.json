@@ -1,0 +1,18 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase3_matched",
+  "seeds": [0, 1, 2],
+  "common": {"task.loss": "barrier", "train.steps": 300, "eval.eval_set": "wall_avoid_v1", "hand_gain": 6.0,
+             "eval_hw.noise_std": 0.0, "train_hw.noise_std": 0.0},
+  "variants": {
+    "trained_margin10": {"set": {"task.margin": 0.10},
+                         "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3, 0.4, 0.5]},
+                         "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}},
+    "trained_blen06":   {"set": {"task.barrier_len": 0.06},
+                         "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3, 0.4, 0.5]},
+                         "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}},
+    "trained_margin15": {"set": {"task.margin": 0.15},
+                         "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3, 0.4, 0.5]},
+                         "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}}
+  }
+}

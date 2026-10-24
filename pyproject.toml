@@ -7,14 +7,20 @@ name = "reflexbot"
 version = "0.1.0"
 description = "Shem/Ark-optimized analog controllers that learn reflexes for a simulated 2D robot (CS 349H project)"
 readme = "README.md"
-requires-python = ">=3.11"
-# Versions follow Ark's requirement.txt (CPU build of jax, so it runs on a Mac),
-# except jax 0.7.2 instead of 0.7.0: 0.7.0 aborted at interpreter exit
-# ("corrupted size vs. prev_size") after reverse-mode gradients through diffrax.
+requires-python = ">=3.11,<3.15"
+# Versions follow Ark's requirement.txt (CPU build of jax, so it runs on an
+# Apple Silicon Mac; jaxlib >= 0.5 has no Intel-Mac wheels), with two exceptions:
+#  * jax 0.7.2 instead of 0.7.0: 0.7.0 aborted at interpreter exit
+#    ("corrupted size vs. prev_size") after reverse-mode gradients through diffrax.
+#  * equinox 0.13.8 instead of 0.13.0: 0.13.0 cannot be imported on Python 3.14
+#    (its dataclass machinery reads __annotations__ from the class dict, which
+#    PEP 649 removed; fixed upstream in 0.13.1). 0.13.8 passes the test suite
+#    on 3.12, 3.13 and 3.14 with every other pin unchanged.
+# Python is capped below 3.15 because jaxlib 0.7.2 ships cp311-cp314 wheels only.
 dependencies = [
     "jax==0.7.2",
     "diffrax==0.7.0",
-    "equinox==0.13.0",
+    "equinox==0.13.8",
     "jaxtyping==0.3.2",
     "lineax",
     "optax==0.2.5",
@@ -36,5 +42,9 @@ dev = ["pytest"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+reflexbot = ["evalsets/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: end-to-end runs (deselect with -m 'not slow')"]

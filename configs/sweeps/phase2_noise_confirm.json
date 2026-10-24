@@ -1,0 +1,8 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase2_noise_confirm",
+  "seeds": [0, 1, 2],
+  "common": {"train.steps": 300, "task.loss": "barrier", "train_hw.mismatch_rstd": 0.05, "train_hw.noise_std": 0.05,
+             "eval_hw.mismatch_rstd": 0.05, "eval_hw.noise_std": 0.05, "eval.eval_set": "wall_avoid_v1"},
+  "variants": {"B_random_noise": {"set": {}}}
+}

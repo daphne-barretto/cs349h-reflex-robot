@@ -6,3 +6,6 @@ runs/
 wandb/
 .DS_Store
 .ipynb_checkpoints/
+*.mp4
+*.gif
+*.webm

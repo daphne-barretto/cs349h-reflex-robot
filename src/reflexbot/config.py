@@ -1,0 +1,154 @@
+"""Run configuration: everything that affects a result, as frozen dataclasses.
+
+A RunConfig round-trips through JSON (config.json in every run directory),
+accepts dotted overrides from the command line ("train.steps=300"), and has
+one content hash (`config_hash`) that ignores only `name` and `params_from`.
+"""
+
+import dataclasses
+import hashlib
+import json
+from dataclasses import dataclass, field, fields, is_dataclass
+from typing import Optional
+
+from .tasks import WallAvoidTask
+
+
+@dataclass(frozen=True)
+class HardwareCfg:
+    mismatch_rstd: float = 0.05   # relative std of device mismatch (0 = ideal)
+    noise_std: float = 0.0        # transient noise std on each cell (0 = none; > 0 makes rollouts SDEs)
+
+
+@dataclass(frozen=True)
+class CtrlCfg:
+    n_hidden: int = 0
+    init: str = "random"          # "random" or "turn_away" (the hand reflex built into the circuit)
+    init_scale: float = 0.1
+    turn_away_gain: float = 2.0
+
+
+@dataclass(frozen=True)
+class TrainCfg:
+    steps: int = 300              # 0 = no training (evaluate the initial circuit)
+    batch: int = 32
+    lr: float = 0.05
+    clip: float = 10.0            # global-norm gradient clip (guards against barrier spikes)
+
+
+@dataclass(frozen=True)
+class SimCfg:
+    duration: float = 12.0
+    dt: float = 0.05
+    tau: float = 0.2
+    n_save: int = 121
+
+
+@dataclass(frozen=True)
+class EvalCfg:
+    eval_set: str = "wall_avoid_v1"      # name of a committed evaluation set (reflexbot/evalsets/)
+    n_inst: Optional[int] = None         # use only the first n hardware instances (tests)
+    n_pose: Optional[int] = None         # use only the first n start poses (tests)
+    save_trajectories: int = 8           # rollouts of instance 0 saved for plots/videos
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    name: str = ""
+    method: str = "analog"               # "analog" (the circuit) or "digital_turn_away" (ideal hand policy)
+    seed: int = 0                        # initial parameters, training batches, training hardware draws
+    hand_gain: float = 2.0               # gain of the digital turn-away policy (method digital_turn_away)
+    ctrl: CtrlCfg = CtrlCfg()
+    train_hw: HardwareCfg = HardwareCfg()
+    eval_hw: HardwareCfg = HardwareCfg()
+    task: WallAvoidTask = WallAvoidTask()
+    train: TrainCfg = TrainCfg()
+    sim: SimCfg = SimCfg()
+    eval: EvalCfg = EvalCfg()
+    params_from: Optional[str] = None    # params.npz of another run: skip training, inject these
+    video: bool = False                  # render video.mp4/.gif of the evaluation rollouts
+
+    @property
+    def config_hash(self) -> str:
+        d = self.to_dict()
+        d.pop("name"); d.pop("params_from")
+        return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
+
+    def to_dict(self) -> dict:
+        return dataclasses.asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "RunConfig":
+        return _from_dict(cls, d)
+
+    def with_overrides(self, overrides) -> "RunConfig":
+        """Apply ["train.steps=300", "task.loss=barrier", ...] (typed by the target field)."""
+        d = self.to_dict()
+        for ov in overrides:
+            key, _, raw = ov.partition("=")
+            if not _ or not key:
+                raise ValueError(f"override must look like a.b=value, got {ov!r}")
+            _set_path(cls_of_path(type(self), key.split(".")), d, key.split("."), raw)
+        return self.from_dict(d)
+
+    def save(self, path):
+        with open(path, "w") as f:
+            json.dump(self.to_dict(), f, indent=2)
+
+    @classmethod
+    def load(cls, path) -> "RunConfig":
+        with open(path) as f:
+            return cls.from_dict(json.load(f))
+
+
+def _from_dict(cls, d):
+    if not is_dataclass(cls):
+        return d
+    known = {f.name: f for f in fields(cls)}
+    unknown = set(d) - set(known)
+    if unknown:
+        raise ValueError(f"unknown field(s) for {cls.__name__}: {sorted(unknown)}")
+    kwargs = {}
+    for name, f in known.items():
+        if name in d:
+            kwargs[name] = _from_dict(f.type, d[name]) if is_dataclass(f.type) else d[name]
+    return cls(**kwargs)
+
+
+def cls_of_path(cls, path):
+    """The field object at a dotted path, for typed overrides."""
+    f = None
+    for part in path:
+        known = {ff.name: ff for ff in fields(cls)}
+        if part not in known:
+            raise ValueError(f"unknown field {'.'.join(path)!r} for {cls.__name__}")
+        f = known[part]
+        cls = f.type if is_dataclass(f.type) else None
+    return f
+
+
+def _coerce(field_obj, raw: str):
+    t = field_obj.type
+    if t is Optional[int] or t is Optional[str]:
+        if raw.lower() in ("none", "null", ""):
+            return None
+        t = int if t is Optional[int] else str
+    if t is bool:
+        if raw.lower() in ("true", "1", "yes"): return True
+        if raw.lower() in ("false", "0", "no"): return False
+        raise ValueError(f"bad bool {raw!r}")
+    if t is int:
+        return int(raw)
+    if t is float:
+        return float(raw)
+    if t is str:
+        return raw
+    raise ValueError(f"cannot override field {field_obj.name} of type {t}")
+
+
+def _set_path(field_obj, d, path, raw):
+    for part in path[:-1]:
+        d = d[part]
+    if is_dataclass(field_obj.type):
+        raise ValueError(f"cannot override a whole section {'.'.join(path)!r}")
+    d[path[-1]] = _coerce(field_obj, raw)

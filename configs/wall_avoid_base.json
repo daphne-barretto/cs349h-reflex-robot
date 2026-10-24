@@ -1,0 +1,63 @@
+{
+  "name": "",
+  "method": "analog",
+  "seed": 0,
+  "hand_gain": 2.0,
+  "ctrl": {
+    "n_hidden": 0,
+    "init": "random",
+    "init_scale": 0.1,
+    "turn_away_gain": 2.0
+  },
+  "train_hw": {
+    "mismatch_rstd": 0.05,
+    "noise_std": 0.0
+  },
+  "eval_hw": {
+    "mismatch_rstd": 0.05,
+    "noise_std": 0.0
+  },
+  "task": {
+    "loss": "barrier",
+    "margin": 0.05,
+    "cruise_speed": 0.2,
+    "w_collision": 100.0,
+    "w_cruise": 100.0,
+    "w_turn": 1.0,
+    "gate_s0": 0.02,
+    "turn_gate": "soft",
+    "cruise_gated": false,
+    "w_barrier": 1.0,
+    "barrier_len": 0.03,
+    "w_spec": 1.0,
+    "spec_gain": 2.0,
+    "legacy_target_speed": 0.15,
+    "legacy_w_progress": 30.0,
+    "legacy_w_turn": 0.1,
+    "start_margin": 0.3,
+    "quiet_threshold": 0.005,
+    "open_clearance": 0.5,
+    "near_wall": 0.15,
+    "cruise_tol": 0.01
+  },
+  "train": {
+    "steps": 300,
+    "batch": 32,
+    "lr": 0.05,
+    "clip": 10.0
+  },
+  "sim": {
+    "duration": 12.0,
+    "dt": 0.05,
+    "tau": 0.2,
+    "n_save": 121
+  },
+  "eval": {
+    "eval_set": "wall_avoid_v1",
+    "n_inst": null,
+    "n_pose": null,
+    "save_trajectories": 8
+  },
+  "params_from": null,
+  "video": false
+}
