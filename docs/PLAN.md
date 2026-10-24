@@ -237,6 +237,62 @@ trained rows (per-seed counts in `docs/results/phase3_robustness.md`):
    WR3→WR4 centrepiece; the Phase 3 result itself is the honest "mismatch
    awareness matters, conservatism matters more" finding for WR3.
 
+### Phase 4: few-bit programming of the parameters (Oct 24)
+
+Programming each coupling conductance and bias current through a b-bit
+converter: a signed two's-complement DAC over the parameter range
+[−10, 10] (2^b levels including 0, step 20/2^b). Evaluation on
+`wall_avoid_v1`; details in `docs/results/phase4_fewbit.md`.
+
+**Post-hoc rounding.** Rounding the analog solution trained at 5 % mismatch:
+
+| bits | 2 | 3 | 4 | 5 | 6 | 8 | analog |
+|---|---|---|---|---|---|---|---|
+| trained analog, rounded, at 5 % mismatch (5 seeds) | 100 % | 0.98 % | 0 % | 0.01 % | 0 % | 0 % | 0 % |
+| same, evaluated at 30 % mismatch | 100 % | 9.2 % | 2.3 % | 4.2 % | 1.4 % | 1.7 % | 1.5 % |
+| hand gain 6 in circuit, rounded, 5 % / 30 % | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| hand gain 2 in circuit, rounded, 5 % / 30 % | 100 / 100 | 0 / 0.6 | 0 / 0.6 | 0 / 2.1 | 0 / 2.1 | 0 / 1.5 | 0 / 1.6 |
+
+Rounding is lossless from 6 bits, erratic at 3–5 bits (the 4-bit circuit
+drives at 0.180 m/s; at 5 bits one seed collides), and fatal at 2 bits,
+where the step of 5 sends every coupling below 2.5 to zero. The gain-6 hand
+circuit survives even 2 bits (6 → 5) and the gain-2 one dies there (2 → 0).
+
+**Training with Shem's digital trainables** (each parameter a choice among
+the DAC levels, Gumbel-softmax relaxation, temperature annealed 1 → 0.1 over
+300 steps, levels read out by argmax; 5 % mismatch during training):
+
+| bits | 2 | 3 | 4 | 6 |
+|---|---|---|---|---|
+| soft sampling, random init: collisions at 5 % / speed | 0.05 % / 0.16 m/s | 0 % / 0.17 | 7.3 % / 0.18 | 0 % but circling (1.2 rad/s, 0.37 m clearance) |
+| straight-through for the last third, random init | 0.05 % / 0.16 | 0 % / 0.17 | 2.8 % / 0.18 | 3.2 % |
+| **warm start from the rounded analog solution + straight-through** | **0 % / 0.193** | **0 % / 0.196** | **0 % / 0.201** | **0 % / 0.198** |
+| the same, evaluated at 30 % mismatch | 0.05 % | 0.24 % | 2.2 % | 1.7 % |
+
+1. **Shem trains working 2-bit circuits where rounding fails completely.**
+   With four levels per parameter (−10, −5, 0, 5) the warm-started circuit
+   has 0 / 2048 collisions on all three seeds at cruise speed (0.193 m/s,
+   0.2 m clearance); rounding the analog solution to 2 bits gives 100 %.
+   At every bit count the warm-started few-bit circuit matches the analog
+   one at 5 % mismatch, and at 30 % mismatch it is within the analog
+   circuit's own 1.5 % (2 bits: 0.05 %, 3 bits: 0.24 %).
+2. **The relaxation alone is not enough.** From a random start the soft
+   Gumbel optimum is not the hard read-out's optimum: the 4-bit circuits
+   wall-hug (clearance 0.03 m, 7 %) and the 6-bit ones circle. Straight-
+   through sampling late in training helps only a little; the warm start
+   (logits peaked at the level nearest each analog parameter, sharpness 8)
+   is what makes it work. The annealed-soft phase then acts as a local
+   search around the rounded solution and the hard phase fixes the
+   train/read-out mismatch.
+3. **Negative result recorded:** the first implementation recompiled the
+   training step at every temperature (a Python float is a static argument
+   under `filter_jit`); the sweep ran 14 min per run and died in LLVM out
+   of memory. Traced scalar now; a test guards it.
+4. **Hardware reading.** A 2-bit DAC per parameter means 10 parameters × 2
+   bits = 20 bits of configuration for the whole reflex, against the
+   ADC/DAC pair plus a processor that a digital controller would need; the
+   digital comparison (PLAN step 5) is still deferred.
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

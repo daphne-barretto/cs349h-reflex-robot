@@ -54,5 +54,21 @@ DAC model: a signed b-bit converter over the parameter range [−10, 10] (two's 
 | Shem b-bit, soft Gumbel, random init | 0.3 | 3 | 3 | 19, 45, 53 | 1.90 | 0.174 | 0.085 | 0.019 |
 | Shem b-bit, soft Gumbel, random init | 0.3 | 4 | 3 | 515, 361, 361 | 20.14 | 0.184 | 0.030 | 0.016 |
 | Shem b-bit, soft Gumbel, random init | 0.3 | 6 | 3 | 51, 143, 32 | 3.68 | 0.185 | 0.344 | 1.184 |
+| Shem b-bit, straight-through last third, random init | 0.05 | 2 | 3 | 0, 0, 3 | 0.05 | 0.157 | 0.121 | 0.025 |
+| Shem b-bit, straight-through last third, random init | 0.05 | 3 | 3 | 0, 0, 0 | 0.00 | 0.173 | 0.088 | 0.016 |
+| Shem b-bit, straight-through last third, random init | 0.05 | 4 | 3 | 2, 84, 84 | 2.77 | 0.181 | 0.035 | 0.018 |
+| Shem b-bit, straight-through last third, random init | 0.05 | 6 | 3 | 71, 126, 0 | 3.21 | 0.175 | 0.299 | 0.796 |
+| Shem b-bit, straight-through last third, random init | 0.3 | 2 | 3 | 17, 2, 134 | 2.49 | 0.162 | 0.121 | 0.107 |
+| Shem b-bit, straight-through last third, random init | 0.3 | 3 | 3 | 19, 45, 53 | 1.90 | 0.174 | 0.085 | 0.019 |
+| Shem b-bit, straight-through last third, random init | 0.3 | 4 | 3 | 225, 361, 361 | 15.42 | 0.183 | 0.035 | 0.015 |
+| Shem b-bit, straight-through last third, random init | 0.3 | 6 | 3 | 256, 276, 53 | 9.52 | 0.176 | 0.278 | 0.789 |
+| Shem b-bit, warm start from analog + straight-through | 0.05 | 2 | 3 | 0, 0, 0 | 0.00 | 0.193 | 0.206 | 0.072 |
+| Shem b-bit, warm start from analog + straight-through | 0.05 | 3 | 3 | 0, 0, 0 | 0.00 | 0.196 | 0.140 | 0.037 |
+| Shem b-bit, warm start from analog + straight-through | 0.05 | 4 | 3 | 0, 0, 0 | 0.00 | 0.201 | 0.102 | 0.040 |
+| Shem b-bit, warm start from analog + straight-through | 0.05 | 6 | 3 | 0, 0, 0 | 0.00 | 0.198 | 0.106 | 0.047 |
+| Shem b-bit, warm start from analog + straight-through | 0.3 | 2 | 3 | 0, 0, 3 | 0.05 | 0.194 | 0.201 | 0.075 |
+| Shem b-bit, warm start from analog + straight-through | 0.3 | 3 | 3 | 0, 13, 2 | 0.24 | 0.196 | 0.137 | 0.040 |
+| Shem b-bit, warm start from analog + straight-through | 0.3 | 4 | 3 | 101, 13, 20 | 2.18 | 0.201 | 0.098 | 0.041 |
+| Shem b-bit, warm start from analog + straight-through | 0.3 | 6 | 3 | 15, 31, 57 | 1.68 | 0.198 | 0.104 | 0.068 |
 
 ![few-bit](phase4_fewbit.png)
