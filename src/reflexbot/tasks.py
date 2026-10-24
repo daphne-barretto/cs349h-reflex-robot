@@ -195,7 +195,7 @@ class LedgeTask:
     w_barrier: float = 2.0
     barrier_len: float = 0.05
     w_latch: float = 20.0          # latched fall indicator (cummax of sigmoid(-mu_w / latch_len)): the primary fall price
-    latch_len: float = 0.005
+    latch_len: float = 0.003       # 0.005 charged the hand timer 1.4 for a 1.1 cm near miss (calibration, Oct 24)
     # start poses (section 1.5)
     approach_fraction: float = 0.75
     approach_dist: tuple = (0.3, 0.6)   # distance of the centre from the approached edge (m)
@@ -212,6 +212,7 @@ class LedgeTask:
     resume_margin: float = 0.02
     reonset_window: float = 2.0
     reonset_margin: float = 0.10
+    onset_rearm: float = 0.15      # a new onset needs the wheel margin above this first (hysteresis, design 4.3)
     quiet_margin: float = 0.25
     edge_follow_margin: float = 0.02
 
@@ -281,6 +282,15 @@ def _first_index(mask, default):
     return jnp.where(jnp.any(mask), jnp.argmax(mask), default)
 
 
+def _onsets_hysteresis(mu, lo, hi):
+    """Onset events with hysteresis: an onset fires when mu < lo while armed; it re-arms only once mu > hi."""
+    def step(armed, m):
+        onset = armed & (m < lo)
+        return jnp.where(onset, False, armed | (m > hi)), onset
+    _, onsets = jax.lax.scan(step, jnp.array(True), mu)
+    return onsets
+
+
 def _held(ok, n):
     """ok[t] has held for the last n steps (inclusive)."""
     cs = jnp.concatenate([jnp.zeros(1), jnp.cumsum(ok.astype(float))])
@@ -296,9 +306,10 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     |omega| <= 0.3) held for resume_hold. Outcome within episode_window of
     onset: recovered (no fall before resume, heading >= heading_ok_deg from
     the outward normal of the side hit, wheel margin > resume_margin at
-    resume, no new onset within reonset_window), fell_first, stalled (no
-    resume), wrong_heading. A rollout that ends before the window is "cut"
-    (encounter_valid = 0) and does not count. Quiet = far from any edge with
+    resume, no new onset within reonset_window; a new onset needs the margin
+    above onset_rearm first), fell_first, stalled (no resume), wrong_heading.
+    A rollout that ends before the window is "cut" (encounter_valid = 0) and
+    does not count. Quiet = far from any edge with
     the gate closed; cruise metrics are measured there.
     """
     mu, v, omega, c, q = ledge_signals(traj, arena, robot, task)
@@ -326,8 +337,9 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     fell_before = fell & (i_fall <= jnp.where(has_resume, i_res, T - 1))
     heading_ok = heading_rel(rs[i_res, 2]) >= jnp.deg2rad(task.heading_ok_deg)
     margin_ok = mu[i_res] > task.resume_margin
+    onsets = _onsets_hysteresis(mu, task.onset_margin, task.onset_rearm)   # a new onset needs mu > onset_rearm first
     re_window = (idx > i_res) & (t <= t[i_res] + task.reonset_window)
-    no_reonset = ~jnp.any(re_window & (mu < task.reonset_margin))
+    no_reonset = ~jnp.any(re_window & onsets & (mu < task.reonset_margin))
     recovered = valid & has_resume & ~fell_before & heading_ok & margin_ok & no_reonset
     fell_first = valid & fell_before
     stalled = valid & ~fell_before & ~has_resume
@@ -336,7 +348,6 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     heading_change = jnp.sum(omega * dt * episode)
     reverse_dist = jnp.sum(jax.nn.relu(-v) * dt * episode)
     i_detect = _first_index(after & (c > 0.3), T - 1)
-    onsets = (mu[1:] < task.onset_margin) & (mu[:-1] >= task.onset_margin) & pre[1:]
     n_pre = jnp.maximum(jnp.sum(pre), 1)
     quiet = pre & (q > 0.5) & (mu > task.quiet_margin)
     n_quiet = jnp.maximum(jnp.sum(quiet), 1)
@@ -349,7 +360,7 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
         "heading_change_deg": jnp.rad2deg(heading_change), "reverse_dist": reverse_dist,
         "approach_angle_deg": jnp.rad2deg(approach_angle),
         "detect_delay": jnp.where(jnp.any(after & (c > 0.3)), t[i_detect] - t[i_on], jnp.nan),
-        "n_onsets": jnp.sum(onsets) + has_onset.astype(float) * 0,
+        "n_onsets": jnp.sum(onsets & pre).astype(float),
         "edge_follow_fraction": jnp.sum(pre & (mu < task.edge_follow_margin) & (v > 0.1)) / n_pre,
         "stall_fraction": jnp.sum(pre & (jnp.abs(v) < 0.02)) / n_pre,
         "quiet_speed": jnp.sum(v * quiet) / n_quiet,

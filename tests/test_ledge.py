@@ -12,7 +12,7 @@ from reflexbot.robot import RobotParams, body_points, cliff_readings, sensor_rea
 from reflexbot.tasks import LEDGE_METRIC_NAMES, LedgeTask, ledge_loss, ledge_metrics, sample_poses_ledge
 
 TABLE = RobotParams(sensor_angles=(), cliff_sensors=((0.04, 0.08), (0.04, -0.08)))
-SIM = SimConfig(duration=12.0, dt=0.025, n_save=241)
+SIM = SimConfig(duration=12.0, dt=0.0125, n_save=241)
 
 
 def test_readings_unchanged_without_cliff_sensors():
@@ -133,7 +133,7 @@ from reflexbot.methods import arena_robot, build_analog, hand_params_ledge
 from reflexbot.closed_loop import make_rollout
 
 LEDGE_OVS = ["task_name=ledge", "robot.sensor_angles=", "robot.cliff_sensors=(0.04,0.08),(0.04,-0.08)",
-             "eval.eval_set=ledge_v1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "sim.dt=0.025", "sim.n_save=241"]
+             "eval.eval_set=ledge_v1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "sim.dt=0.0125", "sim.n_save=241"]
 TINY = ["sim.duration=3", "sim.n_save=61", "train.steps=3", "train.batch=4", "eval.n_inst=2", "eval.n_pose=3",
         "eval.save_trajectories=2"]
 

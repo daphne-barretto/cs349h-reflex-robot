@@ -10,7 +10,7 @@
     "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
     "ctrl.clip_params": true,
     "ctrl.w_range": "-5,5",
-    "sim.dt": 0.025,
+    "sim.dt": 0.0125,
     "sim.n_save": 241,
     "train_hw.noise_std": 0.0,
     "eval_hw.noise_std": 0.0,

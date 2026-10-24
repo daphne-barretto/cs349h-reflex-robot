@@ -1,0 +1,139 @@
+"""Reflex 2 analysis: Stage A (task validity, hand designs), Stage B (training) and Stage C (robustness).
+
+Reads runs/ledge_A, runs/ledge_B, runs/ledge_B5 and runs/ledge_C when present; writes
+docs/results/ledge_*.md and figures (F2: per-encounter outcome by approach angle; F3: robustness).
+"""
+
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+
+OUT = Path("docs/results")
+HAND_COLS = {"D0": ["hand.k_r", "hand.k_t"], "D1": ["hand.T_rev", "hand.T_turn"], "A0": ["hand.g0", "hand.kt0"],
+             "A0w": ["hand.w_RR", "hand.w_LL"], "A1": ["hand.w_hh", "hand.G", "hand.B"]}
+
+
+def load_rows(sweep_dir):
+    p = Path(sweep_dir) / "runs.csv"
+    if not p.exists() or p.stat().st_size == 0:
+        return []
+    rows = list(csv.DictReader(open(p)))
+    for r in rows:
+        for k, v in r.items():
+            try:
+                r[k] = float(v)
+            except (TypeError, ValueError):
+                pass
+    return rows
+
+
+def fmt(v, nd=3):
+    try:
+        return f"{float(v):.{nd}f}"
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def stage_a_table(rows):
+    """One row per hand design (grid point), sorted by the selection rule: success, then falls, then heading band."""
+    lines = ["| family | design | mismatch | encounters | success | fell | stalled | wrong heading | fall rate | heading change (deg) | min wheel margin (cm) | quiet speed | selected |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    selected = {}
+    for fam, cols in HAND_COLS.items():
+        sel = [r for r in rows if r["variant"] == fam]
+        if not sel:
+            continue
+        def key(r):
+            hc = abs(r.get("heading_change_deg_mean", 0.0))
+            in_band = 145 <= hc <= 215
+            return (-r["encounter_success"], r["failure_rate"], 0 if in_band else 1, r.get("hand.w_hh", 0.0))
+        ideal = [r for r in sel if r["eval_hw.mismatch_rstd"] == 0.0] or sel
+        best = min(ideal, key=key)
+        selected[fam] = best
+        for r in sorted(sel, key=lambda r: (r["eval_hw.mismatch_rstd"], key(r))):
+            design = ", ".join(f"{c.split('.')[-1]} {r[c]:g}" for c in cols if c in r and r[c] is not None and r[c] != "")
+            lines.append(f"| {fam} | {design} | {r['eval_hw.mismatch_rstd']:g} | {int(r['encounter_success_n'])} | {fmt(r['encounter_success'])} | "
+                         f"{fmt(r['encounter_fell_first'])} | {fmt(r['encounter_stalled'])} | {fmt(r['encounter_wrong_heading'])} | "
+                         f"{fmt(r['failure_rate'])} | {fmt(r['heading_change_deg_mean'], 0)} | {fmt(100 * r['min_wheel_clearance_mean'], 1)} | "
+                         f"{fmt(r['quiet_speed_mean'])} | {'**yes**' if r is best else ''} |")
+    return "\n".join(lines), selected
+
+
+def angle_bins(run_dir, bins=((0, 15), (15, 30), (30, 45))):
+    """Per-encounter success and fall rate by |approach angle| bin from a run's eval_rollouts.npz."""
+    p = Path(run_dir) / "eval_rollouts.npz"
+    if not p.exists():
+        return None
+    ro = np.load(p)
+    ang = np.abs(ro["approach_angle_deg"]); valid = ro["encounter_valid"] > 0
+    out = []
+    for lo, hi in bins:
+        m = valid & (ang >= lo) & (ang < hi + 1e-9)
+        n = m.sum()
+        out.append((f"{lo}-{hi}", int(n), float(ro["recovered"][m].mean()) if n else np.nan,
+                    float(ro["fell_first"][m].mean()) if n else np.nan))
+    return out
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    A = load_rows("runs/ledge_A")
+    md = ["# Reflex 2 (ledge avoidance): results (Oct 24)", ""]
+    selected = {}
+    if A:
+        table, selected = stage_a_table(A)
+        md += ["## Stage A: task validity and hand designs (validation set `ledge_val_v1`, evaluation only)", "",
+               "Per-encounter outcome of the first encounter of each approach pose (success = resumed cruising within 8 s "
+               "heading >= 100 deg from the edge, no fall, no re-onset); fall rate over all rollouts. Selection rule: max "
+               "success, then fewest falls, then heading change in 145-215 deg, then smallest w_hh.", "", table, ""]
+        best_d0 = max((r for r in A if r["variant"] == "D0"), key=lambda r: r["encounter_success"], default=None)
+        best_d1 = max((r for r in A if r["variant"] == "D1"), key=lambda r: r["encounter_success"], default=None)
+        if best_d0 and best_d1:
+            h1 = (best_d0["encounter_success"] <= 0.5 or best_d0["failure_rate"] >= 0.2) and best_d1["encounter_success"] >= 0.9 and best_d1["failure_rate"] <= 0.02
+            md += [f"**H1 (task validity):** best memoryless D0 success {best_d0['encounter_success']:.2f}, fall rate {best_d0['failure_rate']:.3f}; "
+                   f"best digital timer D1 success {best_d1['encounter_success']:.2f}, fall rate {best_d1['failure_rate']:.3f} -> "
+                   f"**{'supported' if h1 else 'NOT supported'}**.", ""]
+        md += ["### Per-encounter success by |approach angle| (selected design per family)", "",
+               "| family | 0-15 deg (n) | 15-30 deg (n) | 30-45 deg (n) |", "|---|---|---|---|"]
+        for fam, r in selected.items():
+            ab = angle_bins(Path("runs/ledge_A") / r["run"])
+            if ab:
+                md.append(f"| {fam} | " + " | ".join(f"{s:.2f} / fell {f:.2f} ({n})" for _, n, s, f in ab) + " |")
+        md.append("")
+    B = load_rows("runs/ledge_B")
+    if B:
+        md += ["## Stage B: training (5 % mismatch, 300 steps, evaluation set `ledge_v1`)", "",
+               "| arm | seeds | success per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) | heading change (deg) |",
+               "|---|---|---|---|---|---|---|---|"]
+        for v in sorted({r["variant"] for r in B}):
+            sel = sorted([r for r in B if r["variant"] == v], key=lambda r: r["seed"])
+            md.append(f"| {v} | {len(sel)} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | "
+                      f"{', '.join(fmt(r['failure_rate'], 3) for r in sel)} | {fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} | "
+                      f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} | {fmt(100 * np.mean([r['min_wheel_clearance_mean'] for r in sel]), 1)} | "
+                      f"{fmt(np.mean([r['heading_change_deg_mean'] for r in sel]), 0)} |")
+        md.append("")
+        md += ["### Trained parameters: where the memory sits", "", "| run | w[hidden0->hidden0] | w[motorL->motorL] | w[motorR->motorR] | max |g| | max |w| |", "|---|---|---|---|---|---|"]
+        for r in sorted(B, key=lambda r: (r["variant"], r["seed"])):
+            mp = Path("runs/ledge_B") / r["run"] / "metrics.json"
+            if mp.exists():
+                prm = json.loads(mp.read_text())["params"]["trained"]
+                g = max(abs(v) for k, v in prm.items() if k.startswith("g[")); w = max(abs(v) for k, v in prm.items() if k.startswith("w["))
+                md.append(f"| {r['run']} | {fmt(prm.get('w[hidden0->hidden0]', float('nan')), 2)} | {fmt(prm.get('w[motorL->motorL]'), 2)} | "
+                          f"{fmt(prm.get('w[motorR->motorR]'), 2)} | {g:.2f} | {w:.2f} |")
+        md.append("")
+    B5 = load_rows("runs/ledge_B5")
+    if B5:
+        md += ["## Loss tier (validation set, 150 steps, 2 seeds)", "", "| variant | success per seed | fall rate per seed | quiet speed |", "|---|---|---|---|"]
+        for v in sorted({r["variant"] for r in B5}):
+            sel = sorted([r for r in B5 if r["variant"] == v], key=lambda r: r["seed"])
+            md.append(f"| {v} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | {', '.join(fmt(r['failure_rate'], 3) for r in sel)} | "
+                      f"{fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} |")
+        md.append("")
+    (OUT / "ledge_results.md").write_text("\n".join(md))
+    print(f"wrote {OUT / 'ledge_results.md'}")
+
+
+if __name__ == "__main__":
+    main()
