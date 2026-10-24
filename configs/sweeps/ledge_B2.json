@@ -21,7 +21,8 @@
     "train.steps": 150,
     "eval.eval_set": "ledge_v1",
     "train.finetune": true,
-    "ledge.w_turn": 20.0
+    "ledge.w_turn": 20.0,
+    "train.batch_offset": 300
   },
   "variants": {
     "T0": {

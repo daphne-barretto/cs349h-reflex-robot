@@ -141,7 +141,8 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
             t0 = time.time()
             for step in range(cfg.train.steps):
-                b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, task_of(cfg))
+                b_starts, b_chips, b_noises = training_batch(cfg.seed, step + cfg.train.batch_offset, cfg.train.batch,
+                                                             arena, task_of(cfg))
                 step_fn = (train["step_hard"] if (bits > 0 and "step_hard" in train
                                                   and step >= cfg.train.hard_from * cfg.train.steps) else train["step"])
                 model, opt_state, loss = step_fn(model, opt_state, b_starts, b_chips, b_noises,
@@ -174,7 +175,8 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             results[label] = summarize_run(metrics, n_distinct, failure)
             rollouts[label] = metrics
             if label == "initial":
-                plots["initial"] = (f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save]))
+                plots["initial"] = ("Stage 1 (loaded parameters)" if cfg.params_from and cfg.train.finetune
+                                    else f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save]))
             else:
                 plots["trained"] = ((f"Hand design {cfg.hand.kind} in the circuit" if cfg.ctrl.init == "hand" else
                                      f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}") if eval_only

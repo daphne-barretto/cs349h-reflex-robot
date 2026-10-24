@@ -110,6 +110,28 @@ def test_loss_ranks_behaviours_and_metrics_classify_them():
     assert float(m_timer["quiet_speed"]) > 0.19 and float(m_timer["reverse_dist"]) > 0.09
 
 
+def test_fall_right_after_resume_is_not_a_recovery():
+    """Resume at 100 deg with a thin margin, swing back without re-arming (margin stays < 0.15) and drive off the edge
+    1.5 s later: the hysteresis re-onset rule alone would score this 'recovered' (case added Oct 24)."""
+    task, arena = LedgeTask(), Arena()
+    t = np.linspace(0, 12, 241); dt = t[1] - t[0]
+    phases = [(2.5, 0.2, 0.0), (0.6, -0.1, 0.0), (1.4, 0.0, np.deg2rad(100) / 1.4), (0.6, 0.2, 0.0),
+              (1.4, 0.0, -np.deg2rad(100) / 1.4), (12.0, 0.2, 0.0)]
+    v, om = np.zeros_like(t), np.zeros_like(t)
+    t0 = 0.0
+    for dur, vv, oo in phases:
+        m = (t >= t0) & (t < t0 + dur); v[m] = vv; om[m] = oo; t0 += dur
+    th = np.cumsum(om) * dt
+    x = 0.45 + np.cumsum(v * np.cos(th)) * dt
+    tr = _synthetic(x, v, om)
+    m = ledge_metrics(tr, arena, TABLE, task)
+    assert bool(m["fell"]) and not bool(m["fell_first"])             # the fall comes after the resume
+    assert not bool(m["recovered"]) and bool(m["wrong_heading"]), {k: float(v) for k, v in m.items()}
+    with pytest.raises(ValueError):
+        RunConfig.from_dict({"ledge": {"no_such_field": 1}})
+    assert RunConfig.from_dict({"ledge": {"reonset_margin": 0.1}}).ledge == LedgeTask()   # retired field still loads
+
+
 def test_digital_baselines_run_and_timer_recovers():
     arena = Arena()
     start = jnp.array([0.45, 0.0, 0.0])         # 0.55 m from the +x edge, head-on

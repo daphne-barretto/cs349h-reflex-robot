@@ -210,8 +210,7 @@ class LedgeTask:
     episode_window: float = 8.0    # s after onset within which the outcome is judged
     heading_ok_deg: float = 100.0  # resume heading at least this far from the outward normal
     resume_margin: float = 0.02
-    reonset_window: float = 2.0
-    reonset_margin: float = 0.10
+    reonset_window: float = 2.0    # s after resume in which a new onset (or a fall) undoes the recovery
     onset_rearm: float = 0.15      # a new onset needs the wheel margin above this first (hysteresis, design 4.3)
     quiet_margin: float = 0.25
     edge_follow_margin: float = 0.02
@@ -306,8 +305,9 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     |omega| <= 0.3) held for resume_hold. Outcome within episode_window of
     onset: recovered (no fall before resume, heading >= heading_ok_deg from
     the outward normal of the side hit, wheel margin > resume_margin at
-    resume, no new onset within reonset_window; a new onset needs the margin
-    above onset_rearm first), fell_first, stalled (no resume), wrong_heading.
+    resume, no new onset and no fall within reonset_window; a new onset needs
+    the margin above onset_rearm first), fell_first, stalled (no resume),
+    wrong_heading.
     A rollout that ends before the window is "cut" (encounter_valid = 0) and
     does not count. Quiet = far from any edge with
     the gate closed; cruise metrics are measured there.
@@ -339,7 +339,7 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     margin_ok = mu[i_res] > task.resume_margin
     onsets = _onsets_hysteresis(mu, task.onset_margin, task.onset_rearm)   # a new onset needs mu > onset_rearm first
     re_window = (idx > i_res) & (t <= t[i_res] + task.reonset_window)
-    no_reonset = ~jnp.any(re_window & onsets & (mu < task.reonset_margin))
+    no_reonset = ~jnp.any(re_window & (onsets | (mu < 0.0)))             # a fall right after "resuming" is no recovery
     recovered = valid & has_resume & ~fell_before & heading_ok & margin_ok & no_reonset
     fell_first = valid & fell_before
     stalled = valid & ~fell_before & ~has_resume

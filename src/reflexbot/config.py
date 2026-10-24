@@ -68,6 +68,7 @@ class TrainCfg:
     hard_from: float = 1.0           # fraction of the steps after which few-bit training uses hard (straight-through) sampling
     warm_sharpness: float = 8.0      # logit sharpness when few-bit logits are initialised from params_from
     finetune: bool = False           # with params_from: continue training from the loaded parameters (two-stage training)
+    batch_offset: int = 0            # added to the step index that draws training batches (stage 2 uses stage 1's step count, so no batch is replayed)
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,9 @@ class RunConfig:
     @property
     def config_hash(self) -> str:
         d = self.to_dict()
-        d.pop("name"); d.pop("params_from")
+        d.pop("name")
+        if not self.train.finetune:      # evaluating loaded parameters: the hash is the build's; fine-tuning: the start matters
+            d.pop("params_from")
         return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:12]
 
     def to_dict(self) -> dict:
@@ -139,11 +142,14 @@ class RunConfig:
             return cls.from_dict(json.load(f))
 
 
+RETIRED_FIELDS = {"LedgeTask": {"reonset_margin"}}   # removed fields that older config.json files still carry
+
+
 def _from_dict(cls, d):
     if not is_dataclass(cls):
         return d
     known = {f.name: f for f in fields(cls)}
-    unknown = set(d) - set(known)
+    unknown = set(d) - set(known) - RETIRED_FIELDS.get(cls.__name__, set())
     if unknown:
         raise ValueError(f"unknown field(s) for {cls.__name__}: {sorted(unknown)}")
     kwargs = {}

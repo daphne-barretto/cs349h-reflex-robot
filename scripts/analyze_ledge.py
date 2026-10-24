@@ -10,7 +10,19 @@ from pathlib import Path
 
 import numpy as np
 
+from reflexbot.plotting import plot_sweep
+from reflexbot.summary import aggregate
+
 OUT = Path("docs/results")
+C_SERIES = {"D1": "(a) digital timer D1", "D0": "(a') digital memoryless D0",
+            "A1": "(b) hand analog timer A1 in circuit", "A0w": "(b') hand motor self-coupling A0w",
+            "A0": "(b'') hand motor-tau A0", "T1stage1": "(c1) trained in cell, stage 1 only (w_turn 5)",
+            "T1": "(c) trained in cell, two-stage", "T1d": "(d) trained ideally (two-stage), evaluated in cell"}
+C_STYLES = {C_SERIES["D1"]: {"color": "k", "ls": "--", "marker": None}, C_SERIES["D0"]: {"color": "0.6", "ls": ":", "marker": None},
+            C_SERIES["A1"]: {"color": "0.35", "marker": "o"}, C_SERIES["A0w"]: {"color": "0.6", "marker": "^"},
+            C_SERIES["A0"]: {"color": "0.8", "marker": "v", "ms": 3},
+            C_SERIES["T1stage1"]: {"color": "tab:blue", "marker": "s", "ls": ":", "ms": 3},
+            C_SERIES["T1"]: {"color": "tab:blue", "marker": "s"}, C_SERIES["T1d"]: {"color": "tab:orange", "marker": "D"}}
 HAND_COLS = {"D0": ["hand.k_r", "hand.k_t"], "D1": ["hand.T_rev", "hand.T_turn"], "A0": ["hand.g0", "hand.kt0"],
              "A0w": ["hand.w_RR", "hand.w_LL"], "A1": ["hand.w_hh", "hand.G", "hand.B"]}
 
@@ -139,8 +151,65 @@ def main():
                       f"{', '.join(fmt(r['failure_rate'], 3) for r in sel)} | {fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} | "
                       f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} |")
         md.append("")
+    figs = stage_c(md)
     (OUT / "ledge_results.md").write_text("\n".join(md))
-    print(f"wrote {OUT / 'ledge_results.md'}")
+    print(f"wrote {OUT / 'ledge_results.md'}" + (f" and {len(figs)} figures" if figs else ""))
+
+
+def stage_c(md):
+    """Stage C: robustness of every controller over mismatch x noise cells; table and figures F3."""
+    C, C2, C4 = load_rows("runs/ledge_C"), load_rows("runs/ledge_C2"), load_rows("runs/ledge_C4")
+    if not C:
+        return []
+    rows = []
+    for r in C:
+        v = r["variant"]
+        if v in ("D0", "D1"):
+            continue
+        base = v[:-1] if v.endswith("n") and v[:-1] in C_SERIES else v
+        rows.append({**r, "series": C_SERIES["T1stage1"] if base == "T1" else C_SERIES[base]})
+    for r in C2:
+        rows.append({**r, "series": C_SERIES["T1"]})
+    for r in C4:
+        rows.append({**r, "series": C_SERIES["T1d"]})
+    cells = sorted({(r["eval_hw.mismatch_rstd"], r["eval_hw.noise_std"]) for r in rows})
+    for r in C:                     # the digital references do not depend on hardware: replicate across the grid
+        if r["variant"] in ("D0", "D1"):
+            for m, n in cells:
+                rows.append({**r, "series": C_SERIES[r["variant"]], "eval_hw.mismatch_rstd": m, "eval_hw.noise_std": n})
+    for r in rows:
+        r["fall_pct"] = 100 * r["failure_rate"]
+        r["fall_se_pct"] = 100 * (r.get("se_cluster", 0.0) or 0.0)
+        r["min_wheel_cm"] = 100 * r["min_wheel_clearance_mean"]
+    agg = aggregate(rows, ["series", "eval_hw.mismatch_rstd", "eval_hw.noise_std"])
+    for g in agg:
+        multi = g["n_runs"] > 1
+        g["err_fall"] = g["fall_pct_std"] if multi else 1.96 * g.get("fall_se_pct_mean", 0.0)
+        g["err_succ"] = g["encounter_success_std"] if multi else 1.96 * g.get("encounter_success_se_cluster_mean", 0.0)
+        g["err_clear"] = g["min_wheel_cm_std"] if multi else 0.0
+        g["err_quiet"] = g["quiet_turn_rate_mean_std"] if multi else 0.0
+    order = list(C_SERIES.values())
+    agg.sort(key=lambda g: (order.index(g["series"]) if g["series"] in order else 99, g["eval_hw.noise_std"], g["eval_hw.mismatch_rstd"]))
+    figs = []
+    for y, err, label, name in [("fall_pct_mean", "err_fall", "fall rate (%)", "falls"),
+                                ("encounter_success_mean", "err_succ", "per-encounter success", "success"),
+                                ("min_wheel_cm_mean", "err_clear", "min wheel margin (cm)", "margin"),
+                                ("quiet_turn_rate_mean_mean", "err_quiet", "quiet-time |turn rate| (rad/s)", "quiet_turn")]:
+        figs.append(plot_sweep(agg, "eval_hw.mismatch_rstd", y, "series", OUT / f"ledge_C_{name}_vs_mismatch.png",
+                               panel="eval_hw.noise_std", yerr=err, ylabel=label, xlabel="mismatch rstd", styles=C_STYLES,
+                               title=f"{label} vs mismatch (panels: noise std); error bars: std over 3 seeds, or 95 % CI of one run"))
+    md += ["## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)", "",
+           "(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself "
+           "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; 3 seeds for (c) and (d). "
+           "Hand designs as selected in Stage A; the digital references are hardware independent.", "",
+           "| controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \\|ω\\| (rad/s) | quiet speed |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for g in agg:
+        md.append(f"| {g['series']} | {g['eval_hw.mismatch_rstd']:g} | {g['eval_hw.noise_std']:g} | {g['n_runs']} | "
+                  f"{g['fall_pct_mean']:.2f} ± {g['err_fall']:.2f} | {g['encounter_success_mean']:.3f} ± {g['err_succ']:.3f} | "
+                  f"{g['min_wheel_cm_mean']:.1f} | {g['quiet_turn_rate_mean_mean']:.3f} | {g['quiet_speed_mean_mean']:.3f} |")
+    md += [""] + [f"![{f.stem}]({f.name})" for f in figs] + [""]
+    return figs
 
 
 if __name__ == "__main__":

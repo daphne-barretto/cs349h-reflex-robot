@@ -242,6 +242,7 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
         if not 0 <= k0 < N:
             raise ValueError(f"trace_robot must be in [0, {N}), got {k0}")
 
+    legend_items = {}        # label -> handle, over every panel (a memory trace may exist in one panel only)
     rows = 2 if traces else 1
     fig_h = ARENA_H_IN + (TRACE_H_IN if traces else 0.0) + (0.3 if title else 0.0)
     fig = Figure(figsize=(PANEL_W_IN * P, fig_h), dpi=DPI)
@@ -313,12 +314,14 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
             axt.set_xlabel("time (s)", fontsize=8); axt.tick_params(labelsize=7)
             axt.set_title("black-edge robot: sensors (solid), motors (dashed)"
                           + (", memory (dotted)" if h_ is not None else ""), fontsize=7)
-            if j == 0:
-                axt.legend(fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.38), ncol=7, frameon=False)
+            legend_items.update({lab: h for h, lab in zip(*axt.get_legend_handles_labels()) if lab not in legend_items})
             cursor = animated(axt.axvline(t[0], color="k", lw=0.8))
         art.append(dict(ax=ax, axt=axes[1, j] if traces else None, rs=rs, sens=tr["sensors"][:N, :T],
                         collided_by=collided_by, first_coll=first_coll, ray0=ray0, ray1=ray1, spots=spots, v=v, om=om,
                         status=status, robots=robots, cursor=cursor, t=tr["t"][:T]))
+    if traces and legend_items:
+        axes[1, 0].legend(legend_items.values(), legend_items.keys(), fontsize=6, loc="upper center",
+                          bbox_to_anchor=(0.5, -0.38), ncol=8, frameon=False)
     fig.tight_layout(rect=(0, 0, 1, 0.96) if title else None)
 
     def update(i):
@@ -452,7 +455,8 @@ def render_run(run_dir, n: int = 6, fps: int | None = None, speed: float = 1.0, 
     else:
         trained_title = f"Untrained circuit ({cfg.ctrl.init})"
     available = {
-        "initial": (f"Initial circuit ({cfg.ctrl.init})", lambda r0, a, nz: rollout(with_params(ctrl.model, initial), r0, a, nz)),
+        "initial": ("Stage 1 circuit (loaded parameters)" if cfg.params_from and cfg.train.finetune else f"Initial circuit ({cfg.ctrl.init})",
+                    lambda r0, a, nz: rollout(with_params(ctrl.model, initial), r0, a, nz)),
         "trained": (trained_title, lambda r0, a, nz: rollout(with_params(ctrl.model, trained), r0, a, nz)),
         "hand": (digital_title(cfg), lambda r0, a, nz: base(r0)),
     }

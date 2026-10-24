@@ -169,3 +169,81 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 | ft10 | 0.97, 0.00, 0.00 | 0.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.172 | 0.342 |
 | ft20 | 1.00, 1.00, 0.88 | 0.00, 0.00, 0.12 | 0.000, 0.000, 0.000 | 0.191 | 0.175 |
 | ft50 | 0.92, 1.00, 0.00 | 0.00, 0.00, 1.00 | 0.000, 0.000, 0.000 | 0.185 | 0.156 |
+
+## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)
+
+(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself (150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; 3 seeds for (c) and (d). Hand designs as selected in Stage A; the digital references are hardware independent.
+
+| controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \|ω\| (rad/s) | quiet speed |
+|---|---|---|---|---|---|---|---|---|
+| (a) digital timer D1 | 0 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.05 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.1 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.2 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.3 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.5 | 0 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0 | 0.2 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.05 | 0.2 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.3 | 0.2 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0 | 0.5 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.05 | 0.5 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a) digital timer D1 | 0.3 | 0.5 | 1 | 0.00 ± 0.00 | 0.962 ± 0.052 | 2.5 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.05 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.1 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.2 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.3 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.5 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0 | 0.2 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.05 | 0.2 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.3 | 0.2 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0 | 0.5 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.05 | 0.5 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (a') digital memoryless D0 | 0.3 | 0.5 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.6 | 0.000 | 0.200 |
+| (b) hand analog timer A1 in circuit | 0 | 0 | 1 | 0.00 ± 0.00 | 0.981 ± 0.037 | 2.2 | 0.001 | 0.200 |
+| (b) hand analog timer A1 in circuit | 0.05 | 0 | 1 | 0.00 ± 0.00 | 0.900 ± 0.065 | 2.5 | 0.003 | 0.200 |
+| (b) hand analog timer A1 in circuit | 0.1 | 0 | 1 | 1.66 ± 3.25 | 0.728 ± 0.128 | 2.1 | 0.003 | 0.199 |
+| (b) hand analog timer A1 in circuit | 0.2 | 0 | 1 | 8.20 ± 7.71 | 0.588 ± 0.136 | 0.3 | 0.006 | 0.195 |
+| (b) hand analog timer A1 in circuit | 0.3 | 0 | 1 | 6.20 ± 6.75 | 0.429 ± 0.150 | 0.4 | 0.007 | 0.193 |
+| (b) hand analog timer A1 in circuit | 0.5 | 0 | 1 | 18.90 ± 12.43 | 0.282 ± 0.149 | -0.2 | 0.015 | 0.191 |
+| (b) hand analog timer A1 in circuit | 0 | 0.2 | 1 | 0.05 ± 0.10 | 0.280 ± 0.027 | 3.7 | 0.408 | 0.198 |
+| (b) hand analog timer A1 in circuit | 0.05 | 0.2 | 1 | 0.10 ± 0.13 | 0.262 ± 0.026 | 3.9 | 0.414 | 0.198 |
+| (b) hand analog timer A1 in circuit | 0.3 | 0.2 | 1 | 2.49 ± 2.12 | 0.213 ± 0.072 | 5.1 | 0.425 | 0.181 |
+| (b) hand analog timer A1 in circuit | 0 | 0.5 | 1 | 1.12 ± 0.50 | 0.010 ± 0.005 | 4.5 | 0.639 | 0.201 |
+| (b) hand analog timer A1 in circuit | 0.05 | 0.5 | 1 | 1.42 ± 0.65 | 0.008 ± 0.005 | 4.5 | 0.644 | 0.201 |
+| (b) hand analog timer A1 in circuit | 0.3 | 0.5 | 1 | 2.93 ± 1.92 | 0.012 ± 0.008 | 5.4 | 0.620 | 0.184 |
+| (b') hand motor self-coupling A0w | 0 | 0 | 1 | 0.00 ± 0.00 | 0.981 ± 0.037 | 1.1 | 0.054 | 0.196 |
+| (b') hand motor self-coupling A0w | 0.05 | 0 | 1 | 0.00 ± 0.00 | 0.541 ± 0.159 | 1.1 | 0.044 | 0.197 |
+| (b') hand motor self-coupling A0w | 0.1 | 0 | 1 | 0.00 ± 0.00 | 0.479 ± 0.161 | 1.1 | 0.020 | 0.198 |
+| (b') hand motor self-coupling A0w | 0.2 | 0 | 1 | 0.00 ± 0.00 | 0.340 ± 0.154 | 1.2 | 0.013 | 0.199 |
+| (b') hand motor self-coupling A0w | 0.3 | 0 | 1 | 0.00 ± 0.00 | 0.287 ± 0.148 | 1.2 | 0.008 | 0.199 |
+| (b') hand motor self-coupling A0w | 0.5 | 0 | 1 | 12.35 ± 11.51 | 0.191 ± 0.126 | 0.4 | 0.006 | 0.200 |
+| (b') hand motor self-coupling A0w | 0 | 0.2 | 1 | 0.00 ± 0.00 | 0.611 ± 0.027 | 1.6 | 0.260 | 0.198 |
+| (b') hand motor self-coupling A0w | 0.05 | 0.2 | 1 | 0.00 ± 0.00 | 0.511 ± 0.086 | 2.1 | 0.269 | 0.197 |
+| (b') hand motor self-coupling A0w | 0.3 | 0.2 | 1 | 0.00 ± 0.00 | 0.334 ± 0.131 | 7.1 | 0.433 | 0.195 |
+| (b') hand motor self-coupling A0w | 0 | 0.5 | 1 | 0.00 ± 0.00 | 0.066 ± 0.014 | 3.0 | 0.498 | 0.199 |
+| (b') hand motor self-coupling A0w | 0.05 | 0.5 | 1 | 0.00 ± 0.00 | 0.054 ± 0.012 | 3.3 | 0.512 | 0.199 |
+| (b') hand motor self-coupling A0w | 0.3 | 0.5 | 1 | 0.00 ± 0.00 | 0.050 ± 0.020 | 7.3 | 0.643 | 0.196 |
+| (b'') hand motor-tau A0 | 0 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.5 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0.05 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 2.9 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0.1 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 2.2 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0.2 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 1.5 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0.3 | 0 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 1.2 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0.5 | 0 | 1 | 12.35 ± 11.51 | 0.013 ± 0.024 | 0.3 | 0.000 | 0.200 |
+| (b'') hand motor-tau A0 | 0 | 0.2 | 1 | 0.00 ± 0.00 | 0.000 ± 0.000 | 3.4 | 0.120 | 0.200 |
+| (b'') hand motor-tau A0 | 0.05 | 0.2 | 1 | 0.00 ± 0.00 | 0.002 ± 0.003 | 2.9 | 0.120 | 0.200 |
+| (b'') hand motor-tau A0 | 0.3 | 0.2 | 1 | 0.00 ± 0.00 | 0.041 ± 0.014 | 1.2 | 0.120 | 0.200 |
+| (b'') hand motor-tau A0 | 0 | 0.5 | 1 | 0.00 ± 0.00 | 0.002 ± 0.002 | 3.1 | 0.295 | 0.200 |
+| (b'') hand motor-tau A0 | 0.05 | 0.5 | 1 | 0.00 ± 0.00 | 0.003 ± 0.003 | 2.8 | 0.295 | 0.200 |
+| (b'') hand motor-tau A0 | 0.3 | 0.5 | 1 | 0.00 ± 0.00 | 0.047 ± 0.017 | 1.2 | 0.295 | 0.200 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0 | 0 | 3 | 0.00 ± 0.00 | 0.595 ± 0.518 | 2.9 | 0.295 | 0.182 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.05 | 0 | 3 | 0.00 ± 0.00 | 0.000 ± 0.000 | 5.9 | 0.396 | 0.172 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.1 | 0 | 3 | 0.00 ± 0.00 | 0.321 ± 0.485 | 5.9 | 0.345 | 0.183 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.2 | 0 | 3 | 0.08 ± 0.14 | 0.221 ± 0.323 | 7.3 | 0.315 | 0.157 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.3 | 0 | 3 | 2.90 ± 1.62 | 0.057 ± 0.099 | 7.9 | 0.447 | 0.177 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.5 | 0 | 3 | 17.71 ± 3.09 | 0.001 ± 0.001 | 19.0 | 0.688 | 0.127 |
+
+![ledge_C_falls_vs_mismatch](ledge_C_falls_vs_mismatch.png)
+![ledge_C_success_vs_mismatch](ledge_C_success_vs_mismatch.png)
+![ledge_C_margin_vs_mismatch](ledge_C_margin_vs_mismatch.png)
+![ledge_C_quiet_turn_vs_mismatch](ledge_C_quiet_turn_vs_mismatch.png)

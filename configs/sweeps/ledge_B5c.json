@@ -21,7 +21,8 @@
     "train.steps": 150,
     "eval.eval_set": "ledge_val_v1",
     "ctrl.n_hidden": 1,
-    "train.finetune": true
+    "train.finetune": true,
+    "train.batch_offset": 150
   },
   "variants": {
     "ft10": {

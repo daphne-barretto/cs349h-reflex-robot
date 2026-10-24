@@ -550,7 +550,14 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   scored `wrong_heading`. The design's own rule ("a new onset needs
   `μ_w > 0.15` first") is now implemented as hysteresis
   (`_onsets_hysteresis`, `onset_rearm 0.15`) for both the re-onset check and
-  `n_onsets`.
+  `n_onsets`. Checked the same evening: with hysteresis alone a robot that
+  resumes at 100° on a thin margin, swings back without re-arming and
+  drives off the edge 1.5 s later was scored `recovered`; a fall inside
+  the 2 s window now undoes the recovery (`wrong_heading`, as the bare
+  rule scored it), with a regression test. The retired `reonset_margin`
+  knob is gone (older `config.json` files still load). Stage A, B and the
+  loss tiers are unaffected (no falls, or success 0 already); Stage C was
+  restarted under the final rule.
 
 ### Stage A: H1 supported, hand designs selected (59 eval-only runs, `ledge_val_v1`)
 
