@@ -293,6 +293,234 @@ the DAC levels, Gumbel-softmax relaxation, temperature annealed 1 → 0.1 over
    ADC/DAC pair plus a processor that a digital controller would need; the
    digital comparison (PLAN step 5) is still deferred.
 
+## Reflex 2: ledge avoidance (design, Oct 24)
+
+Revised Oct 24 evening. Numbers marked *toy* come from numpy Euler re-implementations (half-plane table, smoothstep sensor, `dt` 2 ms), not from the JAX simulator; the first build day re-measures every one of them in JAX with one committed script before any training run.
+What the revision changed: the fall price (a latched term), the turn gate (geometric, controller-independent), the success criterion (heading-aware, judged when the robot resumes cruising), the hand timer's structure (A0 + latch, direction-aware digital timer), the memory-demand argument (a time, not a distance: `DC` fixed at 0.04), the scope (Stage D, the hangover/logistic ablations and the `DC` sweep are cut), and reflex-1 isolation (clipping and cache keys).
+Rejected: `l_c` as a replacement geometry knob (adds a factor to Stage A for no hypothesis; kept only as a fallback if H1 fails).
+
+Status: design accepted as the plan of record on Oct 24; the build started the same evening with the design's defaults
+and leaves reflex 1 bit-identical. The open decisions in section 8 are
+taken as the defaults. The schedule in
+section 7 was written for a build after WR3 and now serves as the order of
+work; dates are upper bounds.
+
+**Why this reflex.** Phases 2–3 showed the empty box rewards conservatism, which hand design supplies as easily as training. At a ledge the robot must reverse for a while and then turn; once it has backed off, the cliff reading is gone, so a memoryless map `m = f(sensors)` parks at the edge (head-on: stable equilibrium with `v = 0`, *toy*) or edge-follows at 5 mm wheel margin (oblique: the turn term's sliding mode, *toy*). Any solution needs the manoeuvre to continue ≈ 1.5–4 s after the reading vanishes; a circuit with a self-coupled cell (a timer) can do that. The trained dynamical circuit should beat hand design here, and the hand *analog* timer should break under mismatch because its time constant is a pole near 1; that is the thesis in one task.
+
+#### 1. Task and simulator changes
+
+**1.1 Body constants (unchanged, `robot.py`).** Radius `r = 0.08`, wheel base `b = 0.16`, wheel speed `v_i = 0.2 + 0.3 m_i`, `m_i = tanh(x_i)`. Cruise `(0, 0)`: 0.20 m/s; full reverse `(−1, −1)`: −0.10 m/s; a wheel stops at `m = −2/3` (`x = −0.805`); in-place turn `(−1, −1/3)`: 1.25 rad/s (CCW; `(−1/3, −1)` is CW), 90°/135°/180° in 1.26/1.88/2.51 s. `v = 0.2 + 0.15 (m_L + m_R)`, `ω = 1.875 (m_R − m_L)`.
+
+**1.2 Arena (`arena.py` unchanged).** The table is the same square `[−L, L]²` with its boundary read as a floor edge instead of a wall: `ledge_distance(x, y) := wall_distance(x, y)` (signed margin inside the floor). No per-side ledge flags and no `FAR` ray split: with `sensor_angles = ()` the proximity rays are never cast, so the circuit's only inputs are the two cliff sensors and the loss has no wall terms. The mixed walls + ledges arena is cut (section 7); if it ever returns it needs the per-side ray split of rev. 1.
+
+**1.3 Cliff sensors, wheels, falling (`robot.py`).** `RobotParams` gains `cliff_sensors: tuple = ()` of body-frame `(forward, lateral)` floor spots and `cliff_len: float = 0.01` (`l_c`); `sensor_angles` may be `()` (`n_sensors = len(sensor_angles) + len(cliff_sensors)`).
+```
+spot_k  = (x, y) + R(θ) · (f_k, l_k)                       body_points(state, points) -> (n, 2)
+d_k     = ledge_distance(spot_k)                            signed distance of the spot inside the floor (+ = on the table)
+c_k     = u²(3 − 2u),  u = clip(0.5 − d_k / l_c, 0, 1)     smoothstep: 0.5 on the edge, exactly 0 for d_k ≥ l_c/2, 1 for d_k ≤ −l_c/2, C¹, slope ≤ 1.5/l_c = 150/m
+wheel_k = (x, y) + R(θ) · (0, ±b/2);  μ_w = min_k ledge_distance(wheel_k)       wheel margin (m); FALL iff μ_w < 0 (no castor)
+sensor_readings = concat(proximity_readings, cliff_readings)                      == today's readings when cliff_sensors == ()
+```
+Layout, **fixed: `cliff_sensors = ((0.04, +0.08), (0.04, −0.08))`**, `DC = 0.04`: two downward sensors 4 cm ahead of the wheel axle, in line with the wheels (spots 8.9 cm from the centre, 0.9 cm outside the rim: front-corner sensors, a change to the robot body). Detection leads the leading wheel by `DC cos φ ≥ 2.8 cm` for `|φ| ≤ 45°` (`φ` = angle between heading and the outward normal), against a stop lag of 0.2–0.9 cm for direct couplings `|g| ≥ 4` (*toy*: lag ≈ `0.2 · τ ln(1/(1 − 0.805/g))` = 0.9 cm at `g = 4`, 0.2 cm measured at 10), so the lag margin is ≥ 2 cm at every approach angle.
+Compact support is deliberate: a logistic tail times the DC gain of a self-coupled cell would detect the edge early and let a tail-triggered circuit turn in place with no memory. The logistic sensor and the "hangover" fall mode of rev. 1 are cut (no `cliff_model`, no `fall_mode` field).
+Falling: **drive-through**, as collisions in reflex 1 (no post-fall physics; the loss keeps a bounded gradient after a fall, metrics are masked to `pre = cummin_t μ_w ≥ 0`). `diffrax.Event` termination stays deferred.
+
+**1.4 Memory demand is a time, not a distance.** After the stop the spots are back on the table within ≈ 1 cm of backing, and the reading is exactly zero from then on. Everything that follows (finish backing, rotate to ≥ 100° from the outward normal, resume) must run without input: `T_req` ≈ 0.5 s reverse + rotation/`|ω|` ≈ **1.5–4 s** (rotation 100°–225° at 1–1.25 rad/s), independent of `DC`; `DC` only sets the lag margin (1.3). A cell with no recurrence remembers `t_τ = τ ln(|x_peak|/0.805) ≤ 0.2 ln(20/0.805) = 0.64 s`, in practice ≈ 0.3 s because reversing kills the reading; so `M = T_req/t_τ ≳ 3` for any geometry.
+Rev. 1's `d_req(φ) = (b/2)(1 − |sin φ|) − DC cos φ + lag` described only an in-place turn about the centre; a pivot about the near wheel needs no backing at all. Consequence: the `DC` sweep, its geometry rule and F2's `d_req` axis are dropped; F2 bins first encounters by `|φ|` (required rotation 100° + `|φ|` for a fixed-direction turn, 100° − `|φ|` for a direction-aware one).
+Memory can sit in a hidden cell (`τ_eff = τ/(1 − w_hh)`) **or in a motor cell's own self-coupling** (*toy*: a 0-hidden circuit with `g = −10`, `w_RR = 0.9`, `w_LL = 0.3` completes reverse → turn → resume in 4–6 s with 1.0 cm wheel margin), so the trained 0-hidden circuit T0 is a dynamical controller, not the τ-only map A0 (see H2).
+
+**1.5 Start poses, episode.** Mixture (`sample_poses_ledge`): approach poses (`approach_fraction = 0.75`): side uniform over the four edges; distance `D ~ U[0.3, 0.6]` m of the centre from that edge (geometric onset at 1–3.5 s, so ≥ 8 s of rollout remain); lateral offset `s ~ U[−0.4, 0.4]` (so a 45° approach cannot reach the adjacent edge first: `(D − 0.1) tan 45° + 0.4 ≤ 0.9`); `φ ~ U[−45°, 45°]`. Random poses (0.25; rev. 1 called them "free"): uniform interior with 0.3 m margin, uniform heading; they feed the cruise metrics through the quiet mask and count for falls only. Episode 12 s, **`dt = 0.025`** (the smoothstep ramp is 1 cm = 0.05 s at cruise: two Heun steps; check once that `dt = 0.0125` agrees to < 1 mm), `n_save = 241`.
+
+**1.6 Code changes (reflex 1 stays bit-identical; its configs re-run unchanged).**
+```
+robot.py       RobotParams(+cliff_sensors, cliff_len); body_points, wheel_points; proximity_readings (today's body; shape (0,) for sensor_angles=());
+               cliff_readings(state, arena, p); sensor_readings = concat; wheel_margin(state, arena, p); n_sensors
+closed_loop.py make_rollout: assert len(ctrl.sens_idx) == robot.n_sensors; save the "hidden" trace (ctrl.hidden_idx);
+               make_stateful_policy_rollout(policy, n_state, arena, robot, sim) with policy(s, h) -> (m, dh/dt): extra ODE states, same solver (D1)
+baselines.py   cliff_memoryless_policy(k_r, k_t) (D0); cliff_timer_policy(T_rev, T_turn, T_h=3, kappa=100, slope=50) (D1: two states, direction latch, 3.1)
+controller.py  ControllerConfig += clip_params: bool = False (-> OptCompiler.compile(do_clipping=...)), w_range: tuple = (-10, 10): recurrent couplings get
+               their own EdgeType R with AnalogAttr(w_range) (Ark clips each trainable to its own attribute range: verified in opt_compiler); build_controller(cfg,
+               n_sensors, sens_names=("cliffL", "cliffR")); CompiledController.hidden_idx. Defaults reproduce today's compile; no new init strings
+tasks.py       LedgeTask (fields of 4), LEDGE_METRIC_NAMES, sample_poses_ledge, ledge_signals, gate_scan + episodes (lax.scan), ledge_loss_terms, ledge_loss,
+               ledge_metrics; dispatch: sample_poses(task, key, n, arena), loss_fn(task), metrics_fn(task), metric_names(task)
+config.py      RobotCfg(sensor_angles, cliff_sensors, cliff_len), HandCfg(kind: a0|a0w|a1|d0|d1, g0, kt0, w_hh, G, A, B, w_LL, w_RR, k_r, k_t, T_rev, T_turn),
+               CtrlCfg(+clip_params=False, w_range=(-10, 10)), RunConfig(+task_name="wall_avoid"|"ledge", robot, hand, ledge: LedgeTask); ctrl.init="hand" =
+               inject methods.hand_params(names, cfg.hand) by parameter name before training (eval-only with train.steps=0; warm start otherwise);
+               method += digital_cliff_memoryless, digital_cliff_timer; _from_dict/_coerce turn JSON lists into tuples (frozen dataclasses are hashed)
+methods.py     build_analog passes n_sensors, sens_names, clip_params, w_range; hand_params(names, hand); train/eval fns take loss_fn/metrics_fn(task);
+               make_policy_eval_fn(cfg, arena, robot, policy, n_state=0) replaces the turn-away-only fn
+experiment.py  Arena/RobotParams/task from cfg; _cache_key += (task_name, cfg.robot, cfg.ledge, clip_params, w_range) (workers pack several cells into one
+               process); the trajectory plot's hand baseline dispatched by task_name (turn-away on the table would run on the cliff readings); failure=
+seeds.py       LEDGE_EVAL_* (chips 5e6+i, noise 6e6+1000i+j, poses PRNGKey(20261210)), LEDGE_VAL_* (7e6, 8e6, PRNGKey(20261120)); training_batch ->
+               tasks.sample_poses(task) with the wall task's key consumption unchanged (same split/uniform calls)
+evalset.py     make_eval_set(..., task); JSON gains "task"; standard_sets += ledge_v1 (32 x 64), ledge_val_v1 (16 x 16)
+summary.py     summarize_run(metrics, n_distinct, failure="collided"|"fell"); encounter_summary (ratio estimator, chip/pose cluster SE); paired deltas generalised
+sweep.py       COST factors for dt and hidden cells; cell += task_name, robot, ledge, clip_params, w_range; CONFIG_COLUMNS += task_name, ctrl.n_hidden, hand.*
+plotting/video table edges hatched, cliff spots coloured by reading, fall marker, trace strip with cliff + hidden channels; rays only for proximity sensors
+scripts/       ledge_calibrate.py (day-1 JAX measurements and pricing), analyze_ledge.py (clone of analyze_phase3.py); configs/ledge_base.json (clip_params true,
+               w_range (-5, 5), dt 0.025, task_name ledge), configs/sweeps/ledge_{A,B,val,C}.json
+tests/test_ledge.py  (1) sensor_readings with cliff_sensors=() bit-equal to today's; (2) cliff reading 0.5 on the edge, exactly 0 at d ≥ l_c/2, gradient finite;
+               (3) wheel_margin < 0 iff a wheel crosses (head-on, 45°); (4) sampler bounds, |φ| ≤ 45°, 75/25 split, approach onsets ≤ 3.5 s; (5) loss ranks timer <
+               park < edge-follow < brief fall < fall on synthetic trajectories (4.2 table); (6) episode outcomes on synthetic (μ_w, v, ω, θ) series incl. an
+               over-rotating one; (7) loss and gradients finite with n_hidden=1, non-zero w.r.t. w[hidden0->hidden0], |w| clipped to 5 in make_args; (8) ledge eval
+               sets committed and regenerable; (9) _cache_key and sweep cell differ for configs differing only in robot.cliff_sensors or ctrl.w_range;
+               (10) reflex-1 regression: history.csv of a 3-step seed-0 wall_avoid run equals the reference recorded before the change (wall_avoid_v1 sha is already
+               covered by test_infra); (11) tiny run_experiment end to end for task_name="ledge" with analog, digital_cliff_memoryless, digital_cliff_timer
+```
+
+#### 2. Circuit
+
+**2.1 Equations (as compiled today; `closed_loop.drift` divides by `sim.tau`).** `τ ẋ_i = −x_i + mm_i (z_i + Σ_j g_ij s_j + Σ_k w_ik tanh x_k)`, inputs `s = (c_L, c_R)`, motor cells L, R, hidden cells `hidden{i}` (`n_hidden` already supported): `(2 + n_hidden)(5 + n_hidden)` parameters, 10 today, 18 with one hidden cell. Ark's mismatch draws every `g`, `w` and cell `mm` independently as `N(nominal, rstd·|nominal|)` per chip, so an effective self-coupling is a **two-draw** product `w_eff = w_hh (1 + r ξ_g)(1 + r ξ_mm)`, relative std `√2 r`.
+Ledge task: `clip_params = True` (straight-through clip of every trainable to its attribute range inside `make_args`), `g`, `z` in `±10`, **recurrent `w` in `±5`** (`w_range`): with three cells the quiet-state Jacobian `(−I + W)/τ` has `‖·‖∞ ≤ (1 + 15)/0.2 = 80/s`, `dt·λ ≤ 2.0` at `dt = 0.025` = Heun's real-axis stability limit (0.75 for the hand designs); four cells (T2) exceed it, so T2 runs at `dt = 0.0125`; the NaN guard stays and `dt = 0.0125` is the fallback if any run dies with `|w| > 4`. Reflex-1 runs stay as reported (unclipped, `±10`, `dt 0.05`).
+
+**2.2 Hand analog designs (`ctrl.init = "hand"`, `train.steps = 0`; parameters by name via `hand_params`).** All share the fast stop `g = [[−g0 + kt0, −g0 − kt0], [−g0 − kt0, −g0 + kt0]]` (rows motorL/R, columns `c_L/c_R`; `x_L → −g0 a + kt0 d`, `x_R → −g0 a − kt0 d`, `a = c_L + c_R`, `d = c_L − c_R`), `g0 = 10` unless gridded, `z = 0` everywhere (a negative hidden bias drives the motors at rest).
+*A0 (τ-only map, `n_hidden = 0`, `w = 0`)*: reverse on any cliff, turn away from the firing side; memory = the motor cells' `τ`. *Toy*: parks head-on (`v → 0` at `μ_w ≈ 4 cm`), edge-follows obliquely.
+*A0w (motor-cell latch, `n_hidden = 0`)*: A0 plus `w_LL`, `w_RR` self-couplings; the right motor cell is the timer and its own output is the reversed wheel. *Toy* (`w_RR 0.9`, `w_LL 0.3`): recovers head-on and on one oblique side in 4–6 s, 1.0 cm wheel margin. Cheap (eval-only) and it answers "why a hidden cell at all" with data.
+*A1 (A0 + latch, `n_hidden = 1`)*: the hand analog timer, a strict superset of A0 so the comparison isolates what the memory adds:
+```
+τ ḣ   = −h   + mm_h ( G (c_L + c_R) + w_hh tanh h )                 cliff pumps the latch, w_hh holds it
+τ ẋ_L = −x_L + mm_L ( −g0 a + kt0 d − B tanh h )                    direct coupling = fast stop (lag 0.2 cm); B = weak reverse drive
+τ ẋ_R = −x_R + mm_R ( −g0 a − kt0 d − A tanh h ),  A > B            A = strong reverse drive; fixed CW turn (right wheel reversed longest)
+```
+Phases through two tanh thresholds: **reverse** while both `−g0 a − A tanh h` and `−g0 a − B tanh h` are below −0.805 (the direct term while the reading lasts, then the latch while `tanh h > 0.805/B`); **turn** while `0.805/A < tanh h < 0.805/B` (right wheel reversed, left forward: `|ω|` up to 0.99 rad/s at `A/B = 3.75`, *toy*; `m_R = −1` and `m_L = 0` never coincide); **resume** once `(A − B) tanh h < 0.16` (`|ω| < 0.3`). Small-`h` regime: `τ_eff = τ/(1 − mm_h w_hh)`, `T(h_a → h_b) = τ_eff ln(h_a/h_b)`; above `h ≈ 0.3` tanh saturation shortens every phase (rev. 1's 2.7 s turn was wrong: 1.6 s measured). The fast stop also starves the pump: `h_peak ≈ 0.7` at `G = 4`, 1.2–1.4 at `G = 8` (*toy*; 4.5 without the direct couplings, where the robot kept creeping over the void).
+**Default `(w_hh, G, A, B) = (0.85, 4, 5, 1.3)`** (`A ≤ 5` fits `w_range`): *toy* at `DC 0.04`: `T_rev` 0.9–1.6 s, `T_turn` 2.0–3.1 s, max `|ω|` 1.0 rad/s, rotation 138° / 171° / 222° at `φ = −45° / 0 / +45°`, resume 4.2–5.9 s after onset, min wheel margin 1.7–2.8 cm, recovered at all three angles; `G = 8` over-rotates to ≈ 280° on the long-way side.
+The one-state timer turns in a fixed direction, so the long-way side needs `100° + |φ|` and the short-way side tolerates at most `260° − |φ|`: the safe rotation band is ≈ 145°–215°, and the rotation is strongly `w_hh`-dependent (*toy*, `A 6, B 1.6`: 0.79 → 107–186°, 0.85 → 144–232°, 0.91 → ≈ 220–240° at every `φ`, over-rotating back toward the edge). A direction-aware analog timer needs a second hidden cell (sign latch): that is what T2 may learn; it is not hand-designed.
+Why `w_hh`: with `w_hh = 0` the longest phase is `τ ln(h_peak/h₁) ≤ 0.7 s`, far below `T_req`; on uniform-τ hardware the timer must stretch its pole, which is the fragile mechanism of 2.3.
+Grids, selected on `ledge_val_v1` (rule: max per-encounter success, then fewest falls, then **heading change in 145°–215° on the first encounter**, then smallest `w_hh`): A0 `g0 ∈ {4, 10} × kt0 ∈ {0, 1, 2, 4}` (8); A0w `w_RR ∈ {0.9, 0.95, 0.98} × w_LL ∈ {0, 0.3}` (6); A1 `w_hh ∈ {0.8, 0.85, 0.9} × G ∈ {4, 8} × (A, B) ∈ {(5, 1.3), (5, 1.6)}` (12).
+
+**2.3 Pre-registered mismatch and noise predictions for A1 (`w_hh = 0.85`).** Timing sensitivity `d ln T / d ln w_eff = w/(1 − w) = 5.7`, so phase durations have relative std ≈ `5.7 · √2 r` = 40 % at `r = 0.05`. Per-chip fractions (10⁶ two-draw samples):
+
+| r | 0.05 | 0.1 | 0.2 | 0.3 |
+|---|---|---|---|---|
+| latched forever, `w_eff > 1` (crawls or spins; `stalled_rollout`, `latched`) | 0.8 % | 11 % | 26 % | 31 % |
+| over-rotates, `w_eff > 0.90` (≈ 220–240°; fails on the short-way side) | 20 % | 33 % | 39 % | 41 % |
+| under-rotates, `w_eff < 0.75` (< 100° on the long-way side) | 4 % | 21 % | 36 % | 43 % |
+
+So A1 is already imperfect at the 5 % "baseline" cell (*toy* prediction: success 0.8–0.9); **its Stage A ideal and 5 % values on `ledge_v1` are the H3 reference, not 1.0**. Chips with weak `A_eff` reverse the right wheel less (rotation ↓, *toy*: `A 5.4 / B 1.44` still recovers); the fast stop no longer depends on `B`. Noise: the hidden state is an OU process with stationary std `σ √(τ_eff/2)` = 0.82 σ, amplified `1/√(1 − w_hh)` over a motor cell; at `σ = 0.2` that is 0.16 against the reverse threshold `h₁ = atanh(0.805/1.3) = 0.72` (a 4-σ excursion that must also persist ≈ 0.1 s): **probably null**; at `σ = 0.5` (0.41) spontaneous reversals (`false_triggers`) are predicted. Prediction for training under mismatch: it backs away from the pole (lower `w_hh`, over-driven `A`, or a motor-cell/hidden-cell split of the memory); the ideally trained circuit degrades like A1.
+
+#### 3. Hypotheses and baselines
+
+Per-encounter outcome (4.3): success = recovered / (recovered + fell + stalled + wrong_heading) over first encounters of approach poses; fall rate over all rollouts. All on `ledge_v1`; every hand design is selected on `ledge_val_v1` only.
+
+| arm | controller | memory | hardware |
+|---|---|---|---|
+| D0 | digital memoryless `m = tanh([−k_r a + k_t d, −k_r a − k_t d])`; grid `k_r ∈ {2, 4, 8} × k_t ∈ {0, 1, 4}` (9) | none | ideal, hardware-independent |
+| D1 | digital timer, **direction-aware**: `ḣ = κ a (1 − h) − h/T_h`, `ṡ = κ a (1 − h)(tanh(20 d) − s)` (sign latched at pulse start; head-on → CW), `κ = 100/s`, `T_h = 3 s`; `m = (−1, −1)` while `h > h_a`, turn away from the firing side `(−1/3, −1)` or `(−1, −1/3)` while `h_b < h ≤ h_a`, `(0, 0)` below (sigmoids of slope 50); `h_a = e^{−T_rev/T_h}`, `h_b = e^{−(T_rev + T_turn)/T_h}`; grid `T_rev ∈ {0.6, 1.0} × T_turn ∈ {1.2, 1.6, 2.0}` (6). *Toy* `(1.0, 1.6)`: 113° at every `φ`, recovered, 1.3–1.4 loss | two ideal states | ideal ("microcontroller") |
+| A0 / A0w / A1 | hand analog designs of 2.2 | motor `τ` / motor self-coupling / hidden latch | circuit, mismatch + noise |
+| T0 / T1 / (T2) | trained from random init (`init_scale 0.1`), `n_hidden ∈ {0, 1, 2}`; T2 optional, cut first | learned | trained in the evaluation cell (c) |
+| T1w | T1 warm-started from the selected A1 | learned | trained in cell |
+| (d) | T1 trained at mismatch 0, noise 0, evaluated per cell via `params_from` | learned | eval only |
+
+* **H1 (task validity).** Best D0 has success ≤ 0.5 **or** fall rate ≥ 20 % while best D1 has success ≥ 0.9 and falls ≤ 2 %. (*Toy*: D0 parks (`k_t = 0`) or edge-follows at 5 mm with heading 87° (`k_t > 0`); D1 recovers at 0/±45°.)
+* **H2 (the trained dynamical circuit learns the memory).** T1 (5 seeds) reaches success ≥ 0.9, falls ≤ 2 %, quiet speed 0.19–0.21 m/s, quiet `|ω| ≤ 0.1 rad/s` on ≥ 4 of 5 seeds, where the best D0 and A0 fail (H1 and Stage A). T0 (5 seeds) is reported on the same criteria with its memory mechanism read off `params.npz` (`w_LL`, `w_RR` → per-cell `τ_eff`; `|w|` at the clip; `d_τ` of the trained circuit); prediction: T0 also beats A0 but sits closer to the pole (`w ≈ 0.95`) with a smaller wheel margin, and T1 beats T0 on falls, min wheel clearance and seed-to-seed spread. If T0 matches T1 the hidden-cell claim is dropped and the result is "recurrence is the memory, wherever it sits". Rev. 1's H2a/H2b (`DC`-dependent crossover) are withdrawn (1.4).
+* **H3 (the hand analog timer breaks under hardware non-idealities, the Shem-trained circuit holds).** Stated as a slope: failure(A1) rises monotonically with rstd from its Stage A reference while failure(T1 trained in cell) stays flat, and in the pre-named cells **(rstd 0.3, noise 0)** and **(rstd 0.3, noise 0.5)** failure(A1) − failure(T1(c)) exceeds the sum of their error bars (std over 3 seeds for T1; 95 % cluster CI for A1); (d) quantifies how much comes from training under mismatch (Phase 3 style).
+Quantitative predictions: the per-chip latch / over- / under-rotation fractions of 2.3 (F4), false triggers at `σ = 0.5` only, A0w breaking the same way as A1 (its pole is in a motor cell). Honest caveat: the toy says A1's fixed-direction rotation already fails some chips at 5 %, so part of the contrast is trivial; the slope and the (d) arm are what carry the claim. If T1(c) degrades as fast as A1, that is the result.
+
+#### 4. Loss and metrics
+
+**4.1 Signals per saved step** (`ledge_signals`): `μ_w` (wheel margin), `v, ω = body_velocity(motor)`, `c = c_L + c_R`, onset indicator `g = sigmoid((0.10 − μ_w)/0.01)`, **geometric peak-hold gate** `h_{k+1} = max(h_k e^{−Δt/T_g}, g_k)` (`lax.scan`, `T_g = 1.5 s`), `q = exp(−h/h0)`, `h0 = 0.05`: every encounter opens the same free-turn window, held while `μ_w < 0.10` and lasting `T_g ln(1/0.035) = 5.0 s` after the robot leaves the onset band, independent of how fast or slowly the controller reacted (rev. 1 gated on the leaky integral of `c`, whose window scaled with the pulse area: 5.7 s for a slow stop, 0 s for the ideal pivot, whose whole turn was then penalised 0.94).
+
+**4.2 Loss (`ledge_loss`; means over the 241 saved points; `LedgeTask` defaults in brackets).**
+```
+L = w_cruise · (v − v_c)²                                                                   [100, 0.20]  UNGATED (Phase 2: gating cruise reopened the slow loophole)
+  + w_turn · q · ω²                                                                         [5]          free for the geometric window, penalised otherwise
+  + w_fall · relu(m_f − max(μ_w, −D_cap))² + w_bl · exp(−(max(μ_w, −l_bl) − m_f)/l_bl)        [100, 0.02, 0.5; 2, 0.05] capped hinge + ledge barrier: pre-fall gradient
+  + w_latch · cummax_t sigmoid(−μ_w / l_f)                                                   [20, 0.005]  LATCHED fall indicator: the primary fall price
+```
+Why the latch: with drive-through physics a late reaction that puts a wheel 1.5 cm over the edge for 0.4 s and backs out cost 0.36 under the hinge + barrier alone (less than the correct manoeuvre's cruise cost), so the optimiser had no reason to keep a lag margin; `cummax` makes any fall cost `≥ 20 · (remaining time)/12` (13 for a fall at 4 s) whatever its depth or duration, its gradient lands on the deepest point, and below the edge it doubles as a smooth closest-approach penalty (`μ_w = 1.4 cm` for the rest of the rollout costs 0.7). The barrier weight drops 5 → 2 so the 1–2 s the correct reflex legitimately spends within 5 cm of the edge is not its dominant cost. No wall terms (table). *Toy* pricing (12 s, start 0.5 m from the edge):
+
+| behaviour | A1 hand default (0/±45°) | D1 | straight reverse, no turn (`A = B`) | park at the edge (A0, D0 `k_t = 0`) | edge-follow at 5 mm (D0 `k_t > 0`) | brief 1.5 cm fall + reverse | fall at 4 s, drive on | slow circle `ω 0.3`, no edge |
+|---|---|---|---|---|---|---|---|---|
+| loss | **1.2–2.0** (cruise 0.8–1.4, barrier 0.3–0.5, latch ≤ 0.4) | **1.3–1.4** | 4.2–4.3 | 4.1–4.3 | 6.1–6.2 (latch 3.9) | 13.6 | 36.8 | 0.45 |
+
+The slow circle is cheap only if it never meets an edge; from approach poses (`D ≤ 0.6`, radius 0.67 m) it meets one on at least the side it turns towards, so it cannot replace the reflex and costs 0.45 more than driving straight between encounters.
+**Pre-registered gate (day 1, JAX): the best hand manoeuvre must be ≥ 1.5× cheaper than every degenerate row (2.0× measured for the worst case, A1 head-on vs park) before any training run; otherwise re-weight on the val set first.**
+Loss tier (B5, val set, 150 steps, 2 seeds): no gate (`T_g → 0`), `T_g = 2.5`, `w_turn ∈ {1, 10}`, `w_latch = 0` (hinge + barrier only: the brief-fall loophole on purpose), `w_bl = 5`. Gradient notes: smoothstep slope ≤ 150/m and zero outside the ramp (the `μ_w` terms carry the gradient there); `min` over wheels and `max` in the peak-hold are kinks like `wall_distance`; barrier capped at `μ_w = −l_bl`; a self-coupling near 1 propagates gradients over seconds (global-norm clip 10, watch `history.csv`); the bifurcation at `w_eff = 1` is a cliff in the ideal loss that mismatch sampling smooths over, worth a figure if observed.
+
+**4.3 Metrics (`ledge_metrics`, per rollout, pre-failure mask unless stated; 18 scalars).**
+```
+fell, t_fall, min_wheel_clearance = min_t μ_w
+episodes (lax.scan): onset when μ_w < 0.10 (geometric); reaction = first v < 0.15 or |ω| > 0.3 after onset; resume = first time after the reaction with v ≥ 0.15 and
+    |ω| ≤ 0.3 held for 0.5 s. Outcome within 8 s of onset: recovered (no fall before resume; at resume heading ≥ 100° from the outward normal of the side actually
+    hit and μ_w > 0.02; no new onset within 2 s after resume), fell, stalled (no resume: park, dither, latched spin), wrong_heading (resumed pointing < 100°: edge-
+    following, under- or over-rotation, straight back-and-forth); cut (rollout ends first) reported as cut_fraction and excluded; a new onset needs μ_w > 0.15 first
+    n_encounters, n_recovered, n_fell, n_stalled, n_wrong_heading, n_reentries (μ_w crossings of 0.10 inside an episode: dithering)
+first encounter: outcome, recovery_time, heading_change = ∫ ω dt onset→resume (unwrapped, signed; under-rotation < 90°, over-rotation > 220°), reverse_dist = ∫ relu(−v) dt,
+    approach_angle (heading vs the normal of the side hit, deg; binned for F2), t_detect − t_onset (first c > 0.3; negative = early trigger)
+edge_follow_fraction (μ_w < 0.02 and v > 0.1), stall_fraction (|v| < 0.02)
+quiet := q > 0.5 and μ_w > 0.25: quiet_speed, quiet_turn_rate; false_triggers (v < −0.01 for ≥ 0.2 s while quiet)
+stalled_rollout (not fell and mean v over the last 4 s < 0.1); latched := stalled_rollout and |tanh h_hidden| > 0.5 at t_end (analog, n_hidden ≥ 1)
+```
+Summaries (`summary.py`): `fall_rate` and `failure_rate` with a Wilson interval on `n_distinct` and the larger of per-chip / per-pose cluster SE (as `collision_rate`); per-encounter success as a ratio estimator with chip- and pose-cluster SE (`encounter_summary`); paired deltas between arms on identical (chip, pose) cells; seeds as mean ± std with per-seed counts.
+Headline: **per-encounter success and fall rate together** (fall rate alone scores "park forever" as a success; success alone would score a straight back-and-forth as recovered without the heading test). *Toy* check of the criterion: D1 head-on resumes at `μ_w = 0.05` heading 113° (recovered, so no `μ_w ≥ 0.15` test at resume); A1 `w_hh 0.91` passes 100° and keeps rotating to 75° (wrong_heading, which a "heading ≥ 100° at any moment" test missed); D0 `k_t > 0` resumes at 87° (wrong_heading); A0 and `A = B` never resume or resume at 0° (stalled / wrong_heading).
+
+#### 5. Training and evaluation protocol
+
+**5.1 Evaluation sets** (new seed families, disjoint from training `< 900 000` and from the wall-avoid sets): `ledge_v1` = 32 chips (`5 000 000 + i`) × 64 poses (48 approach + 16 random, interleaved, `PRNGKey(20261210)`; noise `6 000 000 + 1000 i + j`) = 2048 rollouts, 48 first encounters per chip; 64 poses because approach geometry drives this task and the digital baselines are hardware-independent (`n_distinct = 64`: Wilson upper bound 5.6 % for 0 falls). `ledge_val_v1` = 16 × 16 (12 + 4, `PRNGKey(20261120)`, chips `7e6`, noise `8e6`) for every selection and loss-weight decision. Training batches: same mixture via `training_batch(seed, step, batch, arena, task)` with `fold_in(seed, step)`.
+
+**5.2 Optimiser.** Adam lr 0.05, batch 32, 300 steps, global-norm clip 10, trainables clipped (`±10`, recurrent `±5`); duration 12 s, `dt 0.025`, `n_save 241`; seeds: 5 for T0 and T1, 3 elsewhere. Hardware for Stage B: 5 % mismatch, no noise.
+
+**5.3 Stages, grid, runtime.** Cost model: reflex-1 `sweep.COST` (ODE 0.05 s/step, SDE 0.4 s/step at batch 32, eval of 2048 rollouts 4 s / 15 s, compile 10 s) × 2 (`dt 0.025`) × 1.3 (hidden cell, four body points, scan metrics) → **ODE 0.13 s/step, SDE 1.0 s/step, eval 10 s / 40 s, compile 15 s**; a 300-step run ≈ 75 s (ODE) / ≈ 400 s (SDE); eval-only ≈ 25 s; a digital run ≈ 5 s; a val-set run (256 rollouts) ≈ 5 s. Measured Phase 3 costs with 4 pinned workers were about half the model; re-measure on day 1 and update `COST`.
+
+| stage | content | runs | serial | wall (4 workers) |
+|---|---|---|---|---|
+| **A** task validity + hand designs (no training), Nov 19–20 | D0 9, D1 6, A0 8, A0w 6, A1 12 on `ledge_val_v1` (41 ideal; A0w/A1 also at 5 %: 18); the selected design per family on `ledge_v1` at ideal and 5 % (10) | 41 + 18 + 10 | ≈ 10 min | ≈ 3 min |
+| **B** training, Nov 21–24 | B1 T0 × 5, B2 T1 × 5, B3 T1w × 3, B4 T1 600 steps × 2 (= 4 run-equivalents); B5 loss tier 6 variants × 2 seeds × 150 steps on the val set; B6 T2 × 3 at `dt 0.0125` (optional) | 15 (19 run-equivalents) + 12 + 3 | ≈ 40 min | ≈ 10 min |
+| **C** robustness, Nov 27–Dec 1 | cells: rstd {0, 0.05, 0.1, 0.2, 0.3, 0.5} × noise 0 (6 ODE) + rstd {0, 0.05, 0.3} × noise {0.2, 0.5} (6 SDE) = 12. C1 A1, A0w, A0 eval-only × 12 (36); C2 D0/D1 once (2); C3 T1 trained in cell × 3 seeds (36: 18 ODE × 75 s + 18 SDE × 400 s = 2.4 h); C4 (d) = C3's rstd-0 seeds evaluated in the 11 other cells (33 eval-only) | 36 + 2 + 36 + 33 | ≈ 3.2 h (SDE 2.0 h) | ≈ 50 min |
+| **C5/C6** optional, Dec 2–3 | T0 trained in cell × 3 seeds (+2.4 h); T2 likewise at `dt 0.0125` (+4.8 h) | 36 (+36) | 2.4 h each | 40 min each |
+
+Core A + B + C ≈ 4 h serial ≈ 1.1 h wall: compute is not the constraint, engineering days are (section 7). If the measured SDE step exceeds 0.6 s, train the noisy C3 cells for 150 steps warm-started from the same-rstd noise-0 run before cutting cells. H1 is decided in Stage A, H2 in B, H3 in C. Stage A has no geometry rule any more (`DC` fixed, 1.4); if H1 fails on the current body the remaining knobs are `l_c` 0.01 → 0.005 (with `dt 0.0125`) and controller `τ` 0.2 → 0.1, in that order, each a re-run of Stage A.
+
+#### 6. Figures and tables for WR4
+
+* **F1 task and mechanism.** Table arena with the cliff spots; one approach each for D0 (park and edge-follow variants), D1, A1, T0, T1; trace strip `c_L, c_R`, hidden `h`, motor states, `v`, `ω`: the reverse → turn → resume sequence visible in the hidden cell, and where T0 keeps it (`plot_traces`, new; `video.py` with hatched edges, sensor dots, fall marker).
+* **F2 required rotation.** Per-encounter success and fall rate vs `|φ|` bin (0–15°, 15–30°, 30–45°) for D0, D1, A0, A0w, A1, T0, T1 (Stage A + B), split by long-way / short-way side for the fixed-direction designs. The figure that shows what a one-state timer cannot do and what the trained circuit learned.
+* **F3 robustness.** Failure (fell + stalled + wrong_heading), fall rate, stall fraction, quiet speed, false-trigger rate vs mismatch (panels: noise 0 / 0.2 / 0.5) for D1, A0, A0w, A1, T1 (c), T1 (d); error bars = std over 3 seeds or 95 % cluster CI (`plot_sweep`).
+* **F4 (optional) latch prediction.** Observed per-chip stall / over-rotation / under-rotation fractions vs the predicted `w_eff` fractions of 2.3 for A1; histogram of trained `w_hh` (T1) and `w_LL, w_RR` (T0) across seeds vs the hand values.
+* **T1** per-arm metric table (fall %, success, recovery time, reverse distance, heading change, edge-follow fraction, quiet speed, quiet `|ω|`, false triggers) with CIs; **T2** what did not work (loss tier, hand designs that park / crawl / fall / over-rotate), Phase 2 format.
+
+#### 7. Build plan (Nov 14 – Dec 8) and risks
+
+| date | work (tests and `pytest -q` before every commit) |
+|---|---|
+| Sat Nov 14 | `robot.py` (body/wheel points, cliff readings, `wheel_margin`, concat); `tasks.py`: `LedgeTask`, pose sampler, signals, gate scan, loss; tests 1–5 (synthetic trajectories) |
+| Sun Nov 15 | episodes and metrics (`lax.scan`), `summary.py` (failure column, `encounter_summary`); test 6; `baselines.py` (D0, D1), `closed_loop.make_stateful_policy_rollout` |
+| Mon Nov 16 | `controller.py` (`sens_names`, `clip_params`, `w_range`/edge type R, `hidden_idx`), `hand_params`, `init="hand"`; config / methods / experiment / seeds / evalset / sweep plumbing (`task_name` dispatch, tuple coercion, cache keys, `COST`); reflex-1 regression reference recorded first; tests 7, 9, 10 |
+| Tue Nov 17 | commit `ledge_v1`, `ledge_val_v1`; tests 8, 11; **end-to-end ledge test green; push**; `plot_traces`, video changes (F1) if time |
+| Wed Nov 18 | `scripts/ledge_calibrate.py` in JAX: stop lag, `t_τ`, A1/A0w phase durations and heading change, the 4.2 pricing table and its 1.5× gate, `dt 0.025` vs `0.0125`, per-step costs → PLAN.md entry, `COST` update; slack day if Nov 17 slipped |
+| Thu–Fri Nov 19–20 | Stage A sweeps, hand-design selection, H1 decided; F2 lower curves; PLAN.md entry (negatives included) |
+| Sat–Tue Nov 21–24 | Stage B (B1–B4), B5 loss tier, B6 if time; H2 decided; F1 |
+| Wed–Thu Nov 25–26 | buffer (Thanksgiving Nov 26): `scripts/analyze_ledge.py`, F1/F2 drafts, PLAN.md |
+| Fri Nov 27 – Tue Dec 1 | Stage C (C1–C4), F3, F4 if time; H3 decided |
+| Wed–Thu Dec 2–3 | C5 (T0 in cell), then C6 (T2), by remaining time |
+| Fri–Sun Dec 4–6 | reruns, T1/T2 tables, figure polish, PLAN.md findings; **results freeze Dec 6** |
+| Mon–Tue Dec 7–8 | WR4 write-up (due Thu Dec 10); figure regeneration only |
+
+Cut now (not "by remaining time"): Stage D of rev. 1 (trainable per-cell `τ`, mixed arena, the separate `w_RR` ablation, which A0w now covers for free), the hangover and logistic ablations, the `DC` sweep. Cut order if behind: C6, C5, B6, B5 variants beyond the first three, F4; Stage A/B/C core must finish by Dec 3.
+
+| risk | detection | mitigation / fallback |
+|---|---|---|
+| toy numbers wrong (lag, `t_τ`, A1 phases, pricing) | day-1 JAX calibration | nothing trained before the 1.5× gate passes; knob order of 5.3 |
+| a memoryless map solves the task (H1 fails) | Stage A | `l_c` 0.005, `τ` 0.1; else report as negative |
+| parks / dithers / edge-follows | `stall_fraction`, `n_reentries`, `edge_follow_fraction`, wrong_heading | priced by ungated cruise + barrier + latch; all scored as failure |
+| brief falls stay cheap | `fell` with small `t_fall − recovery` | latched term (primary), `w_latch = 0` tier shows the loophole |
+| memory via gain or an unstable solver | trained `|g|`, `|w|` at the clip; non-finite loss | `±10` / `±5` clips, NaN guard, `dt 0.0125` |
+| T1 does not learn (H2) | Stage B | T1w warm start, 600 steps, 15 s duration; report |
+| T0 matches T1 (hidden-cell claim falls) | Stage B, C5 | report "recurrence is the memory"; compare margins and spread |
+| hand timer robust (H3 fails) | Stage C | slope + (d) arm; report the `|φ|` dependence and the noise axis |
+| hand baselines unfairly weak or degenerate | Stage A | documented grids, val-set selection with the heading rule, D1 as the strong reference |
+| SDE cost (18 runs × ~7 min) | day-1 `COST` | 150-step warm-started noisy cells; fewer noise levels |
+| build surface | Nov 17 end-to-end test | one arena, one sensor model, one fall mode, 18 metrics; Nov 18 is slack |
+
+#### 8. Open decisions
+
+1. **Body:** two downward cliff sensors at body-frame `(0.04, ±0.08)` (0.9 cm outside the rim, in line with the wheels); wheel-contact fall criterion (no castor). No wide-body option any more.
+2. **Arena:** the table (the existing square read as a floor edge) as the only reflex-2 arena: two inputs, reflex 1 off. The mixed arena is cut.
+3. **Solver and training settings for reflex 2:** `dt 0.025`, straight-through clipping on (`±10`, recurrent `±5`), hidden cells allowed (`n_hidden` 1–2; T2 at `dt 0.0125`). Reflex-1 results stay as reported (unclipped, `dt 0.05`); the defaults keep them bit-identical.
+4. **Success criterion:** recovered = resumed cruising within 8 s of onset, heading ≥ 100° from the edge's outward normal, no fall, no re-onset for 2 s; headline = per-encounter success and fall rate together. Alternative: 90° (counts edge-following at 87° as near-success) or 120° (stricter on the hand timer).
+5. **Hand analog timer:** fixed turn direction (one hidden cell) with the val-set grid choosing the rotation band 145°–215°, plus A0w as the no-hidden-cell hand alternative. A direction-aware analog timer is left to training (T2), not hand design.
+6. **Scope:** Stage D (trainable per-cell `τ`, mixed arena) dropped from the plan; C5 (T0 in every cell) is the first thing to reinstate, then T2 (C6).
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see
