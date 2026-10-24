@@ -3,6 +3,9 @@
 New-format runs (written by reflexbot.experiment / scripts/run_experiment.py /
 scripts/sweep.py) have config.json + params.npz; Phase 0 runs of the old
 train_wall_avoid.py have metrics.json with a flat "config" dict. Both work.
+Ledge-task runs are rendered with the table's void hatched, the cliff-sensor
+spots (grey over the floor, red over the void), fallen robots frozen in red,
+and the hidden cell / digital timer states as memory traces.
 
 Examples:
     python scripts/make_video.py runs/phase2_tier1/B_random__s0
@@ -81,7 +84,7 @@ def legacy_run(a):
     panels = simulate_panels(controllers, starts[:n], args_seeds[:n], noise_seeds[:n])
     print(f"[{time.time() - t0:5.1f}s] simulated {len(panels)} panels x {n} robots x {sim.n_save} frames")
     for title, row in summarize_panels(panels, arena, robot).items():
-        print(f"   {title:42s} collided {row['collided']}/{row['n']}, mean speed {row['mean_speed_m_per_s']:.3f} m/s")
+        print(f"   {title:42s} collided {row['failed']}/{row['n']}, mean speed {row['mean_speed_m_per_s']:.3f} m/s")
     render_video(panels, out, arena, robot, fps=fps, traces=not a.no_traces,
                  title=f"{a.run_dir.name}: mismatch {cfg['mismatch']}, noise {cfg['noise']}, {a.speed:g}x speed, arena 2 m")
     print(f"[{time.time() - t0:5.1f}s] wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")

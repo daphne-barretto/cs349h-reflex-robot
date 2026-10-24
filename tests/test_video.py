@@ -108,6 +108,34 @@ def test_render_gif(tiny_panels, tmp_path):
         render_video(shifted, tmp_path / "w.gif")
 
 
+def test_render_ledge_gif(tmp_path):
+    """Ledge task: falls are read off the wheel margin, cliff spots and memory traces are drawn, the void is hatched."""
+    from reflexbot.baselines import cliff_timer_policy
+    from reflexbot.closed_loop import make_stateful_policy_rollout
+    from reflexbot.video import failure_by, sensor_labels
+    arena = Arena()
+    robot = RobotParams(sensor_angles=(), cliff_sensors=((0.04, 0.08), (0.04, -0.08)))
+    assert sensor_labels(robot) == ["cliff L", "cliff R"] and sensor_labels(RobotParams()) == ["sensor L", "sensor R"]
+    sim = video_sim(SimConfig(duration=6.0, dt=0.0125), fps=4)
+    timer = make_stateful_policy_rollout(cliff_timer_policy(), 2, arena, robot, sim)
+    cruise = make_policy_rollout(lambda s: jnp.zeros(2), arena, robot, sim)        # drives straight off the edge
+    starts = jnp.array([[0.45, 0.0, 0.0], [0.0, -0.5, -jnp.pi / 2]])
+    zeros = jnp.zeros(2, dtype=int)
+    panels = simulate_panels([("timer", lambda r0, a, nz: timer(r0)), ("cruise", lambda r0, a, nz: cruise(r0))],
+                             starts, zeros, zeros)
+    assert panels[0].traj["sensors"].shape == (2, 25, 2) and panels[0].traj["ctrl"].shape == (2, 25, 2)
+    panels[0].traj["hidden"] = panels[0].traj["ctrl"]
+    fell = failure_by(panels[1].traj["robot"], arena, robot, "fall")
+    assert fell.shape == (2, 25) and fell[:, -1].all() and not fell[:, 0].any()
+    assert not failure_by(panels[0].traj["robot"], arena, robot, "fall").any()
+    rows = summarize_panels(panels, arena, robot, failure="fall")
+    assert rows["timer"]["failed"] == 0 and rows["cruise"]["failed"] == 2 and rows["cruise"]["failure"] == "fall"
+    out = render_video(panels, tmp_path / "ledge.gif", arena, robot, fps=4, title="ledge", failure="fall")
+    assert out.exists() and out.stat().st_size > 5_000
+    with pytest.raises(ValueError, match="failure"):
+        render_video(panels, tmp_path / "x.gif", arena, robot, failure="splat")
+
+
 @pytest.mark.skipif(not ffmpeg_available(), reason="ffmpeg not installed")
 def test_render_mp4(tiny_panels, tmp_path):
     out = render_video(tiny_panels, tmp_path / "v.mp4", fps=8, traces=False)

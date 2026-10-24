@@ -30,7 +30,7 @@ import numpy as np
 from .config import HardwareCfg, RunConfig
 from .controller import dac_grid, digital_levels, init_logits, load_params, quantize_params, with_logits, with_params
 from .evalset import load as load_eval_set
-from .methods import (arena_robot, build_analog, failure_key, gumbel_temperature, hand_params_for,
+from .methods import (arena_robot, build_analog, digital_title, failure_key, gumbel_temperature, hand_params_for,
                       make_digital_eval_fn, make_eval_fn, make_train_fns, metric_names, task_of)
 from .plotting import plot_loss, plot_trajectories
 from .seeds import training_batch
@@ -77,14 +77,6 @@ def _reshape(metrics, n_inst, n_pose):
     return {k: np.asarray(v).reshape(n_inst, n_pose) for k, v in metrics.items()}
 
 
-def _digital_title(cfg: RunConfig) -> str:
-    if cfg.task_name == "ledge":
-        if cfg.method == "digital_cliff_memoryless":
-            return f"Memoryless cliff reflex, k_r {cfg.hand.k_r:g}, k_t {cfg.hand.k_t:g} (digital)"
-        return f"Digital cliff timer, T_rev {cfg.hand.T_rev:g} s, T_turn {cfg.hand.T_turn:g} s"
-    return f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)"
-
-
 def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     for stale in ("DONE",):
@@ -109,7 +101,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         metrics = {k: np.tile(np.asarray(v)[None, :], (es.n_inst, 1)) for k, v in metrics.items()}
         timing["eval"] = time.time() - t0
         results["trained"] = results["initial"] = summarize_run(metrics, n_distinct, failure)
-        trajs_to_plot.append((_digital_title(cfg), np.asarray(trajs["robot"][:k_save])))
+        trajs_to_plot.append((digital_title(cfg), np.asarray(trajs["robot"][:k_save])))
         rollouts = metrics
         saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
     elif cfg.method == "analog":
@@ -141,8 +133,10 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                 log(f"  few-bit warm start from {cfg.params_from}")
             else:
                 model = with_params(model, loaded)
-                log(f"  loaded parameters from {cfg.params_from}")
-        if cfg.train.steps > 0 and (bits > 0 or not cfg.params_from):
+                if cfg.train.finetune:   # stage 2 of a two-stage run: "initial" is the stage-1 result
+                    init_params = np.asarray(loaded)
+                log(f"  loaded parameters from {cfg.params_from}" + (" (fine-tuning)" if cfg.train.finetune else ""))
+        if cfg.train.steps > 0 and (bits > 0 or not cfg.params_from or cfg.train.finetune):
             import equinox as eqx
             opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
             t0 = time.time()
@@ -191,7 +185,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         rollouts = rollouts["trained"]
         # The task's digital reference policy on the same poses, for the trajectory plot.
         _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
-        trajs_to_plot.append((_digital_title(cfg), np.asarray(trajs_d["robot"])))
+        trajs_to_plot.append((digital_title(cfg), np.asarray(trajs_d["robot"])))
         np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))
         np.savez(out / "trajectories.npz", **saved_trajs)
     else:

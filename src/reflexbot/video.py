@@ -1,12 +1,15 @@
 """Render closed-loop rollouts as videos.
 
 Each panel shows one controller driving the same set of robots from the same
-start poses in the arena: the body (a circle with a heading tick), the two
-proximity-sensor rays (thicker and darker as the reading rises), the path so
-far, and a collision marker (the body turns red and stays red). Under each
-panel a trace strip plots the sensor readings and motor commands of the first
-robot with a moving cursor, so the sensor -> motor reflex can be read off
-directly. Panels are synchronized in time, so "initial / trained / hand
+start poses in the arena: the body (a circle with a heading tick), the
+proximity-sensor rays (thicker and darker as the reading rises) and/or the
+downward cliff-sensor spots (grey over the floor, red over the void), the path
+so far, and a failure marker (the body turns red and stays red: a wall
+collision in the wall-avoidance task, a wheel over the void in the ledge task,
+where the void around the table is hatched). Under each panel a trace strip
+plots the sensor readings, motor commands and, when given, the memory states
+of one robot with a moving cursor, so the sensor -> motor reflex can be read
+off directly. Panels are synchronized in time, so "initial / trained / hand
 reflex" can be compared frame by frame.
 
 Output is MP4 when ffmpeg is on the PATH, otherwise an animated GIF written
@@ -24,15 +27,17 @@ import numpy as np
 
 from .arena import Arena
 from .closed_loop import SimConfig
-from .robot import RobotParams, body_velocity
+from .robot import RobotParams, body_points, body_velocity, wheel_margin
 
 DPI = 100                 # fixed so the pixel size stays even (libx264 needs that)
 PANEL_W_IN = 4.2          # inches per panel
 ARENA_H_IN = 4.4
-TRACE_H_IN = 1.6
+TRACE_H_IN = 1.9
 MAX_RAY_DRAWN = 0.3       # metres of sensor ray drawn beyond the body (a reading at 0.3 m gap is 0.05)
 STATUS_BAND = 0.32        # metres of space above the arena for the status text
 PANELS = ("initial", "trained", "hand")
+FAILURES = ("collision", "fall")   # how a rollout fails: body touches a wall / a wheel leaves the floor
+VOID = 0.1                         # metres of void drawn around the table (ledge task)
 MP4_FPS, GIF_FPS = 20, 10   # GIF frames are all held in RAM (~2 bytes per pixel per frame) and Pillow GIFs are large
 
 
@@ -103,6 +108,9 @@ def _ray_geometry(robot_states, arena: Arena, p: RobotParams):
     zero-length ray at the sensor, consistent with its saturated reading.
     """
     x, y, th = robot_states[..., 0], robot_states[..., 1], robot_states[..., 2]
+    if len(p.sensor_angles) == 0:
+        empty = np.zeros(x.shape + (0, 2))
+        return empty, empty
     ang = th[..., None] + np.asarray(p.sensor_angles)
     dist = np.asarray(arena.ray_distance(jnp.asarray(x)[..., None], jnp.asarray(y)[..., None], jnp.asarray(ang)))
     c, s = np.cos(ang), np.sin(ang)
@@ -110,6 +118,39 @@ def _ray_geometry(robot_states, arena: Arena, p: RobotParams):
     start = np.stack([x[..., None] + r0 * c, y[..., None] + r0 * s], axis=-1)
     end = np.stack([x[..., None] + r1 * c, y[..., None] + r1 * s], axis=-1)
     return start, end
+
+
+def failure_by(robot_states, arena: Arena, p: RobotParams, failure: str = "collision"):
+    """(N, T) bool: the robot has failed at or before each frame.
+
+    "collision": the body touches a wall (wall-avoidance task); "fall": the
+    nearer wheel is over the void (ledge task). The simulator has no contact
+    and no gravity, so both are read off the trajectory afterwards.
+    """
+    rs = np.asarray(robot_states)
+    if failure == "collision":
+        L = arena.half_width
+        clearance = np.minimum(L - np.abs(rs[..., 0]), L - np.abs(rs[..., 1])) - p.radius
+    elif failure == "fall":
+        clearance = np.asarray(jax.vmap(jax.vmap(lambda st: wheel_margin(st, arena, p)))(jnp.asarray(rs)))
+    else:
+        raise ValueError(f"failure must be one of {FAILURES}, got {failure!r}")
+    return np.minimum.accumulate(clearance, axis=1) < 0.0
+
+
+def _cliff_spots(robot_states, p: RobotParams):
+    """Floor positions of the downward cliff sensors: (N, T, C, 2)."""
+    rs = np.asarray(robot_states)
+    if len(p.cliff_sensors) == 0:
+        return np.zeros(rs.shape[:-1] + (0, 2))
+    return np.asarray(jax.vmap(jax.vmap(lambda st: body_points(st, p.cliff_sensors)))(jnp.asarray(rs)))
+
+
+def sensor_labels(p: RobotParams):
+    """Trace labels in the order of the sensor vector: proximity sensors, then cliff sensors, by side."""
+    side = lambda v: "L" if v > 0 else ("R" if v < 0 else "C")
+    labels = [f"sensor {side(a)}" for a in p.sensor_angles] + [f"cliff {side(lat)}" for _, lat in p.cliff_sensors]
+    return [lab if labels.count(lab) == 1 else f"{lab}{i}" for i, lab in enumerate(labels)]
 
 
 class _FrameSink:
@@ -155,14 +196,17 @@ class _FrameSink:
 
 def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = RobotParams(),
                  fps: int | None = None, traces: bool = True, title: str | None = None,
-                 trace_robot: int | None = None, freeze_collided: bool = True):
+                 trace_robot: int | None = None, freeze_collided: bool = True, failure: str = "collision"):
     """Write the animation of `panels` (list of Panel) to `out` (.mp4 or .gif). Returns the path.
 
     All panels must share the same time axis (use the same video_sim). The
     trace strip and the status readout follow `trace_robot` (default: the
-    robot that sees walls most across the panels), drawn with a black edge.
-    With `freeze_collided` a robot stays where it first touched a wall and
-    turns solid red (the simulator itself has no contact and drives on).
+    robot whose sensors read most across the panels), drawn with a black
+    edge; a panel's traj may carry "hidden" (N, T, H) memory states, which
+    are plotted dotted. `failure` is "collision" (wall task) or "fall"
+    (ledge task, with the void hatched around the table). With
+    `freeze_collided` a robot stays where it first failed and turns solid red
+    (the simulator itself has no contact or gravity and drives on).
     The static parts are rasterized once; each frame restores that
     background and redraws only the moving artists, then the pixels go to
     ffmpeg or Pillow (~10x faster than FuncAnimation.save).
@@ -182,7 +226,12 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
     t_ref = np.asarray(panels[0].traj["t"])[:T]
     if any(not np.allclose(np.asarray(pn.traj["t"])[:T], t_ref) for pn in panels):
         raise ValueError("all panels must share the same time axis (simulate them with the same video_sim)")
+    if failure not in FAILURES:
+        raise ValueError(f"failure must be one of {FAILURES}, got {failure!r}")
     L = arena.half_width
+    n_prox = len(robot.sensor_angles)
+    labels = sensor_labels(robot)
+    fail_word = "fell" if failure == "fall" else "collided"
     base = mpl.colormaps["tab10" if N <= 9 else "tab20"]
     palette = [base(k) for k in range(base.N) if k not in ({3} if N <= 9 else {6, 7})]   # red is reserved for collisions
     colors = [palette[k % len(palette)] for k in range(N)]
@@ -212,14 +261,20 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
     for j, pn in enumerate(panels):
         tr = pn.traj
         rs = tr["robot"][:N, :T]
-        clearance = np.minimum(L - np.abs(rs[..., 0]), L - np.abs(rs[..., 1])) - robot.radius
-        collided_by = np.minimum.accumulate(clearance, axis=1) < 0.0        # (N, T): collided at or before t
+        collided_by = failure_by(rs, arena, robot, failure)                   # (N, T): failed at or before t
         first_coll = np.where(collided_by.any(axis=1), collided_by.argmax(axis=1), T - 1)
         ray0, ray1 = _ray_geometry(rs, arena, robot)
+        spots = _cliff_spots(rs, robot)
         v, om = body_velocity(np.moveaxis(tr["motor"][:N, :T], -1, 0), robot)   # (N, T) each
         ax = axes[0, j]
-        rect = ax.add_patch(Rectangle((-L, -L), 2 * L, 2 * L, fill=False, lw=2, color="k"))
-        ax.set_xlim(-L - 0.1, L + 0.1); ax.set_ylim(-L - 0.1, L + STATUS_BAND)
+        if failure == "fall":      # the table top, with the void hatched around it; robots may drive into the void
+            ax.add_patch(Rectangle((-L - VOID, -L - VOID), 2 * (L + VOID), 2 * (L + VOID), fc="0.94", ec="0.65",
+                                   lw=0, hatch="////", zorder=0))
+            ax.add_patch(Rectangle((-L, -L), 2 * L, 2 * L, fc="white", ec="k", lw=2, zorder=0.1))
+            rect = ax.add_patch(Rectangle((-L - VOID, -L - VOID), 2 * (L + VOID), 2 * (L + VOID), fill=False, lw=0))
+        else:
+            rect = ax.add_patch(Rectangle((-L, -L), 2 * L, 2 * L, fill=False, lw=2, color="k"))
+        ax.set_xlim(-L - VOID, L + VOID); ax.set_ylim(-L - VOID, L + STATUS_BAND)
         ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(pn.title, fontsize=11)
         status = animated(ax.text(-L, L + STATUS_BAND - 0.03, "", va="top", ha="left", fontsize=8,
@@ -233,35 +288,43 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
             heading = animated(ax.plot([], [], lw=1.5, color="k")[0], rect)
             rays = [animated(ax.plot([], [], lw=0.6, color="0.2", solid_capstyle="round")[0], rect)
                     for _ in range(ray0.shape[2])]
-            robots.append((trail, body, heading, rays))
+            dots = [animated(ax.add_patch(Circle((0, 0), 0.014, fc="0.85", ec="k", lw=0.5)), rect)
+                    for _ in range(spots.shape[2])]
+            robots.append((trail, body, heading, rays, dots))
         cursor = None
         if traces:
             axt = axes[1, j]
             t = tr["t"][:T]
             s_ = tr["sensors"][k0, :T]
             m_ = tr["motor"][k0, :T]
+            h_ = tr["hidden"][k0, :T] if "hidden" in tr and tr["hidden"].shape[-1] > 0 else None
             axt.axhline(0.0, color="0.85", lw=0.6, zorder=0)
-            axt.plot(t, s_[:, 0], color="tab:blue", lw=1.2, label="sensor L")
-            axt.plot(t, s_[:, 1], color="tab:orange", lw=1.2, label="sensor R")
+            sensor_colors = ["tab:blue", "tab:orange", "tab:cyan", "tab:brown"]
+            for q in range(min(s_.shape[1], len(sensor_colors))):
+                axt.plot(t, s_[:, q], color=sensor_colors[q], lw=1.2, label=labels[q] if q < len(labels) else f"sensor {q}")
             axt.plot(t, m_[:, 0], color="tab:green", lw=1.2, ls="--", label="motor L")
             axt.plot(t, m_[:, 1], color="tab:purple", lw=1.2, ls="--", label="motor R")
+            if h_ is not None:
+                for q in range(min(h_.shape[1], 2)):
+                    axt.plot(t, np.clip(h_[:, q], -1.05, 1.05), color=["0.25", "0.55"][q], lw=1.0, ls=":", label=f"memory {q}")
             if collided_by[k0].any():
-                axt.axvline(t[first_coll[k0]], color="red", lw=1.0, ls=":", label="collision")
+                axt.axvline(t[first_coll[k0]], color="red", lw=1.0, ls=":", label=failure)
             axt.set_ylim(-1.05, 1.05); axt.set_xlim(t[0], t[-1])
             axt.set_xlabel("time (s)", fontsize=8); axt.tick_params(labelsize=7)
-            axt.set_title("robot with the black edge: sensors (solid), motor commands (dashed)", fontsize=8)
+            axt.set_title("black-edge robot: sensors (solid), motors (dashed)"
+                          + (", memory (dotted)" if h_ is not None else ""), fontsize=7)
             if j == 0:
-                axt.legend(fontsize=6, loc="lower left", ncol=5, frameon=False)
+                axt.legend(fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.38), ncol=7, frameon=False)
             cursor = animated(axt.axvline(t[0], color="k", lw=0.8))
         art.append(dict(ax=ax, axt=axes[1, j] if traces else None, rs=rs, sens=tr["sensors"][:N, :T],
-                        collided_by=collided_by, first_coll=first_coll, ray0=ray0, ray1=ray1, v=v, om=om,
+                        collided_by=collided_by, first_coll=first_coll, ray0=ray0, ray1=ray1, spots=spots, v=v, om=om,
                         status=status, robots=robots, cursor=cursor, t=tr["t"][:T]))
     fig.tight_layout(rect=(0, 0, 1, 0.96) if title else None)
 
     def update(i):
         for a in art:
             t = a["t"][i]
-            for k, (trail, body, heading, rays) in enumerate(a["robots"]):
+            for k, (trail, body, heading, rays, dots) in enumerate(a["robots"]):
                 hit = bool(a["collided_by"][k, i])
                 jdx = min(i, int(a["first_coll"][k])) if (freeze_collided and hit) else i
                 x, y, th = a["rs"][k, jdx]
@@ -276,9 +339,13 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
                                  [a["ray0"][k, jdx, q, 1], a["ray1"][k, jdx, q, 1]])
                     ray.set_linewidth(0.6 + 2.6 * reading)
                     ray.set_alpha(0.2 + 0.8 * reading)
+                for q, dot in enumerate(dots):
+                    reading = float(np.clip(a["sens"][k, jdx, n_prox + q], 0.0, 1.0))
+                    dot.center = (a["spots"][k, jdx, q, 0], a["spots"][k, jdx, q, 1])
+                    dot.set_facecolor((0.85, 0.85 * (1.0 - reading), 0.85 * (1.0 - reading)))   # grey floor -> red void
             n_coll = int(a["collided_by"][:, i].sum())
             j0 = min(i, int(a["first_coll"][k0])) if (freeze_collided and a["collided_by"][k0, i]) else i
-            a["status"].set_text(f"t = {t:5.2f} s   collided {n_coll}/{len(a['robots'])}\n"
+            a["status"].set_text(f"t = {t:5.2f} s   {fail_word} {n_coll}/{len(a['robots'])}\n"
                                  f"black edge: v {a['v'][k0, j0]:.2f} m/s  w {a['om'][k0, j0]:+.2f} rad/s")
             if a["cursor"] is not None:
                 a["cursor"].set_xdata([t, t])
@@ -286,12 +353,14 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
     def draw_animated():
         for a in art:
             ax = a["ax"]
-            for trail, body, heading, rays in a["robots"]:     # trails under bodies, rays and headings on top
+            for trail, body, heading, rays, dots in a["robots"]:     # trails under bodies, rays and headings on top
                 ax.draw_artist(trail)
-            for trail, body, heading, rays in a["robots"]:
+            for trail, body, heading, rays, dots in a["robots"]:
                 ax.draw_artist(body)
                 for ray in rays:
                     ax.draw_artist(ray)
+                for dot in dots:
+                    ax.draw_artist(dot)
                 ax.draw_artist(heading)
             ax.draw_artist(a["status"])
             if a["cursor"] is not None:
@@ -315,21 +384,20 @@ def render_video(panels, out, arena: Arena = Arena(), robot: RobotParams = Robot
 
 def render_controllers(controllers, starts, args_seeds, noise_seeds, out, arena: Arena = Arena(),
                        robot: RobotParams = RobotParams(), fps: int | None = None, traces: bool = True,
-                       title: str | None = None):
+                       title: str | None = None, failure: str = "collision"):
     """simulate_panels + render_video in one call. Returns the output path."""
     panels = simulate_panels(controllers, starts, args_seeds, noise_seeds)
-    return render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title)
+    return render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title, failure=failure)
 
 
-def summarize_panels(panels, arena: Arena = Arena(), robot: RobotParams = RobotParams()):
-    """Per-panel collision count and mean speed over the robots shown (for captions)."""
-    L = arena.half_width
+def summarize_panels(panels, arena: Arena = Arena(), robot: RobotParams = RobotParams(), failure: str = "collision"):
+    """Per-panel failure count ("failed": collisions or falls, see `failure`) and mean speed (for captions)."""
     rows = {}
     for pn in panels:
         rs = pn.traj["robot"]
-        clearance = np.minimum(L - np.abs(rs[..., 0]), L - np.abs(rs[..., 1])) - robot.radius
+        failed = failure_by(rs, arena, robot, failure)[:, -1]
         v = np.asarray(jax.vmap(jax.vmap(lambda m: body_velocity(m, robot)[0]))(jnp.asarray(pn.traj["motor"])))
-        rows[pn.title] = {"collided": int((clearance.min(axis=1) < 0).sum()), "n": rs.shape[0],
+        rows[pn.title] = {"failed": int(failed.sum()), "failure": failure, "n": rs.shape[0],
                           "mean_speed_m_per_s": float(v.mean())}
     return rows
 
@@ -340,16 +408,17 @@ def render_run(run_dir, n: int = 6, fps: int | None = None, speed: float = 1.0, 
 
     The circuit is rebuilt for the run's evaluation hardware, the saved
     parameters are injected, and the initial circuit, the trained circuit and
-    the digital hand reflex drive the first `n` evaluation poses of hardware
-    instance 0 side by side. fps defaults to 20 (mp4) or 10 (gif).
+    the task's digital hand reflex (turn-away for wall avoidance, the cliff
+    timer for the ledge task) drive the first `n` evaluation poses of hardware
+    instance 0 side by side. Hidden cells (and the digital timer's states) are
+    plotted as memory traces. fps defaults to 20 (mp4) or 10 (gif).
     """
     import time
-    from .baselines import turn_away_policy
-    from .closed_loop import make_policy_rollout, make_rollout
+    from .closed_loop import make_policy_rollout, make_rollout, make_stateful_policy_rollout
     from .config import RunConfig
     from .controller import load_params, with_params
     from .evalset import load as load_eval_set
-    from .methods import build_analog, sim_config
+    from .methods import arena_robot, build_analog, digital_policy, digital_title, sim_config
 
     which = check_panels(which)
     run_dir = Path(run_dir)
@@ -361,28 +430,45 @@ def render_run(run_dir, n: int = 6, fps: int | None = None, speed: float = 1.0, 
     d = np.load(run_dir / "params.npz")
     trained, names = load_params(run_dir / "params.npz")
     initial = d["initial"] if "initial" in d else trained
-    arena, robot = Arena(), RobotParams()
+    arena, robot = arena_robot(cfg)
+    failure = "fall" if cfg.task_name == "ledge" else "collision"
     sim = video_sim(sim_config(cfg), fps, speed)
     ctrl = build_analog(cfg, cfg.eval_hw)
     if names != ctrl.param_names:
         raise ValueError(f"params.npz names {names} do not match the rebuilt controller {ctrl.param_names}")
     rollout = make_rollout(ctrl, arena, robot, sim)
-    base = make_policy_rollout(turn_away_policy(cfg.hand_gain), arena, robot, sim)
+    policy, n_state = digital_policy(cfg)
+    base = (make_stateful_policy_rollout(policy, n_state, arena, robot, sim) if n_state > 0
+            else make_policy_rollout(policy, arena, robot, sim))
     es = load_eval_set(cfg.eval.eval_set)
     n = min(n, es.n_pose)
     starts = jnp.asarray(es.poses[:n]); chips = jnp.full((n,), es.chip_seeds[0]); noises = jnp.asarray(es.noise_seeds[0, :n])
-    trained_title = ("Trained (Shem)" if cfg.train.steps > 0 or cfg.params_from
-                     else f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}")
+    if cfg.train.steps > 0 or cfg.params_from:
+        trained_title = "Trained (Shem)"
+    elif cfg.ctrl.init == "hand":
+        trained_title = f"Hand design {cfg.hand.kind.upper()} in the circuit"
+    elif cfg.ctrl.init == "turn_away":
+        trained_title = f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}"
+    else:
+        trained_title = f"Untrained circuit ({cfg.ctrl.init})"
     available = {
         "initial": (f"Initial circuit ({cfg.ctrl.init})", lambda r0, a, nz: rollout(with_params(ctrl.model, initial), r0, a, nz)),
         "trained": (trained_title, lambda r0, a, nz: rollout(with_params(ctrl.model, trained), r0, a, nz)),
-        "hand": (f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)", lambda r0, a, nz: base(r0)),
+        "hand": (digital_title(cfg), lambda r0, a, nz: base(r0)),
     }
     controllers = [available[w] for w in which]
     t0 = time.time()
     panels = simulate_panels(controllers, starts, chips, noises)
-    title = (f"{run_dir.name}: loss {cfg.task.loss}, eval mismatch {cfg.eval_hw.mismatch_rstd:g}, "
-             f"noise {cfg.eval_hw.noise_std:g}, {speed:g}x speed, arena {2 * arena.half_width:g} m")
-    render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title)
+    hidden_idx = np.asarray(ctrl.hidden_idx).astype(int)
+    for w, pn in zip(which, panels):            # memory traces: tanh of the hidden cells / the digital policy's states
+        if w in ("initial", "trained") and hidden_idx.size:
+            pn.traj["hidden"] = np.tanh(pn.traj["ctrl"][..., hidden_idx])
+        elif w == "hand" and "ctrl" in pn.traj:
+            pn.traj["hidden"] = pn.traj["ctrl"]
+    task_desc = "ledge task" if cfg.task_name == "ledge" else f"loss {cfg.task.loss}"
+    surface = "table" if failure == "fall" else "arena"
+    title = (f"{run_dir.name}: {task_desc}, eval mismatch {cfg.eval_hw.mismatch_rstd:g}, "
+             f"noise {cfg.eval_hw.noise_std:g}, {speed:g}x speed, {surface} {2 * arena.half_width:g} m")
+    render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title, failure=failure)
     log(f"  video {out} ({out.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f} s)")
     return out

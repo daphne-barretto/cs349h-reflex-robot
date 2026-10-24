@@ -161,6 +161,15 @@ def make_eval_fn(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot: 
     return eval_fn
 
 
+def digital_title(cfg: RunConfig) -> str:
+    """Caption of the digital method / the task's reference hand policy (plots, videos, logs)."""
+    if cfg.task_name == "ledge":
+        if cfg.method == "digital_cliff_memoryless":
+            return f"Memoryless cliff reflex, k_r {cfg.hand.k_r:g}, k_t {cfg.hand.k_t:g} (digital)"
+        return f"Digital cliff timer, T_rev {cfg.hand.T_rev:g} s, T_turn {cfg.hand.T_turn:g} s"
+    return f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)"
+
+
 def digital_policy(cfg: RunConfig):
     """(policy, n_state) of a digital method, or of the task's reference hand policy for an analog run."""
     method = cfg.method if cfg.method.startswith("digital") else (
