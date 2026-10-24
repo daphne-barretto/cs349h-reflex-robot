@@ -46,6 +46,8 @@ def make_rollout(ctrl: CompiledController, arena: Arena = Arena(),
     """
     n_c = ctrl.n_state
     sens_idx, motor_idx = ctrl.sens_idx, ctrl.motor_idx
+    if len(sens_idx) != robot.n_sensors:
+        raise ValueError(f"the controller has {len(sens_idx)} sensor inputs but the robot has {robot.n_sensors} sensors")
 
     def split(Y):
         return Y[:n_c], Y[n_c:]
@@ -111,5 +113,34 @@ def make_policy_rollout(policy, arena: Arena = Arena(), robot: RobotParams = Rob
         r = sol.ys
         s = jax.vmap(lambda rr: sensor_readings(rr, arena, robot))(r)
         return {"t": ts, "robot": r, "sensors": s, "motor": jax.vmap(policy)(s)}
+
+    return rollout
+
+
+def make_stateful_policy_rollout(policy, n_state: int, arena: Arena = Arena(), robot: RobotParams = RobotParams(),
+                                 sim: SimConfig = SimConfig()):
+    """Rollout for a digital policy with its own continuous state: policy(s, h) -> (motor commands, dh/dt).
+
+    The ODE state is [h (n_state), x, y, theta]; the policy's state is saved
+    as traj["ctrl"] so it can be plotted like a circuit's hidden cell.
+    """
+    ts = jnp.linspace(0.0, sim.duration, sim.n_save)
+
+    def f(t, Y, args):
+        h, r = Y[:n_state], Y[n_state:]
+        m, dh = policy(sensor_readings(r, arena, robot), h)
+        return jnp.concatenate([dh, kinematics(r, m, robot)])
+
+    def rollout(robot_state0, h0=None):
+        h0 = jnp.zeros(n_state) if h0 is None else jnp.asarray(h0, dtype=float)
+        Y0 = jnp.concatenate([h0, jnp.asarray(robot_state0, dtype=float)])
+        sol = diffrax.diffeqsolve(
+            diffrax.ODETerm(f), diffrax.Heun(), 0.0, sim.duration, sim.dt, Y0, saveat=diffrax.SaveAt(ts=ts),
+            max_steps=int(sim.duration / sim.dt) + 16,
+        )
+        h, r = sol.ys[:, :n_state], sol.ys[:, n_state:]
+        s = jax.vmap(lambda rr: sensor_readings(rr, arena, robot))(r)
+        m = jax.vmap(lambda ss, hh: policy(ss, hh)[0])(s, h)
+        return {"t": ts, "robot": r, "ctrl": h, "sensors": s, "motor": m}
 
     return rollout

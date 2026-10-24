@@ -34,3 +34,14 @@ class Arena:
         """Distance from (x, y) to the nearest wall (negative = outside)."""
         L = self.half_width
         return jnp.minimum(L - jnp.abs(x), L - jnp.abs(y))
+
+    def ledge_distance(self, x, y):
+        """Signed distance of (x, y) inside the floor when the square's boundary is a ledge
+        (reflex 2, the "table"): the same geometry as wall_distance, read as a drop instead of a wall."""
+        return self.wall_distance(x, y)
+
+    def outward_normal_angle(self, x, y):
+        """Heading of the outward normal of the nearest side: 0 (+x), pi (-x), pi/2 (+y), -pi/2 (-y)."""
+        L = self.half_width
+        d = jnp.stack([L - x, L + x, L - y, L + y])
+        return jnp.array([0.0, jnp.pi, jnp.pi / 2, -jnp.pi / 2])[jnp.argmin(d)]

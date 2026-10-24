@@ -161,3 +161,200 @@ def wall_avoid_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotP
             "active_turn_rate": rate(~quiet),
             "open_turn_rate": rate(open_),
             "near_wall_fraction": jnp.sum((c < task.near_wall) * pre) / n_pre}
+
+
+# ======================================================================================
+# Reflex 2, ledge avoidance (the "table": the arena's boundary is a floor edge).
+# A memoryless map parks at the edge or edge-follows once its cliff reading is gone; the
+# manoeuvre (finish reversing, rotate, resume) must continue 1.5-4 s without input.
+# Design and rationale: docs/PLAN.md, "Reflex 2: ledge avoidance (design, Oct 24)".
+# ======================================================================================
+
+from .robot import wheel_margin  # noqa: E402
+
+LEDGE_METRIC_NAMES = (
+    "fell", "t_fall", "min_wheel_clearance", "has_encounter", "encounter_valid", "recovered", "fell_first",
+    "stalled", "wrong_heading", "recovery_time", "heading_change_deg", "reverse_dist", "approach_angle_deg",
+    "detect_delay", "n_onsets", "edge_follow_fraction", "stall_fraction", "quiet_speed", "quiet_turn_rate",
+    "false_reverse_fraction", "stalled_rollout", "mean_speed", "mean_abs_turn_rate")
+
+
+@dataclass(frozen=True)
+class LedgeTask:
+    # loss (section 4.2 of the design)
+    w_cruise: float = 100.0
+    cruise_speed: float = 0.20
+    w_turn: float = 5.0
+    gate_onset: float = 0.10       # wheel margin below which the free-turn window opens (m)
+    gate_width: float = 0.01       # softness of the onset indicator (m)
+    gate_T: float = 1.5            # peak-hold decay time of the window (s); window ~ 5 s after leaving the onset band
+    gate_h0: float = 0.05          # q = exp(-h / gate_h0)
+    w_fall: float = 100.0
+    fall_margin: float = 0.02      # hinge on the wheel margin below this (m)
+    fall_cap: float = 0.5          # wheel margin is clamped at -cap inside the hinge (bounded gradient after a fall)
+    w_barrier: float = 2.0
+    barrier_len: float = 0.05
+    w_latch: float = 20.0          # latched fall indicator (cummax of sigmoid(-mu_w / latch_len)): the primary fall price
+    latch_len: float = 0.005
+    # start poses (section 1.5)
+    approach_fraction: float = 0.75
+    approach_dist: tuple = (0.3, 0.6)   # distance of the centre from the approached edge (m)
+    approach_lateral: float = 0.4       # |lateral offset| along the edge (m)
+    approach_angle: float = 0.7853981633974483   # |phi| <= 45 deg between heading and the outward normal
+    random_margin: float = 0.3
+    # metrics (section 4.3)
+    onset_margin: float = 0.10
+    reaction_speed: float = 0.15
+    reaction_turn: float = 0.3
+    resume_hold: float = 0.5       # s the cruise condition must hold to count as resumed
+    episode_window: float = 8.0    # s after onset within which the outcome is judged
+    heading_ok_deg: float = 100.0  # resume heading at least this far from the outward normal
+    resume_margin: float = 0.02
+    reonset_window: float = 2.0
+    reonset_margin: float = 0.10
+    quiet_margin: float = 0.25
+    edge_follow_margin: float = 0.02
+
+
+def sample_poses_ledge(key, n, arena: Arena = Arena(), task: LedgeTask = LedgeTask()):
+    """Start poses: a mixture of approaches (an edge, distance, lateral offset, heading within +-45 deg of the
+    outward normal) and uniform random interior poses."""
+    L = arena.half_width
+    k_type, k_side, k_dist, k_lat, k_phi, k_xy, k_th = jax.random.split(key, 7)
+    approach = jax.random.uniform(k_type, (n,)) < task.approach_fraction
+    side = jax.random.randint(k_side, (n,), 0, 4)
+    dist = jax.random.uniform(k_dist, (n,), minval=task.approach_dist[0], maxval=task.approach_dist[1])
+    lat = jax.random.uniform(k_lat, (n,), minval=-task.approach_lateral, maxval=task.approach_lateral)
+    phi = jax.random.uniform(k_phi, (n,), minval=-task.approach_angle, maxval=task.approach_angle)
+    normal = jnp.array([0.0, jnp.pi, jnp.pi / 2, -jnp.pi / 2])[side]
+    # position: (L - dist) along the outward normal, lat along the edge direction (normal rotated by +90 deg)
+    px = (L - dist) * jnp.cos(normal) - lat * jnp.sin(normal)
+    py = (L - dist) * jnp.sin(normal) + lat * jnp.cos(normal)
+    th = normal + phi
+    lim = L - task.random_margin
+    rxy = jax.random.uniform(k_xy, (n, 2), minval=-lim, maxval=lim)
+    rth = jax.random.uniform(k_th, (n,), minval=-jnp.pi, maxval=jnp.pi)
+    x = jnp.where(approach, px, rxy[:, 0]); y = jnp.where(approach, py, rxy[:, 1]); t = jnp.where(approach, th, rth)
+    return jnp.stack([x, y, t], axis=1)
+
+
+def ledge_signals(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(), task: LedgeTask = LedgeTask()):
+    """Per step: wheel margin mu_w, forward speed v, turn rate omega, cliff activity c (sum of cliff readings),
+    and the free-turn gate q (peak-hold of an onset indicator; the same window for every encounter)."""
+    mu = jax.vmap(lambda r: wheel_margin(r, arena, robot))(traj["robot"])
+    v, omega = jax.vmap(lambda m: body_velocity(m, robot))(traj["motor"])
+    n_prox = len(robot.sensor_angles)
+    c = jnp.sum(traj["sensors"][:, n_prox:], axis=1)
+    g = jax.nn.sigmoid((task.gate_onset - mu) / task.gate_width)
+    dt = traj["t"][1] - traj["t"][0]
+    decay = jnp.exp(-dt / task.gate_T)
+
+    def hold(h, gk):
+        h = jnp.maximum(h * decay, gk)
+        return h, h
+
+    _, h = jax.lax.scan(hold, 0.0, g)
+    q = jnp.exp(-h / task.gate_h0)
+    return mu, v, omega, c, q
+
+
+def ledge_loss_terms(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(), task: LedgeTask = LedgeTask()):
+    mu, v, omega, c, q = ledge_signals(traj, arena, robot, task)
+    return {
+        "cruise": jnp.mean((v - task.cruise_speed) ** 2),
+        "turn_gated": jnp.mean(q * omega ** 2),
+        "fall_hinge": jnp.mean(jax.nn.relu(task.fall_margin - jnp.maximum(mu, -task.fall_cap)) ** 2),
+        "barrier": jnp.mean(jnp.exp(-(jnp.maximum(mu, -task.barrier_len) - task.fall_margin) / task.barrier_len)),
+        "latch": jnp.mean(jax.lax.cummax(jax.nn.sigmoid(-mu / task.latch_len), axis=0)),
+    }
+
+
+def ledge_loss(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(), task: LedgeTask = LedgeTask()):
+    """Ungated cruise + gated turn + capped fall hinge + ledge barrier + latched fall price (design 4.2)."""
+    t = ledge_loss_terms(traj, arena, robot, task)
+    return (task.w_cruise * t["cruise"] + task.w_turn * t["turn_gated"] + task.w_fall * t["fall_hinge"]
+            + task.w_barrier * t["barrier"] + task.w_latch * t["latch"])
+
+
+def _first_index(mask, default):
+    """Index of the first True in mask, or `default` when there is none."""
+    return jnp.where(jnp.any(mask), jnp.argmax(mask), default)
+
+
+def _held(ok, n):
+    """ok[t] has held for the last n steps (inclusive)."""
+    cs = jnp.concatenate([jnp.zeros(1), jnp.cumsum(ok.astype(float))])
+    idx = jnp.arange(len(ok))
+    return (cs[idx + 1] - cs[jnp.maximum(idx + 1 - n, 0)]) >= n
+
+
+def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(), task: LedgeTask = LedgeTask()):
+    """Per-rollout metrics for the ledge task (design 4.3; one judged encounter per rollout, the first).
+
+    Encounter: onset when the wheel margin drops below onset_margin; reaction
+    = first slow-down or turn after onset; resume = cruise (v >= 0.15,
+    |omega| <= 0.3) held for resume_hold. Outcome within episode_window of
+    onset: recovered (no fall before resume, heading >= heading_ok_deg from
+    the outward normal of the side hit, wheel margin > resume_margin at
+    resume, no new onset within reonset_window), fell_first, stalled (no
+    resume), wrong_heading. A rollout that ends before the window is "cut"
+    (encounter_valid = 0) and does not count. Quiet = far from any edge with
+    the gate closed; cruise metrics are measured there.
+    """
+    mu, v, omega, c, q = ledge_signals(traj, arena, robot, task)
+    t = traj["t"]; T = len(t); dt = t[1] - t[0]
+    rs = traj["robot"]
+    steps = lambda sec: jnp.maximum(jnp.round(sec / dt).astype(int), 1)
+    pre = jax.lax.cummin(mu, axis=0) >= 0.0
+    fell = jnp.min(mu) < 0.0
+    i_fall = _first_index(mu < 0.0, T - 1)
+    idx = jnp.arange(T)
+
+    has_onset = jnp.any(mu < task.onset_margin)
+    i_on = _first_index(mu < task.onset_margin, T - 1)
+    valid = has_onset & (t[i_on] + task.episode_window <= t[-1] + 1e-9)
+    normal = arena.outward_normal_angle(rs[i_on, 0], rs[i_on, 1])
+    heading_rel = lambda th: jnp.abs(jnp.arctan2(jnp.sin(th - normal), jnp.cos(th - normal)))
+    approach_angle = heading_rel(rs[i_on, 2])
+    after = idx >= i_on
+    reacted = after & ((v < task.reaction_speed) | (jnp.abs(omega) > task.reaction_turn))
+    i_react = _first_index(reacted, T - 1)
+    cruise_ok = (v >= task.reaction_speed) & (jnp.abs(omega) <= task.reaction_turn)
+    resumed_mask = (idx > i_react) & _held(cruise_ok, steps(task.resume_hold)) & (t <= t[i_on] + task.episode_window)
+    has_resume = jnp.any(resumed_mask)
+    i_res = _first_index(resumed_mask, T - 1)
+    fell_before = fell & (i_fall <= jnp.where(has_resume, i_res, T - 1))
+    heading_ok = heading_rel(rs[i_res, 2]) >= jnp.deg2rad(task.heading_ok_deg)
+    margin_ok = mu[i_res] > task.resume_margin
+    re_window = (idx > i_res) & (t <= t[i_res] + task.reonset_window)
+    no_reonset = ~jnp.any(re_window & (mu < task.reonset_margin))
+    recovered = valid & has_resume & ~fell_before & heading_ok & margin_ok & no_reonset
+    fell_first = valid & fell_before
+    stalled = valid & ~fell_before & ~has_resume
+    wrong_heading = valid & has_resume & ~fell_before & ~(heading_ok & margin_ok & no_reonset)
+    episode = after & (idx <= jnp.where(has_resume, i_res, T - 1))
+    heading_change = jnp.sum(omega * dt * episode)
+    reverse_dist = jnp.sum(jax.nn.relu(-v) * dt * episode)
+    i_detect = _first_index(after & (c > 0.3), T - 1)
+    onsets = (mu[1:] < task.onset_margin) & (mu[:-1] >= task.onset_margin) & pre[1:]
+    n_pre = jnp.maximum(jnp.sum(pre), 1)
+    quiet = pre & (q > 0.5) & (mu > task.quiet_margin)
+    n_quiet = jnp.maximum(jnp.sum(quiet), 1)
+    last4 = t >= t[-1] - 4.0
+    return {
+        "fell": fell, "t_fall": jnp.where(fell, t[i_fall], t[-1]), "min_wheel_clearance": jnp.min(mu),
+        "has_encounter": has_onset, "encounter_valid": valid, "recovered": recovered, "fell_first": fell_first,
+        "stalled": stalled, "wrong_heading": wrong_heading,
+        "recovery_time": jnp.where(has_resume, t[i_res] - t[i_on], task.episode_window),
+        "heading_change_deg": jnp.rad2deg(heading_change), "reverse_dist": reverse_dist,
+        "approach_angle_deg": jnp.rad2deg(approach_angle),
+        "detect_delay": jnp.where(jnp.any(after & (c > 0.3)), t[i_detect] - t[i_on], jnp.nan),
+        "n_onsets": jnp.sum(onsets) + has_onset.astype(float) * 0,
+        "edge_follow_fraction": jnp.sum(pre & (mu < task.edge_follow_margin) & (v > 0.1)) / n_pre,
+        "stall_fraction": jnp.sum(pre & (jnp.abs(v) < 0.02)) / n_pre,
+        "quiet_speed": jnp.sum(v * quiet) / n_quiet,
+        "quiet_turn_rate": jnp.sum(jnp.abs(omega) * quiet) / n_quiet,
+        "false_reverse_fraction": jnp.sum((v < -0.01) & quiet) / n_quiet,
+        "stalled_rollout": ~fell & (jnp.sum(v * last4) / jnp.maximum(jnp.sum(last4), 1) < 0.1),
+        "mean_speed": jnp.mean(v), "mean_abs_turn_rate": jnp.mean(jnp.abs(omega)),
+    }
