@@ -46,5 +46,13 @@ DAC model: a signed b-bit converter over the parameter range [−10, 10] (two's 
 | trained analog, rounded post hoc | 0.3 | 5 | 5 | 6, 136, 243, 35, 12 | 4.22 | 0.199 | 0.090 | 0.085 |
 | trained analog, rounded post hoc | 0.3 | 6 | 5 | 19, 38, 56, 16, 12 | 1.38 | 0.197 | 0.109 | 0.068 |
 | trained analog, rounded post hoc | 0.3 | 8 | 5 | 15, 35, 80, 28, 16 | 1.70 | 0.197 | 0.100 | 0.059 |
+| Shem b-bit, soft Gumbel, random init | 0.05 | 2 | 3 | 0, 0, 3 | 0.05 | 0.162 | 0.123 | 0.038 |
+| Shem b-bit, soft Gumbel, random init | 0.05 | 3 | 3 | 0, 0, 0 | 0.00 | 0.173 | 0.088 | 0.016 |
+| Shem b-bit, soft Gumbel, random init | 0.05 | 4 | 3 | 280, 84, 84 | 7.29 | 0.182 | 0.031 | 0.018 |
+| Shem b-bit, soft Gumbel, random init | 0.05 | 6 | 3 | 0, 0, 0 | 0.00 | 0.183 | 0.365 | 1.179 |
+| Shem b-bit, soft Gumbel, random init | 0.3 | 2 | 3 | 20, 2, 134 | 2.54 | 0.166 | 0.123 | 0.075 |
+| Shem b-bit, soft Gumbel, random init | 0.3 | 3 | 3 | 19, 45, 53 | 1.90 | 0.174 | 0.085 | 0.019 |
+| Shem b-bit, soft Gumbel, random init | 0.3 | 4 | 3 | 515, 361, 361 | 20.14 | 0.184 | 0.030 | 0.016 |
+| Shem b-bit, soft Gumbel, random init | 0.3 | 6 | 3 | 51, 143, 32 | 3.68 | 0.185 | 0.344 | 1.184 |
 
 ![few-bit](phase4_fewbit.png)

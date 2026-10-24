@@ -29,7 +29,7 @@ import numpy as np
 
 from .arena import Arena
 from .config import HardwareCfg, RunConfig
-from .controller import digital_levels, load_params, quantize_params, with_logits, with_params
+from .controller import dac_grid, digital_levels, init_logits, load_params, quantize_params, with_logits, with_params
 from .evalset import load as load_eval_set
 from .methods import build_analog, gumbel_temperature, make_digital_eval_fn, make_eval_fn, make_train_fns
 from .plotting import plot_loss, plot_trajectories
@@ -54,6 +54,8 @@ def _analog_fns(cfg: RunConfig, hw: HardwareCfg, arena, robot, kind: str):
         entry = {"ctrl": ctrl}
         if kind == "train":
             entry["opt"], entry["step"], entry["batch_loss"] = make_train_fns(ctrl, cfg, arena, robot)
+            if cfg.ctrl.train_bits > 0 and cfg.train.hard_from < 1.0:
+                _, entry["step_hard"], _ = make_train_fns(ctrl, cfg, arena, robot, hard_gumbel=True)
         else:
             entry["eval"] = make_eval_fn(ctrl, cfg, arena, robot)
         _CACHE[key] = entry
@@ -118,21 +120,27 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             model = with_params(train["ctrl"].model, init_params)
 
         if cfg.params_from:
-            if bits > 0:
-                raise ValueError("params_from cannot be combined with train_bits (evaluate with quant_bits instead)")
             loaded, loaded_names = load_params(cfg.params_from)
             if loaded_names != names:
                 raise ValueError(f"params_from {cfg.params_from}: names {loaded_names} != {names}")
-            model = with_params(model, loaded)
-            log(f"  loaded parameters from {cfg.params_from}")
-        elif cfg.train.steps > 0:
+            if bits > 0:      # warm start: logits peaked at the level nearest each loaded analog parameter
+                grid = jnp.asarray(dac_grid(bits))
+                model = with_logits(model, [init_logits(float(v), grid, cfg.train.warm_sharpness) for v in loaded])
+                init_params = np.asarray(digital_levels(model, bits))
+                log(f"  few-bit warm start from {cfg.params_from}")
+            else:
+                model = with_params(model, loaded)
+                log(f"  loaded parameters from {cfg.params_from}")
+        if cfg.train.steps > 0 and (bits > 0 or not cfg.params_from):
             import equinox as eqx
             opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
             t0 = time.time()
             for step in range(cfg.train.steps):
                 b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, cfg.task)
-                model, opt_state, loss = train["step"](model, opt_state, b_starts, b_chips, b_noises,
-                                                       gumbel_temperature(cfg, step) if bits > 0 else jnp.asarray(1.0))
+                step_fn = (train["step_hard"] if (bits > 0 and "step_hard" in train
+                                                  and step >= cfg.train.hard_from * cfg.train.steps) else train["step"])
+                model, opt_state, loss = step_fn(model, opt_state, b_starts, b_chips, b_noises,
+                                                 gumbel_temperature(cfg, step) if bits > 0 else jnp.asarray(1.0))
                 loss = float(loss)
                 history.append((step, loss))
                 if not np.isfinite(loss):

@@ -1,0 +1,13 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase4_quant_train2",
+  "seeds": [0, 1, 2],
+  "common": {"task.loss": "barrier", "train.steps": 300, "eval.eval_set": "wall_avoid_v1", "hand_gain": 6.0,
+             "train_hw.mismatch_rstd": 0.05, "train_hw.noise_std": 0.0, "eval_hw.noise_std": 0.0,
+             "train.hard_from": 0.67},
+  "variants": {
+    "shem_warm_hard": {"params_from": "runs/phase2_tier1/B_random__s{seed}/params.npz",
+                       "grid": {"ctrl.train_bits": [2, 3, 4, 6], "eval_hw.mismatch_rstd": [0.05, 0.3]}},
+    "shem_hard":      {"grid": {"ctrl.train_bits": [2, 3, 4, 6], "eval_hw.mismatch_rstd": [0.05, 0.3]}}
+  }
+}

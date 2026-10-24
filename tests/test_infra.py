@@ -229,3 +229,11 @@ def test_run_experiment_few_bit(tmp_path):
     grid = dac_grid(3)
     assert all(v in grid for v in m["params"]["trained"].values()) and all(v in grid for v in m["params"]["initial"].values())
     assert (tmp_path / "q" / "DONE").exists() and m["results"]["trained"]["n_rollouts"] == 6
+    # warm start from an analog solution + straight-through hard sampling for the last third
+    analog = RunConfig().with_overrides(TINY + ["name=a"])
+    ma = run_experiment(analog, tmp_path / "a", log=lambda *a: None)
+    warm = cfg.with_overrides([f"params_from={tmp_path / 'a' / 'params.npz'}", "train.hard_from=0.67"])
+    mw = run_experiment(warm, tmp_path / "w", log=lambda *a: None)
+    rounded = {k: float(quantize_params(jnp.array([v]), 3)[0]) for k, v in ma["params"]["trained"].items()}
+    assert mw["params"]["initial"] == rounded                     # the warm start is the rounded analog solution
+    assert all(v in grid for v in mw["params"]["trained"].values())

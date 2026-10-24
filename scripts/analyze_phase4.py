@@ -6,6 +6,9 @@ Two ways to get a b-bit circuit:
     the same way (hand_g6_q, hand_g2_q)
   * Shem training with b-bit digital trainables (Gumbel-softmax relaxation,
     annealed temperature, levels read out at the end): runs/phase4_quant_train
+    (soft sampling, random init) and runs/phase4_quant_train2 (straight-through
+    hard sampling for the last third; with and without a warm start from the
+    analog solution's rounded levels)
 
 Writes docs/results/phase4_fewbit.md and a figure.
 """
@@ -19,7 +22,9 @@ OUT = Path("docs/results")
 SERIES = {("hand_g6_q", 0): "hand reflex in circuit, gain 6, rounded",
           ("hand_g2_q", 0): "hand reflex in circuit, gain 2, rounded",
           ("trained_q", 0): "trained analog, rounded post hoc",
-          ("shem_bits", 1): "trained as b-bit digital (Shem)"}
+          ("shem_bits", 1): "Shem b-bit, soft Gumbel, random init",
+          ("shem_hard", 1): "Shem b-bit, straight-through last third, random init",
+          ("shem_warm_hard", 1): "Shem b-bit, warm start from analog + straight-through"}
 
 
 def load_rows(sweep_dir):
@@ -43,11 +48,11 @@ def bits_of(r):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ev = load_rows("runs/phase4_quant")
-    tr = load_rows("runs/phase4_quant_train")
+    tr = load_rows("runs/phase4_quant_train") + load_rows("runs/phase4_quant_train2")
     for r in ev:
         r["series"] = SERIES[(r["variant"], 0)]
     for r in tr:
-        r["series"] = SERIES[("shem_bits", 1)]
+        r["series"] = SERIES[(r["variant"], 1)]
     rows = ev + tr
     for r in rows:
         r["bits"] = bits_of(r)
@@ -73,7 +78,8 @@ def main():
     mism = sorted({k[1] for k in groups})
     fig, axes = plt.subplots(1, len(mism), figsize=(5.4 * len(mism), 4.0), squeeze=False, sharey=True)
     styles = {order[0]: dict(color="0.4", marker="o"), order[1]: dict(color="0.7", marker="^"),
-              order[2]: dict(color="tab:blue", marker="s"), order[3]: dict(color="tab:red", marker="D")}
+              order[2]: dict(color="tab:blue", marker="s"), order[3]: dict(color="tab:red", marker="D", ls=":"),
+              order[4]: dict(color="tab:red", marker="D", ls="--"), order[5]: dict(color="tab:red", marker="D")}
     for ax, m in zip(axes[0], mism):
         for s_name in order:
             pts = sorted([(k[2] if k[2] > 0 else 9, groups[k]) for k in groups if k[0] == s_name and k[1] == m])

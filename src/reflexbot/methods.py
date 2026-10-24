@@ -54,9 +54,15 @@ def hand_params(ctrl: CompiledController, gain: float) -> np.ndarray:
     return p
 
 
-def make_train_fns(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot: RobotParams):
-    """(optimizer, step, batch_loss). step(model, opt_state, starts, chips, noises) -> (model, opt_state, loss)."""
-    rollout = make_rollout(ctrl, arena, robot, sim_config(cfg))
+def make_train_fns(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot: RobotParams,
+                   hard_gumbel: bool = False):
+    """(optimizer, step, batch_loss). step(model, opt_state, starts, chips, noises, gumbel_temp) -> (model, opt_state, loss).
+
+    hard_gumbel selects straight-through sampling of digital trainables
+    (forward pass uses each parameter's argmax level), used for the last
+    part of few-bit training so the circuit is optimised as it will be read out.
+    """
+    rollout = make_rollout(ctrl, arena, robot, sim_config(cfg), hard_gumbel=hard_gumbel)
     task = cfg.task
 
     def batch_loss(model, starts, chips, noises, gumbel_temp=1.0):
