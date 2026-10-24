@@ -273,3 +273,53 @@ def summarize_panels(panels, arena: Arena = Arena(), robot: RobotParams = RobotP
         rows[pn.title] = {"collided": int((clearance.min(axis=1) < 0).sum()), "n": rs.shape[0],
                           "mean_speed_m_per_s": float(v.mean())}
     return rows
+
+
+def render_run(run_dir, n: int = 6, fps: int = 20, speed: float = 1.0, fmt: str = "auto", traces: bool = True,
+               which=("initial", "trained", "hand"), out=None, log=print):
+    """Render a run directory written by reflexbot.experiment (config.json + params.npz).
+
+    The circuit is rebuilt for the run's evaluation hardware, the saved
+    parameters are injected, and the initial circuit, the trained circuit and
+    the digital hand reflex drive the first `n` evaluation poses of hardware
+    instance 0 side by side.
+    """
+    import time
+    from .baselines import turn_away_policy
+    from .closed_loop import make_policy_rollout, make_rollout
+    from .config import RunConfig
+    from .controller import load_params, with_params
+    from .evalset import load as load_eval_set
+    from .methods import build_analog, sim_config
+
+    run_dir = Path(run_dir)
+    cfg = RunConfig.load(run_dir / "config.json")
+    d = np.load(run_dir / "params.npz")
+    trained, names = load_params(run_dir / "params.npz")
+    initial = d["initial"] if "initial" in d else trained
+    arena, robot = Arena(), RobotParams()
+    sim = video_sim(sim_config(cfg), fps, speed)
+    ctrl = build_analog(cfg, cfg.eval_hw)
+    if names != ctrl.param_names:
+        raise ValueError(f"params.npz names {names} do not match the rebuilt controller {ctrl.param_names}")
+    rollout = make_rollout(ctrl, arena, robot, sim)
+    base = make_policy_rollout(turn_away_policy(cfg.hand_gain), arena, robot, sim)
+    es = load_eval_set(cfg.eval.eval_set)
+    n = min(n, es.n_pose)
+    starts = jnp.asarray(es.poses[:n]); chips = jnp.full((n,), es.chip_seeds[0]); noises = jnp.asarray(es.noise_seeds[0, :n])
+    trained_title = ("Trained (Shem)" if cfg.train.steps > 0 or cfg.params_from
+                     else f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}")
+    available = {
+        "initial": (f"Initial circuit ({cfg.ctrl.init})", lambda r0, a, nz: rollout(with_params(ctrl.model, initial), r0, a, nz)),
+        "trained": (trained_title, lambda r0, a, nz: rollout(with_params(ctrl.model, trained), r0, a, nz)),
+        "hand": (f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)", lambda r0, a, nz: base(r0)),
+    }
+    controllers = [available[w] for w in which]
+    t0 = time.time()
+    panels = simulate_panels(controllers, starts, chips, noises)
+    out = Path(out) if out else run_dir / f"video.{choose_format(fmt)}"
+    title = (f"{run_dir.name}: loss {cfg.task.loss}, eval mismatch {cfg.eval_hw.mismatch_rstd:g}, "
+             f"noise {cfg.eval_hw.noise_std:g}, {speed:g}x speed")
+    render_video(panels, out, arena, robot, fps=fps, traces=traces, title=title)
+    log(f"  video {out} ({out.stat().st_size / 1e6:.1f} MB, {time.time() - t0:.0f} s)")
+    return out

@@ -1,0 +1,17 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase2_val",
+  "seeds": [0, 1],
+  "common": {"train.steps": 150, "task.loss": "barrier", "train_hw.mismatch_rstd": 0.05, "train_hw.noise_std": 0.0,
+             "eval_hw.mismatch_rstd": 0.05, "eval_hw.noise_std": 0.0, "eval.eval_set": "wall_avoid_val_v1"},
+  "variants": {
+    "default":      {"set": {}},
+    "gate0.01":     {"set": {"task.gate_s0": 0.01}},
+    "gate0.05":     {"set": {"task.gate_s0": 0.05}},
+    "wturn0.3":     {"set": {"task.w_turn": 0.3}},
+    "wturn3":       {"set": {"task.w_turn": 3.0}},
+    "blen0.02":     {"set": {"task.barrier_len": 0.02}},
+    "blen0.05":     {"set": {"task.barrier_len": 0.05}},
+    "steps600":     {"set": {"train.steps": 600}}
+  }
+}

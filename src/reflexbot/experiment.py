@@ -1,0 +1,214 @@
+"""Run one experiment from a RunConfig: train (or load) the circuit, evaluate it
+on the fixed evaluation set with the evaluation hardware, write everything to
+a run directory:
+
+  config.json         the RunConfig
+  metrics.json        summaries (results.initial / results.trained), config, env, timing
+  params.npz          initial and trained analog parameters with names
+  history.csv         training loss per step
+  eval_rollouts.npz   every per-rollout metric as an (n_inst, n_pose) array
+  trajectories.png    first start poses of hardware instance 0 (initial / trained / hand reflex)
+  loss.png, video.mp4 (optional), DONE (written last)
+
+`python -m reflexbot.experiment --group g.json` runs a list of configs in one
+process; compiled train/eval functions are cached per (hardware, sim, task,
+train) so seeds of the same variant compile once.
+"""
+
+import argparse
+import json
+import platform
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from .arena import Arena
+from .config import HardwareCfg, RunConfig
+from .controller import load_params, with_params
+from .evalset import load as load_eval_set
+from .methods import build_analog, make_digital_eval_fn, make_eval_fn, make_train_fns
+from .plotting import plot_loss, plot_trajectories
+from .robot import RobotParams
+from .seeds import training_batch
+from .summary import summarize_run
+from .tasks import METRIC_NAMES
+
+_CACHE = {}   # (cache key) -> dict(ctrl=..., step=..., eval=...): compiled once per process
+
+
+def _cache_key(cfg: RunConfig, hw: HardwareCfg, kind: str):
+    return (kind, cfg.ctrl.n_hidden, hw, cfg.sim, cfg.task, cfg.train.lr, cfg.train.clip)
+
+
+def _analog_fns(cfg: RunConfig, hw: HardwareCfg, arena, robot, kind: str):
+    """Compiled controller template + jitted functions for hardware `hw`, cached across runs."""
+    key = _cache_key(cfg, hw, kind)
+    if key not in _CACHE:
+        ctrl = build_analog(cfg, hw)
+        entry = {"ctrl": ctrl}
+        if kind == "train":
+            entry["opt"], entry["step"], entry["batch_loss"] = make_train_fns(ctrl, cfg, arena, robot)
+        else:
+            entry["eval"] = make_eval_fn(ctrl, cfg, arena, robot)
+        _CACHE[key] = entry
+    return _CACHE[key]
+
+
+def _env_info():
+    def git(*args):
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True, timeout=5,
+                                  cwd=Path(__file__).parent).stdout.strip()
+        except Exception:
+            return ""
+    return {"git_commit": git("rev-parse", "--short", "HEAD"), "git_dirty": bool(git("status", "--porcelain")),
+            "python": platform.python_version(), "jax": jax.__version__, "platform": platform.platform(),
+            "machine": platform.machine()}
+
+
+def _reshape(metrics, n_inst, n_pose):
+    return {k: np.asarray(v).reshape(n_inst, n_pose) for k, v in metrics.items()}
+
+
+def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    for stale in ("DONE",):
+        (out / stale).unlink(missing_ok=True)
+    cfg.save(out / "config.json")
+    t_start = time.time()
+    timing = {}
+    arena, robot = Arena(), RobotParams()
+    es = load_eval_set(cfg.eval.eval_set).subset(cfg.eval.n_inst, cfg.eval.n_pose)
+    starts, chips, noises = (jnp.asarray(a) for a in es.flatten())
+    n_distinct = (es.n_pose if cfg.method == "digital_turn_away"       # the digital policy ignores the hardware
+                  else es.n_distinct(cfg.eval_hw.mismatch_rstd, cfg.eval_hw.noise_std))
+    k_save = min(cfg.eval.save_trajectories, es.n_pose)
+    results, params, history, trajs_to_plot = {}, {}, [], []
+
+    if cfg.method == "digital_turn_away":
+        t0 = time.time()
+        metrics, trajs = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses))
+        metrics = {k: np.tile(np.asarray(v)[None, :], (es.n_inst, 1)) for k, v in metrics.items()}
+        timing["eval"] = time.time() - t0
+        results["trained"] = results["initial"] = summarize_run(metrics, n_distinct)
+        trajs_to_plot.append((f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)",
+                              np.asarray(trajs["robot"][:k_save])))
+        rollouts = metrics
+    elif cfg.method == "analog":
+        t0 = time.time()
+        train = _analog_fns(cfg, cfg.train_hw, arena, robot, "train")
+        ev = _analog_fns(cfg, cfg.eval_hw, arena, robot, "eval")
+        # Initial parameters for this seed/init (cheap rebuild; the compiled class comes from the cache).
+        init_params = np.asarray(build_analog(cfg, cfg.train_hw).model.a_trainable)
+        names = train["ctrl"].param_names
+        assert names == ev["ctrl"].param_names
+        timing["build"] = time.time() - t0
+        model = with_params(train["ctrl"].model, init_params)
+
+        if cfg.params_from:
+            loaded, loaded_names = load_params(cfg.params_from)
+            if loaded_names != names:
+                raise ValueError(f"params_from {cfg.params_from}: names {loaded_names} != {names}")
+            model = with_params(model, loaded)
+            log(f"  loaded parameters from {cfg.params_from}")
+        elif cfg.train.steps > 0:
+            import equinox as eqx
+            opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
+            t0 = time.time()
+            for step in range(cfg.train.steps):
+                b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, cfg.task)
+                model, opt_state, loss = train["step"](model, opt_state, b_starts, b_chips, b_noises)
+                loss = float(loss)
+                history.append((step, loss))
+                if not np.isfinite(loss):
+                    raise FloatingPointError(f"non-finite loss at step {step}")
+                if step == 0:
+                    timing["compile_train"] = time.time() - t0
+                if step % 50 == 0 or step == cfg.train.steps - 1:
+                    log(f"  [{time.time() - t_start:6.1f}s] step {step:4d}  loss {loss:.4f}")
+            timing["train"] = time.time() - t0
+        trained_params = np.asarray(model.a_trainable)
+        params = {"initial": init_params, "trained": trained_params, "names": names}
+
+        t0 = time.time()
+        rollouts = {}
+        for label, p in (("initial", init_params), ("trained", trained_params)):
+            if label == "initial" and (cfg.train.steps == 0 and not cfg.params_from):
+                results["initial"], rollouts["initial"] = results["trained"], rollouts["trained"]
+                continue
+            metrics, trajs = ev["eval"](with_params(ev["ctrl"].model, p), starts, chips, noises)
+            metrics = _reshape(metrics, es.n_inst, es.n_pose)
+            results[label] = summarize_run(metrics, n_distinct)
+            rollouts[label] = metrics
+            if label == "initial":
+                trajs_to_plot.append((f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save])))
+            else:
+                trajs_to_plot.append(("Trained (Shem)" if cfg.train.steps > 0 or cfg.params_from else
+                                      f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}",
+                                      np.asarray(trajs["robot"][:k_save])))
+            if label == "trained":
+                saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
+        timing["eval"] = time.time() - t0
+        rollouts = rollouts["trained"]
+        # Hand reflex (digital) on the same poses, for the trajectory plot.
+        _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
+        trajs_to_plot.append((f"Hand-tuned turn-away reflex, gain {cfg.hand_gain:g} (digital)",
+                              np.asarray(trajs_d["robot"])))
+        np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))
+        np.savez(out / "trajectories.npz", **saved_trajs)
+    else:
+        raise ValueError(f"unknown method {cfg.method!r}")
+
+    timing["total"] = time.time() - t_start
+    np.savez(out / "eval_rollouts.npz", **{k: rollouts[k] for k in METRIC_NAMES if k in rollouts})
+    with open(out / "history.csv", "w") as f:
+        f.write("step,loss\n" + "".join(f"{s},{l:.6g}\n" for s, l in history))
+    plot_trajectories(trajs_to_plot, out / "trajectories.png", arena.half_width, n=k_save)
+    plot_loss(history, out / "loss.png")
+    m = {"schema": 1, "config_hash": cfg.config_hash, "variant": variant, "config": cfg.to_dict(), "env": _env_info(),
+         "eval_set": {"name": es.name, "n_inst": es.n_inst, "n_pose": es.n_pose, "n_distinct": n_distinct,
+                      "sha256": es.sha256},
+         "timing_s": {k: round(v, 3) for k, v in timing.items()}, "results": results,
+         "params": {k: dict(zip(params["names"], map(float, params[k]))) for k in ("initial", "trained")} if params else {}}
+    (out / "metrics.json").write_text(json.dumps(m, indent=2))
+    if cfg.video and cfg.method == "analog":
+        from .video import render_run
+        render_run(out, log=log)
+    (out / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
+    r = results["trained"]
+    log(f"  [{timing['total']:6.1f}s] {out.name}: collisions {r['n_collided']}/{r['n_rollouts']} "
+        f"({100 * r['collision_rate']:.1f} %), speed {r['mean_speed_mean']:.3f} m/s, "
+        f"min clearance {r['min_clearance_mean']:.3f} m, quiet |omega| {r['quiet_turn_rate_mean']:.3f} rad/s")
+    return m
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Run one experiment or a group of experiments in this process.")
+    p.add_argument("config", nargs="?", help="config.json (RunConfig)")
+    p.add_argument("--set", action="append", default=[], help="override a.b=value (repeatable)")
+    p.add_argument("--out", default=None, help="run directory (default runs/<name or timestamp>)")
+    p.add_argument("--group", default=None, help="JSON list of {name, config, out, variant} to run in sequence")
+    p.add_argument("--video", action="store_true")
+    a = p.parse_args(argv)
+    if a.group:
+        jobs = json.loads(Path(a.group).read_text())
+        for j in jobs:
+            cfg = RunConfig.from_dict(j["config"])
+            if (Path(j["out"]) / "DONE").exists():
+                print(f"skip {j['out']} (DONE)"); continue
+            print(f"run  {j['out']}")
+            run_experiment(cfg, j["out"], variant=j.get("variant", ""))
+        return
+    cfg = RunConfig.load(a.config) if a.config else RunConfig()
+    cfg = cfg.with_overrides(a.set + (["video=true"] if a.video else []))
+    out = a.out or f"runs/{cfg.name or time.strftime('%Y%m%d-%H%M%S')}"
+    run_experiment(cfg, out)
+
+
+if __name__ == "__main__":
+    main()

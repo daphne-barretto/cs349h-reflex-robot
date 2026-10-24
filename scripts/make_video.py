@@ -1,12 +1,11 @@
-"""Render a video of a finished training run (any runs/<dir>/ with metrics.json and params.npz).
+"""Render a video of a finished run.
 
-The run's controller is rebuilt from its config, the trained parameters are
-injected, and the initial circuit, the trained circuit and the hand-tuned
-reflex are rolled out on the run's own evaluation start poses and hardware
-instances, side by side.
+New-format runs (written by reflexbot.experiment / scripts/run_experiment.py /
+scripts/sweep.py) have config.json + params.npz; Phase 0 runs of the old
+train_wall_avoid.py have metrics.json with a flat "config" dict. Both work.
 
 Examples:
-    python scripts/make_video.py runs/20261024-120000
+    python scripts/make_video.py runs/phase2_tier1/B_random__s0
     python scripts/make_video.py runs/phase0_random --n 8 --fps 30 --speed 0.5 --format gif
 """
 
@@ -25,7 +24,7 @@ from reflexbot.closed_loop import SimConfig, make_policy_rollout, make_rollout
 from reflexbot.controller import ControllerConfig, build_controller, load_params, with_params
 from reflexbot.robot import RobotParams
 from reflexbot.tasks import WallAvoidTask, eval_set
-from reflexbot.video import choose_format, render_video, simulate_panels, summarize_panels, video_sim
+from reflexbot.video import choose_format, render_run, render_video, simulate_panels, summarize_panels, video_sim
 
 
 def parse_args():
@@ -42,8 +41,7 @@ def parse_args():
     return p.parse_args()
 
 
-def main():
-    a = parse_args()
+def legacy_run(a):
     cfg = json.loads((a.run_dir / "metrics.json").read_text())["config"]
     params, names = load_params(a.run_dir / "params.npz")
     arena, robot, task = Arena(), RobotParams(), WallAvoidTask()
@@ -57,12 +55,10 @@ def main():
     base = make_policy_rollout(turn_away_policy(), arena, robot, sim)
     starts, args_seeds, noise_seeds = eval_set(cfg["seed"], cfg["eval_n"], arena, task)
     n = min(a.n, cfg["eval_n"])
-
     available = {"initial": (f"Analog controller, initial ({cfg['init']})", lambda r0, s_a, s_n: rollout(ctrl.model, r0, s_a, s_n)),
                  "trained": ("Analog controller, trained (Shem)", lambda r0, s_a, s_n: rollout(trained, r0, s_a, s_n)),
                  "hand": ("Hand-tuned turn-away reflex (digital)", lambda r0, s_a, s_n: base(r0))}
     controllers = [available[w.strip()] for w in a.which.split(",") if w.strip()]
-
     t0 = time.time()
     panels = simulate_panels(controllers, starts[:n], args_seeds[:n], noise_seeds[:n])
     print(f"[{time.time() - t0:5.1f}s] simulated {len(panels)} panels x {n} robots x {sim.n_save} frames")
@@ -72,6 +68,15 @@ def main():
     render_video(panels, out, arena, robot, fps=a.fps, traces=not a.no_traces,
                  title=f"{a.run_dir.name}: mismatch {cfg['mismatch']}, noise {cfg['noise']}, {a.speed:g}x speed")
     print(f"[{time.time() - t0:5.1f}s] wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")
+
+
+def main():
+    a = parse_args()
+    if (a.run_dir / "config.json").exists():
+        render_run(a.run_dir, n=a.n, fps=a.fps, speed=a.speed, fmt=a.format, traces=not a.no_traces,
+                   which=[w.strip() for w in a.which.split(",") if w.strip()], out=a.out)
+    else:
+        legacy_run(a)
 
 
 if __name__ == "__main__":
