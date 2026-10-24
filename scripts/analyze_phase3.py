@@ -20,10 +20,13 @@ from reflexbot.summary import aggregate
 OUT = Path("docs/results")
 SERIES = {"digital_g6": "(a) hand reflex, digital, gain 6", "hand_g6": "(b) hand reflex in circuit, gain 6",
           "hand_g2": "(b') hand reflex in circuit, gain 2", "trained": "(c) trained under mismatch + noise",
-          "ideal_then": "(d) trained ideally, evaluated mismatched"}
+          "ideal_then": "(d) trained ideally, evaluated mismatched",
+          "trained_margin10": "(c) trained, margin 0.10 m", "trained_margin15": "(c) trained, margin 0.15 m"}
 STYLES = {SERIES["digital_g6"]: {"color": "k", "ls": "--", "marker": None},
           SERIES["hand_g6"]: {"color": "0.4", "marker": "o"}, SERIES["hand_g2"]: {"color": "0.7", "marker": "^"},
-          SERIES["trained"]: {"color": "tab:blue", "marker": "s"}, SERIES["ideal_then"]: {"color": "tab:orange", "marker": "D"}}
+          SERIES["trained"]: {"color": "tab:blue", "marker": "s"}, SERIES["ideal_then"]: {"color": "tab:orange", "marker": "D"},
+          SERIES["trained_margin10"]: {"color": "tab:blue", "marker": "s", "ls": ":", "ms": 3},
+          SERIES["trained_margin15"]: {"color": "tab:cyan", "marker": "s", "ls": ":", "ms": 3}}
 
 
 def load_rows(sweep_dir):
@@ -43,7 +46,8 @@ def load_rows(sweep_dir):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ideal, core, ext = load_rows("runs/phase3_ideal"), load_rows("runs/phase3_core"), load_rows("runs/phase3_ext")
-    rows = core + ext
+    matched = [r for r in load_rows("runs/phase3_matched") if r["variant"] in ("trained_margin10", "trained_margin15")]
+    rows = core + ext + matched
     for r in rows:
         r["variant"] = r["variant"].replace("_noise", "")
     # The digital row does not depend on hardware: replicate it across the grid for plotting.
@@ -85,7 +89,8 @@ def main():
     md = ["# Phase 3: robustness to mismatch and noise (Oct 24, 2026)", "",
           "Evaluation set `wall_avoid_v1`: 64 mismatched hardware instances × 32 start poses (2048 rollouts) per run; "
           "rows with ideal hardware and no noise have 32 distinct rollouts. (c) and (d) use 3 training seeds; "
-          "error bars are the std over seeds, or the 95 % cluster interval for the single hand runs.", "",
+          "error bars are the std over seeds, or the 95 % cluster interval for the single hand runs. "
+          "The dotted (c) rows are the clearance-matched follow-up (loss margin raised from 0.05 m), noise 0 only.", "",
           "| controller | mismatch | noise | n runs | collision rate (%) mean ± std | speed (m/s) | min clearance (m) | quiet \\|ω\\| (rad/s) |",
           "|---|---|---|---|---|---|---|---|"]
     for g in sorted(agg, key=lambda g: (order.index(g["series"]) if g["series"] in order else 99, g["eval_hw.noise_std"], g["eval_hw.mismatch_rstd"])):
