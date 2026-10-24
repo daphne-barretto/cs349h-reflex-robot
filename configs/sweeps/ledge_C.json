@@ -200,6 +200,28 @@
         0
       ]
     },
+    "D0": {
+      "set": {
+        "method": "digital_cliff_memoryless",
+        "hand.k_r": 2,
+        "hand.k_t": 0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "D1": {
+      "set": {
+        "method": "digital_cliff_timer",
+        "hand.T_rev": 0.6,
+        "hand.T_turn": 1.6,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ]
+    },
     "T1": {
       "set": {
         "ctrl.n_hidden": 1
@@ -225,53 +247,6 @@
         0,
         1,
         2
-      ]
-    },
-    "T1n": {
-      "set": {
-        "ctrl.n_hidden": 1
-      },
-      "grid": {
-        "eval_hw.mismatch_rstd": [
-          0.0,
-          0.05,
-          0.3
-        ],
-        "eval_hw.noise_std": [
-          0.2,
-          0.5
-        ]
-      },
-      "tie": {
-        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
-        "train_hw.noise_std": "eval_hw.noise_std"
-      },
-      "seeds": [
-        0,
-        1,
-        2
-      ]
-    },
-    "D0": {
-      "set": {
-        "method": "digital_cliff_memoryless",
-        "hand.k_r": 2,
-        "hand.k_t": 0,
-        "train.steps": 0
-      },
-      "seeds": [
-        0
-      ]
-    },
-    "D1": {
-      "set": {
-        "method": "digital_cliff_timer",
-        "hand.T_rev": 0.6,
-        "hand.T_turn": 1.6,
-        "train.steps": 0
-      },
-      "seeds": [
-        0
       ]
     }
   }

@@ -78,7 +78,7 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 | A0w | 1.00 / fell 0.00 (80) | 1.00 / fell 0.00 (64) | 1.00 / fell 0.00 (48) |
 | A1 | 1.00 / fell 0.00 (80) | 1.00 / fell 0.00 (64) | 1.00 / fell 0.00 (48) |
 
-## Stage B: training (5 % mismatch, 300 steps, evaluation set `ledge_v1`)
+## Stage B, stage 1: 300 steps at w_turn 5 (5 % mismatch, evaluation set `ledge_v1`)
 
 | arm | seeds | success per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) | heading change (deg) |
 |---|---|---|---|---|---|---|---|
@@ -111,14 +111,61 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 | T2__s1 | 0.22 | -0.02 | -1.13 | 5.99 | 1.34 |
 | T2__s2 | -1.15 | -1.45 | -0.10 | 6.90 | 1.55 |
 
-## Loss tier (validation set, 150 steps, 2 seeds)
+## Stage B, stage 2: + 150 steps at w_turn 20 from the stage-1 parameters (`train.finetune`)
 
-| variant | success per seed | fall rate per seed | quiet speed |
-|---|---|---|---|
-| barrier5 | 0.00, 0.33 | 0.000, 0.000 | 0.140 |
-| default | 0.00, 0.31 | 0.000, 0.000 | 0.169 |
-| gate_T2.5 | 0.00, 0.88 | 0.000, 0.000 | 0.144 |
-| no_gate | 0.06, 0.00 | 0.062, 0.000 | 0.148 |
-| no_latch | 0.02, 0.00 | 0.715, 1.000 | 0.184 |
-| w_turn1 | 0.00, 0.00 | 0.000, 0.055 | 0.144 |
-| w_turn10 | 0.00, 1.00 | 0.000, 0.000 | 0.138 |
+| arm | seeds | success per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) | heading change (deg) |
+|---|---|---|---|---|---|---|---|
+| T0 | 5 | 0.89, 0.93, 0.96, 0.00, 0.91 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.188 | 0.179 | 4.1 | -148 |
+| T1 | 5 | 0.87, 0.85, 0.83, 0.93, 0.90 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.193 | 0.098 | 1.1 | -34 |
+| T1w | 3 | 0.89, 0.84, 0.98 | 0.000, 0.000, 0.000 | 0.193 | 0.104 | 1.1 | -56 |
+| T2 | 3 | 0.75, 0.91, 0.90 | 0.000, 0.000, 0.000 | 0.188 | 0.124 | 1.1 | 41 |
+
+### Trained parameters: where the memory sits
+
+| run | w[hidden0->hidden0] | w[motorL->motorL] | w[motorR->motorR] | max |g| | max |w| |
+|---|---|---|---|---|---|
+| T0__s0 | nan | -0.79 | 0.55 | 8.25 | 0.79 |
+| T0__s1 | nan | -1.00 | 0.36 | 7.17 | 1.00 |
+| T0__s2 | nan | -0.24 | 0.48 | 8.99 | 0.88 |
+| T0__s3 | nan | -0.70 | 0.37 | 10.12 | 0.82 |
+| T0__s4 | nan | -1.06 | 0.63 | 7.69 | 1.54 |
+| T1__s0 | 0.46 | -1.22 | -0.38 | 10.91 | 1.95 |
+| T1__s1 | -0.05 | -0.01 | -1.43 | 9.07 | 1.43 |
+| T1__s2 | -0.47 | 0.24 | -0.93 | 9.82 | 1.90 |
+| T1__s3 | -0.67 | -1.90 | 0.66 | 8.73 | 1.90 |
+| T1__s4 | -0.53 | -1.48 | 0.27 | 8.46 | 3.02 |
+| T1w__s0 | -0.39 | 0.39 | -3.67 | 20.56 | 3.67 |
+| T1w__s1 | 0.85 | -1.57 | -0.83 | 18.22 | 4.39 |
+| T1w__s2 | 1.10 | -1.21 | -0.96 | 20.87 | 3.86 |
+| T2__s0 | 0.05 | -0.22 | -1.06 | 10.04 | 2.27 |
+| T2__s1 | 0.20 | 0.07 | -0.94 | 9.99 | 1.91 |
+| T2__s2 | -1.57 | -1.36 | -0.20 | 11.20 | 2.07 |
+
+## Loss tier 1 (validation set, 150 steps, w_turn 5 unless varied)
+
+| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| |
+|---|---|---|---|---|---|
+| barrier5 | 0.00, 0.33 | 1.00, 0.44 | 0.000, 0.000 | 0.140 | 0.322 |
+| default | 0.00, 0.31, 0.00 | 1.00, 0.68, 1.00 | 0.000, 0.000, 0.000 | 0.166 | 0.391 |
+| gate_T2.5 | 0.00, 0.88 | 1.00, 0.12 | 0.000, 0.000 | 0.144 | 0.348 |
+| no_gate | 0.06, 0.00 | 0.86, 1.00 | 0.062, 0.000 | 0.148 | 0.429 |
+| no_latch | 0.02, 0.00 | 0.01, 0.00 | 0.715, 1.000 | 0.184 | 0.145 |
+| w_turn1 | 0.00, 0.00 | 1.00, 0.78 | 0.000, 0.055 | 0.144 | 1.002 |
+| w_turn10 | 0.00, 1.00 | 1.00, 0.00 | 0.000, 0.000 | 0.138 | 0.241 |
+
+## Loss tier 2: turn weight alone (validation set, 300 steps)
+
+| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| |
+|---|---|---|---|---|---|
+| w_turn10 | 0.31, 1.00, 0.91 | 0.00, 0.00, 0.00 | 0.477, 0.000, 0.000 | 0.180 | 0.117 |
+| w_turn100 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.055 | 0.037 |
+| w_turn20 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.059 | 0.109 |
+| w_turn50 | nan, 0.00, 0.00 | nan, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.054 | 0.031 |
+
+## Loss tier 3: two-stage, 150 steps at w_turn 5 then 150 steps at the stated weight (validation set)
+
+| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| |
+|---|---|---|---|---|---|
+| ft10 | 0.97, 0.00, 0.00 | 0.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.172 | 0.342 |
+| ft20 | 1.00, 1.00, 0.88 | 0.00, 0.00, 0.12 | 0.000, 0.000, 0.000 | 0.191 | 0.175 |
+| ft50 | 0.92, 1.00, 0.00 | 0.00, 0.00, 1.00 | 0.000, 0.000, 0.000 | 0.185 | 0.156 |

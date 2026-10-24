@@ -102,9 +102,12 @@ def main():
             if ab:
                 md.append(f"| {fam} | " + " | ".join(f"{s:.2f} / fell {f:.2f} ({n})" for _, n, s, f in ab) + " |")
         md.append("")
-    B = load_rows("runs/ledge_B")
-    if B:
-        md += ["## Stage B: training (5 % mismatch, 300 steps, evaluation set `ledge_v1`)", "",
+    for sweep_dir, title in [("runs/ledge_B", "Stage B, stage 1: 300 steps at w_turn 5 (5 % mismatch, evaluation set `ledge_v1`)"),
+                             ("runs/ledge_B2", "Stage B, stage 2: + 150 steps at w_turn 20 from the stage-1 parameters (`train.finetune`)")]:
+        B = load_rows(sweep_dir)
+        if not B:
+            continue
+        md += [f"## {title}", "",
                "| arm | seeds | success per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) | heading change (deg) |",
                "|---|---|---|---|---|---|---|---|"]
         for v in sorted({r["variant"] for r in B}):
@@ -116,20 +119,25 @@ def main():
         md.append("")
         md += ["### Trained parameters: where the memory sits", "", "| run | w[hidden0->hidden0] | w[motorL->motorL] | w[motorR->motorR] | max |g| | max |w| |", "|---|---|---|---|---|---|"]
         for r in sorted(B, key=lambda r: (r["variant"], r["seed"])):
-            mp = Path("runs/ledge_B") / r["run"] / "metrics.json"
+            mp = Path(sweep_dir) / r["run"] / "metrics.json"
             if mp.exists():
                 prm = json.loads(mp.read_text())["params"]["trained"]
                 g = max(abs(v) for k, v in prm.items() if k.startswith("g[")); w = max(abs(v) for k, v in prm.items() if k.startswith("w["))
                 md.append(f"| {r['run']} | {fmt(prm.get('w[hidden0->hidden0]', float('nan')), 2)} | {fmt(prm.get('w[motorL->motorL]'), 2)} | "
                           f"{fmt(prm.get('w[motorR->motorR]'), 2)} | {g:.2f} | {w:.2f} |")
         md.append("")
-    B5 = load_rows("runs/ledge_B5")
-    if B5:
-        md += ["## Loss tier (validation set, 150 steps, 2 seeds)", "", "| variant | success per seed | fall rate per seed | quiet speed |", "|---|---|---|---|"]
-        for v in sorted({r["variant"] for r in B5}):
-            sel = sorted([r for r in B5 if r["variant"] == v], key=lambda r: r["seed"])
-            md.append(f"| {v} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | {', '.join(fmt(r['failure_rate'], 3) for r in sel)} | "
-                      f"{fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} |")
+    for sweep_dir, title in [("runs/ledge_B5", "Loss tier 1 (validation set, 150 steps, w_turn 5 unless varied)"),
+                             ("runs/ledge_B5b", "Loss tier 2: turn weight alone (validation set, 300 steps)"),
+                             ("runs/ledge_B5c", "Loss tier 3: two-stage, 150 steps at w_turn 5 then 150 steps at the stated weight (validation set)")]:
+        T = load_rows(sweep_dir)
+        if not T:
+            continue
+        md += [f"## {title}", "", "| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| |", "|---|---|---|---|---|---|"]
+        for v in sorted({r["variant"] for r in T}):
+            sel = sorted([r for r in T if r["variant"] == v], key=lambda r: r["seed"])
+            md.append(f"| {v} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | {', '.join(fmt(r['encounter_stalled'], 2) for r in sel)} | "
+                      f"{', '.join(fmt(r['failure_rate'], 3) for r in sel)} | {fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} | "
+                      f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} |")
         md.append("")
     (OUT / "ledge_results.md").write_text("\n".join(md))
     print(f"wrote {OUT / 'ledge_results.md'}")

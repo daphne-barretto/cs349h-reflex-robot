@@ -12,10 +12,12 @@ Sweep file:
     "hand":     {"set": {"ctrl.init": "turn_away", "train.steps": 0},
                  "grid": {"eval_hw.mismatch_rstd": [0, 0.1, 0.3], "eval_hw.noise_std": [0, 0.05]},
                  "tie":  {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}},
-    "ideal_then": {"params_from": "runs/phase3_ideal/trained__s{seed}/params.npz", ...}
+    "ideal_then": {"params_from": "runs/phase3_ideal/trained__s{seed}/params.npz", ...},
+    "stage2":     {"params_from": "runs/x/T1{grid}__s{seed}/params.npz", "grid": {...},   # {grid} = this run's grid suffix,
+                   "set": {"train.finetune": true}}                                       # {rstd}, {noise}, ... = grid values
   }
 }
-Run names: <variant>[__<gridkey><value>...]__s<seed>.
+Run names: <variant>[__<gridkey><value>...]__s<seed> (grid keys shortened: mismatch_rstd -> rstd, noise_std -> noise).
 """
 
 import argparse
@@ -51,13 +53,15 @@ def expand(sweep: dict):
         for combo in itertools.product(*[grid[k] for k in keys]) if keys else [()]:
             grid_ov = [_ov(k, v) for k, v in zip(keys, combo)]
             tie_ov = [_ov(dst, dict(zip(keys, combo))[src]) for dst, src in spec.get("tie", {}).items()]
+            short = {k: k.split(".")[-1].replace("mismatch_rstd", "rstd").replace("noise_std", "noise") for k in keys}
+            grid_suffix = "".join(f"__{short[k]}{v}" for k, v in zip(keys, combo))
             for seed in seeds:
                 ovs = common + [_ov(k, v) for k, v in spec.get("set", {}).items()] + grid_ov + tie_ov + [f"seed={seed}"]
-                name = vname + "".join(f"__{k.split('.')[-1].replace('mismatch_rstd', 'rstd').replace('noise_std', 'noise')}{v}"
-                                       for k, v in zip(keys, combo)) + f"__s{seed}"
+                name = vname + grid_suffix + f"__s{seed}"
                 ovs.append(f"name={name}")
-                if "params_from" in spec:
-                    ovs.append("params_from=" + spec["params_from"].format(seed=seed))
+                if "params_from" in spec:   # placeholders: {seed}, {grid} (this run's grid suffix), each grid key's short name
+                    ovs.append("params_from=" + spec["params_from"].format(seed=seed, grid=grid_suffix,
+                                                                           **{short[k]: v for k, v in zip(keys, combo)}))
                 cfg = base.with_overrides(ovs)
                 cell = (cfg.task_name, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim, cfg.train.lr,
                         cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params, tuple(cfg.ctrl.w_range))

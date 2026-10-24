@@ -648,6 +648,35 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   under the stage-2 loss (1.6–1.9 vs 1.87) and recover faster: a 5 cm
   reversal and a 100–160° turn, resume in ≈ 3.3 s vs 4.4 s for A1.
 
+### Stage B, stage 2 (`ledge_B2`: the 300-step runs + 150 steps at `w_turn 20`, `ledge_v1`, 5 % mismatch)
+
+| arm | success per seed | falls | quiet speed | quiet \|ω\| | min wheel margin |
+|---|---|---|---|---|---|
+| T0 ×5 | 0.89, 0.93, 0.96, **0.00**, 0.91 | 0 / 2048 each | 0.19 | 0.03–0.18 (seed 3: 0.60, still circling) | 1.0–1.1 cm (seed 3: 16 cm) |
+| T1 ×5 | 0.87, 0.85, 0.83, 0.93, 0.90 | 0 | 0.19 | 0.05–0.17 | 1.0–1.3 cm |
+| T1w ×3 | 0.89, 0.84, 0.98 | 0 | 0.19 | 0.07–0.13 | 1.1 cm |
+| T2 ×3 | 0.75, 0.91, 0.90 | 0 | 0.19 | 0.05–0.18 | 0.9–1.5 cm |
+| A1 hand design at 5 % (Stage A, val set) | 0.90–0.97 | 0 | 0.20 | 0.00 | 1.7–2.8 cm |
+| D1 digital timer | 1.00 | 0 | 0.20 | 0.00 | 2.5 cm |
+
+* **H2 as written is not met** (success ≥ 0.9 on ≥ 4 of 5 T1 seeds: 1 of
+  5), but the two-stage circuits are **no longer degenerate**: 16 of 16
+  runs reverse at the edge, 0 falls in 2048 rollouts each, cruise at
+  0.19 m/s with quiet \|ω\| ≤ 0.18 (except T0 seed 3). The residual
+  failures are all `wrong_heading` (0.04–0.17 per run): the trained turn
+  stops at 106–150° from the edge, close to the 100° line, where A1 turns
+  154° and D1 118°. The loss has no reason to turn further; the metric's
+  100° is the design's choice (open decision 4 listed 90° / 120°).
+* **T0 ≈ T1 (the hidden-cell claim falls, as the design allowed):** the
+  no-hidden-cell circuit reaches the same success on 4 of 5 seeds;
+  "recurrence is the memory, wherever it sits". T2 is not better. The
+  read-out of where the memory sits (`ledge_results.md`, "Trained
+  parameters") is the next analysis.
+* **The trained circuits run 1 cm from the edge** (A1: 2.2 cm; D1: 2.5 cm):
+  the latch (3 mm) and barrier (5 cm length) price proximity weakly, so the
+  optimiser spends the margin. Stage C will show whether that costs falls
+  under mismatch and noise, where A1's advantage is exactly its margin.
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

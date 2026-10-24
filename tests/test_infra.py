@@ -135,9 +135,18 @@ def test_sweep_expansion(tmp_path):
              "variants": {"hand": {"set": {"ctrl.init": "turn_away", "train.steps": 0},
                                    "grid": {"eval_hw.mismatch_rstd": [0, 0.3], "eval_hw.noise_std": [0, 0.05]},
                                    "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"}},
-                          "d": {"params_from": "runs/x/trained__s{seed}/params.npz", "seeds": [5]}}}
+                          "d": {"params_from": "runs/x/trained__s{seed}/params.npz", "seeds": [5]},
+                          "s2": {"params_from": "runs/x/T1__rstd{rstd}__noise0.0__s{seed}/params.npz", "seeds": [1],
+                                 "set": {"train.finetune": True}, "grid": {"eval_hw.mismatch_rstd": [0.3], "eval_hw.noise_std": [0.05]}},
+                          "s3": {"params_from": "runs/x/T1{grid}__s{seed}/params.npz", "seeds": [1],
+                                 "grid": {"eval_hw.mismatch_rstd": [0.3]}}}}
     runs = expand(sweep)
-    assert len(runs) == 4 * 2 + 1
+    assert len(runs) == 4 * 2 + 1 + 1 + 1
+    s2 = next(r for r in runs if r["variant"] == "s2")
+    assert s2["name"] == "s2__rstd0.3__noise0.05__s1" and s2["config"].train.finetune
+    assert s2["config"].params_from == "runs/x/T1__rstd0.3__noise0.0__s1/params.npz"
+    s3 = next(r for r in runs if r["variant"] == "s3")
+    assert s3["config"].params_from == "runs/x/T1__rstd0.3__s1/params.npz" and not s3["config"].train.finetune
     r = next(r for r in runs if r["name"] == "hand__rstd0.3__noise0.05__s1")
     assert r["config"].eval_hw.mismatch_rstd == 0.3 and r["config"].train_hw.mismatch_rstd == 0.3
     assert r["config"].train.steps == 0 and r["config"].seed == 1 and r["config"].ctrl.init == "turn_away"
