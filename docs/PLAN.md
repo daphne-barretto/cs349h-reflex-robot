@@ -121,25 +121,44 @@ takes ~1.5 s.
    300-step run is ~2 min instead of ~25 s, so the Phase 3 grid should train
    the noisy cells with fewer steps or in parallel processes.
 
-## Next steps, in order
+## Plan of record (Oct 24, 2026)
 
-1. **Loss design.** Penalize any deviation from cruise speed, not just
-   speed below a target. Penalize turning only when the sensors are quiet.
-   Retry training from a random start.
-2. **Robustness sweep.** Vary mismatch from 0 to 30% and noise from 0 to
-   0.05. Compare the hand reflex in the circuit against the Shem-trained
-   circuit, and find where hand design breaks.
-3. **Reflex 2: ledge avoidance.** Add a downward "cliff" sensor. On a ledge
-   the robot must reverse for a while and then turn.
-   * Timing and memory matter here, so a dynamical circuit should beat a
-     memoryless map.
-   * Wheel speeds can already go negative (base 0.2 m/s, gain 0.3 m/s).
-4. **Few-bit couplings.** Use Shem's discrete trainables (Gumbel-softmax)
-   for 1–3-bit DAC settings. Report how many converters a digital
-   controller would need instead.
-5. **Digital comparison.** Train a same-size digital continuous-time network
-   (Lechner-style) in ideal conditions, then evaluate it quantized and
-   mismatched.
+Phases planned on Oct 24 for the run-up to WR3 (Nov 13). The concrete
+loss, metric and sweep design will be recorded here,
+dated, when decided.
+
+1. **Phase 1, experiment infrastructure.** Every run reproducible: config +
+   seed in, `metrics.json` / params / plots out under `runs/` (git-ignored).
+   A sweep runner over several seeds that writes a summary CSV/markdown table
+   with means and spread. Fixed, held-out evaluation sets (start poses and
+   mismatched hardware instances) shared by every method.
+   * Known gap (Oct 24): in `scripts/train_wall_avoid.py` the 128 evaluation
+     start poses are drawn from `--seed` (hardware and noise seeds are
+     fixed), so runs with different seeds are evaluated on different poses.
+     The Oct 24 seed table above should be read with that caveat. Phase 1
+     decouples them.
+2. **Phase 2, fix the objective** (was next step 1). Remove the loopholes:
+   penalize any deviation from cruise speed rather than only speed below a
+   target, penalize turning only when the sensors are quiet, or define the
+   reflex spec explicitly. Goal: training from a random start matches the
+   hand reflex's collision rate at the same speed, across at least 3 seeds.
+   Record what did not work.
+3. **Phase 3, robustness sweep** (was next step 2). Mismatch rstd 0 → 0.3 and
+   noise std 0 → 0.05. Four controllers: (a) the hand reflex, digital and
+   ideal; (b) the hand reflex built into the analog circuit, untrained;
+   (c) the circuit trained with Shem under mismatch and noise; (d) the circuit
+   trained ideally, then evaluated with mismatch and noise. Plots with error
+   bars; find where hand design breaks.
+4. **Stretch, before WR3: design reflex 2, ledge avoidance** (design only,
+   no build yet). A downward cliff sensor; on a ledge the robot must reverse
+   for a while and then turn, so timing and memory matter and a dynamical
+   circuit should beat a memoryless map. Wheel speeds can already go negative
+   (base 0.2 m/s, gain 0.3 m/s). The design goes into this file.
+5. **Deferred until after Phase 3.** Few-bit couplings (Shem's discrete
+   trainables, Gumbel-softmax, 1–3-bit DAC settings; report how many
+   converters a digital controller would need instead) and the digital
+   comparison (a same-size Lechner-style digital continuous-time network
+   trained ideally, then evaluated quantized and mismatched).
 
 ## Milestones
 
