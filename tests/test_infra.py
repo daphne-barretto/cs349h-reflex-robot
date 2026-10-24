@@ -11,7 +11,7 @@ from reflexbot.arena import Arena
 from reflexbot.baselines import turn_away_policy
 from reflexbot.closed_loop import SimConfig, make_policy_rollout, make_rollout
 from reflexbot.config import HardwareCfg, RunConfig
-from reflexbot.controller import with_params
+from reflexbot.controller import PARAM_RANGE, quantize_params, with_params
 from reflexbot.evalset import load, standard_sets
 from reflexbot.experiment import run_experiment
 from reflexbot.methods import build_analog, hand_params
@@ -173,3 +173,15 @@ def test_run_experiment_end_to_end_and_deterministic(tmp_path):
     mh = run_experiment(hand, tmp_path / "h", log=lambda *a: None)
     assert mh["results"]["initial"] == mh["results"]["trained"] and mh["params"]["initial"] == mh["params"]["trained"]
     assert mh["params"]["trained"]["g[sensL->motorL]"] == 3.0 and (tmp_path / "h" / "DONE").exists()
+
+
+def test_quantize_params_grid():
+    p = jnp.array([-10.0, -3.0, 0.0, 0.4, 6.0, 9.99, 12.0])
+    q3 = quantize_params(p, 3)
+    step = (PARAM_RANGE[1] - PARAM_RANGE[0]) / 7
+    assert jnp.allclose((q3 - PARAM_RANGE[0]) / step, jnp.round((q3 - PARAM_RANGE[0]) / step))   # on the grid
+    assert float(q3.max()) <= PARAM_RANGE[1] and float(q3.min()) >= PARAM_RANGE[0]
+    assert jnp.allclose(quantize_params(p, 0), p)
+    assert float(jnp.max(jnp.abs(quantize_params(p, 8)[:-1] - p[:-1]))) <= 20 / 255 / 2 + 1e-12
+    cfg = RunConfig().with_overrides(["ctrl.quant_bits=4"])
+    assert cfg.ctrl.quant_bits == 4 and cfg.config_hash != RunConfig().config_hash

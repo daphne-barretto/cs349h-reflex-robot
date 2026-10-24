@@ -187,3 +187,16 @@ def load_params(path):
     """Read params.npz written by the training script: (analog params, names)."""
     d = np.load(path)
     return d["analog"], [str(n) for n in d["names"]]
+
+
+def quantize_params(params, bits: int, lo: float = PARAM_RANGE[0], hi: float = PARAM_RANGE[1]):
+    """Round analog parameters to a uniform b-bit DAC grid over [lo, hi] (2**bits levels, endpoints included).
+
+    Models programming each coupling conductance / bias current with a b-bit
+    converter. bits <= 0 returns the parameters unchanged.
+    """
+    params = jnp.asarray(params)
+    if bits <= 0:
+        return params
+    step = (hi - lo) / (2 ** bits - 1)
+    return jnp.clip(jnp.round((params - lo) / step) * step + lo, lo, hi)

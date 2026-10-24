@@ -29,7 +29,7 @@ import numpy as np
 
 from .arena import Arena
 from .config import HardwareCfg, RunConfig
-from .controller import load_params, with_params
+from .controller import load_params, quantize_params, with_params
 from .evalset import load as load_eval_set
 from .methods import build_analog, make_digital_eval_fn, make_eval_fn, make_train_fns
 from .plotting import plot_loss, plot_trajectories
@@ -133,6 +133,9 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                     log(f"  [{time.time() - t_start:6.1f}s] step {step:4d}  loss {loss:.4f}")
             timing["train"] = time.time() - t0
         trained_params = np.asarray(model.a_trainable)
+        if cfg.ctrl.quant_bits > 0:      # programmed through b-bit converters: evaluate the rounded values
+            init_params = np.asarray(quantize_params(init_params, cfg.ctrl.quant_bits))
+            trained_params = np.asarray(quantize_params(trained_params, cfg.ctrl.quant_bits))
         params = {"initial": init_params, "trained": trained_params, "names": names}
 
         t0 = time.time()

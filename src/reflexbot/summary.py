@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-CONFIG_COLUMNS = ["method", "seed", "ctrl.init", "ctrl.turn_away_gain", "hand_gain", "train_hw.mismatch_rstd",
+CONFIG_COLUMNS = ["method", "seed", "ctrl.init", "ctrl.turn_away_gain", "ctrl.quant_bits", "hand_gain", "train_hw.mismatch_rstd",
                   "train_hw.noise_std", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "task.loss", "task.w_cruise",
                   "task.turn_gate", "task.cruise_gated", "task.margin", "train.steps", "params_from"]
 

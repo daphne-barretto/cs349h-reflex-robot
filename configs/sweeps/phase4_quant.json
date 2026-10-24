@@ -1,0 +1,15 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase4_quant",
+  "seeds": [0, 1, 2, 3, 4],
+  "common": {"task.loss": "barrier", "train.steps": 0, "eval.eval_set": "wall_avoid_v1", "hand_gain": 6.0,
+             "train_hw.mismatch_rstd": 0.05, "train_hw.noise_std": 0.0, "eval_hw.noise_std": 0.0},
+  "variants": {
+    "trained_q": {"params_from": "runs/phase2_tier1/B_random__s{seed}/params.npz",
+                  "grid": {"ctrl.quant_bits": [0, 2, 3, 4, 5, 6, 8], "eval_hw.mismatch_rstd": [0.05, 0.3]}},
+    "hand_g6_q": {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 6.0}, "seeds": [0],
+                  "grid": {"ctrl.quant_bits": [0, 2, 3, 4, 5, 6, 8], "eval_hw.mismatch_rstd": [0.05, 0.3]}},
+    "hand_g2_q": {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 2.0}, "seeds": [0],
+                  "grid": {"ctrl.quant_bits": [0, 2, 3, 4, 5, 6, 8], "eval_hw.mismatch_rstd": [0.05, 0.3]}}
+  }
+}

@@ -26,6 +26,7 @@ class CtrlCfg:
     init: str = "random"          # "random" or "turn_away" (the hand reflex built into the circuit)
     init_scale: float = 0.1
     turn_away_gain: float = 2.0
+    quant_bits: int = 0           # > 0: round the parameters to a b-bit DAC grid over PARAM_RANGE before evaluation
 
 
 @dataclass(frozen=True)
