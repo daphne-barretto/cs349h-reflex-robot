@@ -1,0 +1,50 @@
+# Phase 4: few-bit programming of the parameters (Oct 24, 2026)
+
+DAC model: a signed b-bit converter over the parameter range [−10, 10] (two's complement, step 20 / 2^b, includes 0). Evaluation on `wall_avoid_v1` (2048 rollouts). `bits = 0` is the unrounded analog circuit. Trained rows: mean over seeds with per-seed collision counts.
+
+| circuit | mismatch | bits | n | collisions per seed | collision rate (%) | speed (m/s) | min clearance (m) | quiet \|ω\| |
+|---|---|---|---|---|---|---|---|---|
+| hand reflex in circuit, gain 6, rounded | 0.05 | 0 | 1 | 0 | 0.00 | 0.200 | 0.183 | 0.049 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 2 | 1 | 0 | 0.00 | 0.200 | 0.168 | 0.043 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 3 | 1 | 0 | 0.00 | 0.200 | 0.168 | 0.043 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 4 | 1 | 0 | 0.00 | 0.200 | 0.187 | 0.050 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 5 | 1 | 0 | 0.00 | 0.200 | 0.187 | 0.050 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 6 | 1 | 0 | 0.00 | 0.200 | 0.183 | 0.048 |
+| hand reflex in circuit, gain 6, rounded | 0.05 | 8 | 1 | 0 | 0.00 | 0.200 | 0.184 | 0.049 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 0 | 1 | 0 | 0.00 | 0.201 | 0.181 | 0.053 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 2 | 1 | 0 | 0.00 | 0.201 | 0.166 | 0.046 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 3 | 1 | 0 | 0.00 | 0.201 | 0.166 | 0.046 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 4 | 1 | 0 | 0.00 | 0.201 | 0.185 | 0.055 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 5 | 1 | 0 | 0.00 | 0.201 | 0.185 | 0.055 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 6 | 1 | 0 | 0.00 | 0.201 | 0.180 | 0.053 |
+| hand reflex in circuit, gain 6, rounded | 0.3 | 8 | 1 | 0 | 0.00 | 0.201 | 0.182 | 0.053 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 0 | 1 | 0 | 0.00 | 0.200 | 0.088 | 0.025 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 2 | 1 | 2048 | 100.00 | 0.200 | -1.200 | 0.000 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 3 | 1 | 0 | 0.00 | 0.200 | 0.107 | 0.028 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 4 | 1 | 0 | 0.00 | 0.200 | 0.107 | 0.028 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 5 | 1 | 0 | 0.00 | 0.200 | 0.082 | 0.024 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 6 | 1 | 0 | 0.00 | 0.200 | 0.082 | 0.024 |
+| hand reflex in circuit, gain 2, rounded | 0.05 | 8 | 1 | 0 | 0.00 | 0.200 | 0.089 | 0.025 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 0 | 1 | 33 | 1.61 | 0.201 | 0.086 | 0.027 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 2 | 1 | 2048 | 100.00 | 0.200 | -1.200 | 0.000 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 3 | 1 | 13 | 0.63 | 0.201 | 0.105 | 0.030 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 4 | 1 | 13 | 0.63 | 0.201 | 0.105 | 0.030 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 5 | 1 | 42 | 2.05 | 0.201 | 0.080 | 0.026 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 6 | 1 | 42 | 2.05 | 0.201 | 0.080 | 0.026 |
+| hand reflex in circuit, gain 2, rounded | 0.3 | 8 | 1 | 31 | 1.51 | 0.201 | 0.087 | 0.027 |
+| trained analog, rounded post hoc | 0.05 | 0 | 5 | 0, 0, 0, 0, 0 | 0.00 | 0.198 | 0.106 | 0.069 |
+| trained analog, rounded post hoc | 0.05 | 2 | 5 | 2048, 2048, 2048, 2048, 2048 | 100.00 | 0.200 | -1.200 | 0.000 |
+| trained analog, rounded post hoc | 0.05 | 3 | 5 | 50, 0, 0, 0, 50 | 0.98 | 0.203 | 0.070 | 0.024 |
+| trained analog, rounded post hoc | 0.05 | 4 | 5 | 0, 0, 0, 0, 0 | 0.00 | 0.180 | 0.124 | 0.218 |
+| trained analog, rounded post hoc | 0.05 | 5 | 5 | 0, 1, 0, 0, 0 | 0.01 | 0.198 | 0.091 | 0.039 |
+| trained analog, rounded post hoc | 0.05 | 6 | 5 | 0, 0, 0, 0, 0 | 0.00 | 0.197 | 0.110 | 0.053 |
+| trained analog, rounded post hoc | 0.05 | 8 | 5 | 0, 0, 0, 0, 0 | 0.00 | 0.197 | 0.101 | 0.033 |
+| trained analog, rounded post hoc | 0.3 | 0 | 5 | 12, 21, 74, 28, 15 | 1.46 | 0.198 | 0.107 | 0.097 |
+| trained analog, rounded post hoc | 0.3 | 2 | 5 | 2048, 2048, 2048, 2048, 2048 | 100.00 | 0.200 | -1.200 | 0.000 |
+| trained analog, rounded post hoc | 0.3 | 3 | 5 | 424, 13, 64, 13, 424 | 9.16 | 0.203 | 0.067 | 0.024 |
+| trained analog, rounded post hoc | 0.3 | 4 | 5 | 12, 86, 40, 86, 12 | 2.30 | 0.184 | 0.115 | 0.183 |
+| trained analog, rounded post hoc | 0.3 | 5 | 5 | 6, 136, 243, 35, 12 | 4.22 | 0.199 | 0.090 | 0.085 |
+| trained analog, rounded post hoc | 0.3 | 6 | 5 | 19, 38, 56, 16, 12 | 1.38 | 0.197 | 0.109 | 0.068 |
+| trained analog, rounded post hoc | 0.3 | 8 | 5 | 15, 35, 80, 28, 16 | 1.70 | 0.197 | 0.100 | 0.059 |
+
+![few-bit](phase4_fewbit.png)

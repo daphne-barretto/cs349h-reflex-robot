@@ -33,12 +33,16 @@ class SimConfig:
 
 
 def make_rollout(ctrl: CompiledController, arena: Arena = Arena(),
-                 robot: RobotParams = RobotParams(), sim: SimConfig = SimConfig()):
-    """Return rollout(model, robot_state0, args_seed, noise_seed) -> dict of trajectories.
+                 robot: RobotParams = RobotParams(), sim: SimConfig = SimConfig(), hard_gumbel: bool = False):
+    """Return rollout(model, robot_state0, args_seed, noise_seed=0, gumbel_temp=1.0) -> dict of trajectories.
 
     `model` is a Shem module of class `ctrl.cls` (pass the trained one);
-    `args_seed` picks one mismatched hardware instance, `noise_seed` one
-    realization of the transient noise (ignored unless the model is stochastic).
+    `args_seed` picks one mismatched hardware instance (and the Gumbel noise
+    of digital trainables), `noise_seed` one realization of the transient
+    noise (ignored unless the model is stochastic). `gumbel_temp` is the
+    Gumbel-softmax temperature of digital (few-bit) trainables; analog
+    circuits ignore it. With `hard_gumbel` the forward pass uses each digital
+    trainable's argmax level (straight-through gradients).
     """
     n_c = ctrl.n_state
     sens_idx, motor_idx = ctrl.sens_idx, ctrl.motor_idx
@@ -68,8 +72,8 @@ def make_rollout(ctrl: CompiledController, arena: Arena = Arena(),
 
     ts = jnp.linspace(0.0, sim.duration, sim.n_save)
 
-    def rollout(model, robot_state0, args_seed, noise_seed=0):
-        args = model.make_args(jnp.array([]), args_seed, 1.0, False)
+    def rollout(model, robot_state0, args_seed, noise_seed=0, gumbel_temp=1.0):
+        args = model.make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel)
         Y0 = jnp.concatenate([jnp.zeros(n_c), jnp.asarray(robot_state0, dtype=float)])
         terms = diffrax.ODETerm(drift(model))
         if model.is_stochastic:

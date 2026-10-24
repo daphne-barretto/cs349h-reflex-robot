@@ -176,12 +176,51 @@ def test_run_experiment_end_to_end_and_deterministic(tmp_path):
 
 
 def test_quantize_params_grid():
+    from reflexbot.controller import dac_grid
     p = jnp.array([-10.0, -3.0, 0.0, 0.4, 6.0, 9.99, 12.0])
     q3 = quantize_params(p, 3)
-    step = (PARAM_RANGE[1] - PARAM_RANGE[0]) / 7
-    assert jnp.allclose((q3 - PARAM_RANGE[0]) / step, jnp.round((q3 - PARAM_RANGE[0]) / step))   # on the grid
-    assert float(q3.max()) <= PARAM_RANGE[1] and float(q3.min()) >= PARAM_RANGE[0]
+    grid = dac_grid(3)
+    assert len(grid) == 8 and 0.0 in grid and grid[0] == -10.0 and grid[-1] == 7.5
+    assert all(float(v) in grid for v in q3)
+    assert float(q3[2]) == 0.0 and float(q3[3]) == 0.0 and float(q3[-1]) == 7.5
     assert jnp.allclose(quantize_params(p, 0), p)
-    assert float(jnp.max(jnp.abs(quantize_params(p, 8)[:-1] - p[:-1]))) <= 20 / 255 / 2 + 1e-12
+    assert float(jnp.max(jnp.abs(quantize_params(p, 8)[:-2] - p[:-2]))) <= 20 / 256 / 2 + 1e-12   # inside the grid
+    assert float(quantize_params(p, 8)[-1]) == dac_grid(8)[-1]                                  # clipped to the top level
     cfg = RunConfig().with_overrides(["ctrl.quant_bits=4"])
     assert cfg.ctrl.quant_bits == 4 and cfg.config_hash != RunConfig().config_hash
+
+
+def test_few_bit_digital_training_path():
+    from reflexbot.controller import ControllerConfig, build_controller, dac_grid, digital_levels, init_logits, with_logits
+    from reflexbot.methods import gumbel_temperature, make_train_fns
+    from reflexbot.seeds import training_batch
+    import equinox as eqx
+    cfg = RunConfig().with_overrides(["ctrl.train_bits=4", "train.steps=3", "train.batch=4", "sim.duration=3", "sim.n_save=31"])
+    ctrl = build_controller(ControllerConfig(mismatch_rstd=0.05, train_bits=4, seed=0))
+    assert len(ctrl.model.d_trainable) == 10 and all(l.shape == (16,) for l in ctrl.model.d_trainable)
+    grid = dac_grid(4)
+    assert all(float(v) in grid for v in digital_levels(ctrl.model, 4))
+    assert float(grid[int(jnp.argmax(init_logits(3.4, grid)))]) == 3.75         # nearest level (step 1.25)
+    assert float(grid[int(jnp.argmax(init_logits(-0.3, grid)))]) == 0.0
+    rollout = make_rollout(ctrl, sim=SimConfig(duration=3.0, n_save=31))
+    tr = rollout(ctrl.model, jnp.array([0.0, 0.0, 0.3]), 1, 0, 0.5)
+    assert jnp.all(jnp.isfinite(tr["robot"]))
+    opt, step, batch_loss = make_train_fns(ctrl, cfg, Arena(), RobotParams())
+    model = ctrl.model
+    state = opt.init(eqx.filter(model, eqx.is_array))
+    starts, chips, noises = training_batch(0, 0, 4)
+    model, state, loss = step(model, state, starts, chips, noises, gumbel_temperature(cfg, 0))
+    assert np.isfinite(float(loss)) and not jnp.allclose(model.d_trainable[2], ctrl.model.d_trainable[2])
+    assert abs(gumbel_temperature(cfg, 0) - 1.0) < 1e-12 and abs(gumbel_temperature(cfg, 2) - 0.1) < 1e-12
+    m2 = with_logits(ctrl.model, model.d_trainable)
+    assert jnp.allclose(m2.d_trainable[0], model.d_trainable[0])
+
+
+@pytest.mark.slow
+def test_run_experiment_few_bit(tmp_path):
+    from reflexbot.controller import dac_grid
+    cfg = RunConfig().with_overrides(TINY + ["ctrl.train_bits=3", "name=q"])
+    m = run_experiment(cfg, tmp_path / "q", log=lambda *a: None)
+    grid = dac_grid(3)
+    assert all(v in grid for v in m["params"]["trained"].values()) and all(v in grid for v in m["params"]["initial"].values())
+    assert (tmp_path / "q" / "DONE").exists() and m["results"]["trained"]["n_rollouts"] == 6

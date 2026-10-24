@@ -29,9 +29,9 @@ import numpy as np
 
 from .arena import Arena
 from .config import HardwareCfg, RunConfig
-from .controller import load_params, quantize_params, with_params
+from .controller import digital_levels, load_params, quantize_params, with_logits, with_params
 from .evalset import load as load_eval_set
-from .methods import build_analog, make_digital_eval_fn, make_eval_fn, make_train_fns
+from .methods import build_analog, gumbel_temperature, make_digital_eval_fn, make_eval_fn, make_train_fns
 from .plotting import plot_loss, plot_trajectories
 from .robot import RobotParams
 from .seeds import training_batch
@@ -42,14 +42,15 @@ _CACHE = {}   # (cache key) -> dict(ctrl=..., step=..., eval=...): compiled once
 
 
 def _cache_key(cfg: RunConfig, hw: HardwareCfg, kind: str):
-    return (kind, cfg.ctrl.n_hidden, hw, cfg.sim, cfg.task, cfg.train.lr, cfg.train.clip)
+    bits = cfg.ctrl.train_bits if kind == "train" else 0
+    return (kind, cfg.ctrl.n_hidden, bits, hw, cfg.sim, cfg.task, cfg.train.lr, cfg.train.clip)
 
 
 def _analog_fns(cfg: RunConfig, hw: HardwareCfg, arena, robot, kind: str):
     """Compiled controller template + jitted functions for hardware `hw`, cached across runs."""
     key = _cache_key(cfg, hw, kind)
     if key not in _CACHE:
-        ctrl = build_analog(cfg, hw)
+        ctrl = build_analog(cfg, hw, train_bits=cfg.ctrl.train_bits if kind == "train" else 0)
         entry = {"ctrl": ctrl}
         if kind == "train":
             entry["opt"], entry["step"], entry["batch_loss"] = make_train_fns(ctrl, cfg, arena, robot)
@@ -104,13 +105,21 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         train = _analog_fns(cfg, cfg.train_hw, arena, robot, "train")
         ev = _analog_fns(cfg, cfg.eval_hw, arena, robot, "eval")
         # Initial parameters for this seed/init (cheap rebuild; the compiled class comes from the cache).
-        init_params = np.asarray(build_analog(cfg, cfg.train_hw).model.a_trainable)
+        bits = cfg.ctrl.train_bits
+        fresh = build_analog(cfg, cfg.train_hw, train_bits=bits).model
         names = train["ctrl"].param_names
         assert names == ev["ctrl"].param_names
         timing["build"] = time.time() - t0
-        model = with_params(train["ctrl"].model, init_params)
+        if bits > 0:
+            model = with_logits(train["ctrl"].model, fresh.d_trainable)
+            init_params = np.asarray(digital_levels(model, bits))     # nearest DAC level to the analog init
+        else:
+            init_params = np.asarray(fresh.a_trainable)
+            model = with_params(train["ctrl"].model, init_params)
 
         if cfg.params_from:
+            if bits > 0:
+                raise ValueError("params_from cannot be combined with train_bits (evaluate with quant_bits instead)")
             loaded, loaded_names = load_params(cfg.params_from)
             if loaded_names != names:
                 raise ValueError(f"params_from {cfg.params_from}: names {loaded_names} != {names}")
@@ -122,7 +131,8 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             t0 = time.time()
             for step in range(cfg.train.steps):
                 b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, cfg.task)
-                model, opt_state, loss = train["step"](model, opt_state, b_starts, b_chips, b_noises)
+                model, opt_state, loss = train["step"](model, opt_state, b_starts, b_chips, b_noises,
+                                                       gumbel_temperature(cfg, step) if bits > 0 else 1.0)
                 loss = float(loss)
                 history.append((step, loss))
                 if not np.isfinite(loss):
@@ -132,7 +142,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                 if step % 50 == 0 or step == cfg.train.steps - 1:
                     log(f"  [{time.time() - t_start:6.1f}s] step {step:4d}  loss {loss:.4f}")
             timing["train"] = time.time() - t0
-        trained_params = np.asarray(model.a_trainable)
+        trained_params = np.asarray(digital_levels(model, bits) if bits > 0 else model.a_trainable)
         if cfg.ctrl.quant_bits > 0:      # programmed through b-bit converters: evaluate the rounded values
             init_params = np.asarray(quantize_params(init_params, cfg.ctrl.quant_bits))
             trained_params = np.asarray(quantize_params(trained_params, cfg.ctrl.quant_bits))

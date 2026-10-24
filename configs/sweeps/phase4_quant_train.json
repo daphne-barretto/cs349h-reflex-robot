@@ -1,0 +1,10 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/phase4_quant_train",
+  "seeds": [0, 1, 2],
+  "common": {"task.loss": "barrier", "train.steps": 300, "eval.eval_set": "wall_avoid_v1", "hand_gain": 6.0,
+             "train_hw.mismatch_rstd": 0.05, "train_hw.noise_std": 0.0, "eval_hw.noise_std": 0.0},
+  "variants": {
+    "shem_bits": {"grid": {"ctrl.train_bits": [2, 3, 4, 6], "eval_hw.mismatch_rstd": [0.05, 0.3]}}
+  }
+}

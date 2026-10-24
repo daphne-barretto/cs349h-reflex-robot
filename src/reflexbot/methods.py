@@ -19,12 +19,24 @@ def sim_config(cfg: RunConfig) -> SimConfig:
     return SimConfig(duration=cfg.sim.duration, dt=cfg.sim.dt, n_save=cfg.sim.n_save, tau=cfg.sim.tau)
 
 
-def build_analog(cfg: RunConfig, hw: HardwareCfg, seed=None) -> CompiledController:
-    """The circuit of `cfg` compiled for hardware `hw` (training or evaluation hardware)."""
+def build_analog(cfg: RunConfig, hw: HardwareCfg, seed=None, train_bits: int = 0) -> CompiledController:
+    """The circuit of `cfg` compiled for hardware `hw` (training or evaluation hardware).
+
+    train_bits > 0 builds the few-bit variant whose couplings and biases are
+    digital trainables (used for training only; evaluation always uses the
+    analog build with the selected levels injected).
+    """
     return build_controller(ControllerConfig(
         n_hidden=cfg.ctrl.n_hidden, mismatch_rstd=hw.mismatch_rstd, noise_std=hw.noise_std,
         init=cfg.ctrl.init, init_scale=cfg.ctrl.init_scale, turn_away_gain=cfg.ctrl.turn_away_gain,
-        seed=cfg.seed if seed is None else seed))
+        seed=cfg.seed if seed is None else seed, train_bits=train_bits))
+
+
+def gumbel_temperature(cfg: RunConfig, step: int) -> float:
+    """Geometric schedule from gumbel_temp_start to gumbel_temp_end over the training steps."""
+    n = max(cfg.train.steps - 1, 1)
+    t0, t1 = cfg.train.gumbel_temp_start, cfg.train.gumbel_temp_end
+    return float(t0 * (t1 / t0) ** (min(step, n) / n))
 
 
 def hand_params(ctrl: CompiledController, gain: float) -> np.ndarray:
@@ -43,16 +55,16 @@ def make_train_fns(ctrl: CompiledController, cfg: RunConfig, arena: Arena, robot
     rollout = make_rollout(ctrl, arena, robot, sim_config(cfg))
     task = cfg.task
 
-    def batch_loss(model, starts, chips, noises):
+    def batch_loss(model, starts, chips, noises, gumbel_temp=1.0):
         def one(r0, s_a, s_n):
-            return wall_avoid_loss(rollout(model, r0, s_a, s_n), arena, robot, task)
+            return wall_avoid_loss(rollout(model, r0, s_a, s_n, gumbel_temp), arena, robot, task)
         return jnp.mean(jax.vmap(one)(starts, chips, noises))
 
     opt = optax.chain(optax.clip_by_global_norm(cfg.train.clip), optax.adam(cfg.train.lr))
 
     @eqx.filter_jit
-    def step(model, opt_state, starts, chips, noises):
-        loss, grads = eqx.filter_value_and_grad(batch_loss)(model, starts, chips, noises)
+    def step(model, opt_state, starts, chips, noises, gumbel_temp=1.0):
+        loss, grads = eqx.filter_value_and_grad(batch_loss)(model, starts, chips, noises, gumbel_temp)
         updates, opt_state = opt.update(grads, opt_state, model)
         return eqx.apply_updates(model, updates), opt_state, loss
 

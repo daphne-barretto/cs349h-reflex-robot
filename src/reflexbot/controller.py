@@ -32,7 +32,7 @@ from ark.cdg.cdg import CDG
 from ark.optimization.base_module import BaseAnalogCkt
 from ark.optimization.opt_compiler import OptCompiler
 from ark.specification.attribute_def import AttrDef, AttrDefMismatch
-from ark.specification.attribute_type import AnalogAttr, FunctionAttr
+from ark.specification.attribute_type import AnalogAttr, DigitalAttr, FunctionAttr
 from ark.specification.cdg_types import EdgeType, NodeType
 from ark.specification.production_rule import ProdRule
 from ark.specification.rule_keyword import DST, EDGE, SELF, SRC, VAR
@@ -57,6 +57,8 @@ class ControllerConfig:
     init_scale: float = 0.1      # std of the random initial couplings
     turn_away_gain: float = 2.0  # sensor->motor gain used by init="turn_away"
     seed: int = 0                # seed for the initial parameter values
+    train_bits: int = 0          # > 0: couplings and biases are b-bit digital trainables (Shem Gumbel-softmax)
+    logit_sharpness: float = 2.0 # initial logits = -sharpness * ((level - init) / step)^2
 
 
 @dataclass
@@ -74,20 +76,24 @@ def build_spec(cfg: ControllerConfig) -> CDGSpec:
     """Ark specification of the controller's node/edge types and dynamics."""
     spec = CDGSpec("reflex-ctrl")
 
+    # Couplings and biases: analog values in PARAM_RANGE, or (train_bits > 0) a choice among
+    # the levels of a b-bit DAC, trained through Shem's Gumbel-softmax relaxation.
+    param_type = DigitalAttr(dac_grid(cfg.train_bits)) if cfg.train_bits > 0 else AnalogAttr(PARAM_RANGE)
     if cfg.mismatch_rstd > 0:
         gain_def = AttrDefMismatch(attr_type=AnalogAttr((1, 1)), rstd=cfg.mismatch_rstd)
-        coupling_def = AttrDefMismatch(attr_type=AnalogAttr(PARAM_RANGE), rstd=cfg.mismatch_rstd)
+        coupling_def = AttrDefMismatch(attr_type=param_type, rstd=cfg.mismatch_rstd)
     else:
         gain_def = AttrDef(attr_type=AnalogAttr((1, 1)))
-        coupling_def = AttrDef(attr_type=AnalogAttr(PARAM_RANGE))
+        coupling_def = AttrDef(attr_type=param_type)
 
     # Sensor input: held at the current sensor reading by the closed loop.
     Sens = NodeType(name="Sens", attrs={"order": 1})
     # Analog cell: leaky integrator with bias z and a (mismatched) gain mm.
+    bias_def = (AttrDefMismatch(attr_type=param_type, rstd=cfg.mismatch_rstd) if cfg.mismatch_rstd > 0
+                else AttrDef(attr_type=param_type)) if cfg.train_bits > 0 else AttrDef(attr_type=AnalogAttr(PARAM_RANGE))
     Cell = NodeType(
         name="Cell",
-        attrs={"order": 1,
-               "attr_def": {"z": AttrDef(attr_type=AnalogAttr(PARAM_RANGE)), "mm": gain_def}},
+        attrs={"order": 1, "attr_def": {"z": bias_def, "mm": gain_def}},
     )
     # Output nonlinearity of a cell (order 0 = algebraic, no state).
     Act = NodeType(
@@ -118,10 +124,13 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
     rng = np.random.default_rng(cfg.seed)
     mgr = TrainableMgr()
     names = []
+    grid = jnp.asarray(dac_grid(cfg.train_bits)) if cfg.train_bits > 0 else None
 
     def new_param(name, init):
         names.append(name)
-        return mgr.new_analog(float(init))
+        if grid is None:
+            return mgr.new_analog(float(init))
+        return mgr.new_digital(init_logits(float(init), grid, cfg.logit_sharpness))
 
     n_cells = 2 + cfg.n_hidden
     cell_names = ["motorL", "motorR"] + [f"hidden{i}" for i in range(cfg.n_hidden)]
@@ -156,12 +165,21 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
             graph.connect(W(g=new_param(f"w[{cell_names[k]}->{cell_names[i]}]",
                                         init_value("w", i))), a, c)
 
-    cls = OptCompiler().compile(
+    if cfg.train_bits > 0:
+        # Silence Ark's per-attribute "digital trainable with mismatch" warning (expected here).
+        import contextlib, io
+        with contextlib.redirect_stdout(io.StringIO()):
+            cls = OptCompiler().compile(
+                "reflex_ctrl", graph, spec, trainable_mgr=mgr, readout_nodes=cells,
+                normalize_weight=False, do_clipping=False, aggregate_args_lines=True,
+            )
+    else:
+        cls = OptCompiler().compile(
         "reflex_ctrl", graph, spec, trainable_mgr=mgr, readout_nodes=cells,
         normalize_weight=False, do_clipping=False, aggregate_args_lines=True,
     )
     model = cls(
-        init_trainable=(mgr.get_initial_vals("analog"), mgr.get_initial_vals("digital")),
+        init_trainable=(mgr.get_initial_vals("analog"), [jnp.asarray(v) for v in mgr.get_initial_vals("digital")]),
         is_stochastic=cfg.noise_std > 0,
         solver=Heun(),
     )
@@ -190,13 +208,42 @@ def load_params(path):
 
 
 def quantize_params(params, bits: int, lo: float = PARAM_RANGE[0], hi: float = PARAM_RANGE[1]):
-    """Round analog parameters to a uniform b-bit DAC grid over [lo, hi] (2**bits levels, endpoints included).
+    """Round analog parameters to the grid of a b-bit signed (two's-complement) DAC over [lo, hi].
 
-    Models programming each coupling conductance / bias current with a b-bit
-    converter. bits <= 0 returns the parameters unchanged.
+    The grid has 2**bits levels spaced (hi - lo) / 2**bits apart and includes
+    0 (codes -2**(bits-1) .. 2**(bits-1) - 1), so the top level is hi - step.
+    Models programming each coupling conductance / bias current through a
+    b-bit converter. bits <= 0 returns the parameters unchanged.
     """
     params = jnp.asarray(params)
     if bits <= 0:
         return params
-    step = (hi - lo) / (2 ** bits - 1)
-    return jnp.clip(jnp.round((params - lo) / step) * step + lo, lo, hi)
+    step = (hi - lo) / 2 ** bits
+    code = jnp.clip(jnp.round(params / step), -(2 ** (bits - 1)), 2 ** (bits - 1) - 1)
+    return code * step
+
+
+def dac_grid(bits: int, lo: float = PARAM_RANGE[0], hi: float = PARAM_RANGE[1]) -> list:
+    """The levels of quantize_params as a list (ascending, includes 0)."""
+    step = (hi - lo) / 2 ** bits
+    return [float(k * step) for k in range(-(2 ** (bits - 1)), 2 ** (bits - 1))]
+
+
+def init_logits(value: float, grid, sharpness: float = 2.0):
+    """Logits over the DAC levels that put most probability on the level nearest `value`."""
+    grid = jnp.asarray(grid)
+    step = float(grid[1] - grid[0])
+    return -sharpness * ((grid - value) / step) ** 2
+
+
+def digital_levels(model: BaseAnalogCkt, bits: int):
+    """The grid level each digital trainable currently selects (argmax of its logits): analog parameter vector."""
+    grid = jnp.asarray(dac_grid(bits))
+    return jnp.asarray([grid[int(jnp.argmax(l))] for l in model.d_trainable])
+
+
+def with_logits(model: BaseAnalogCkt, logits_list) -> BaseAnalogCkt:
+    """A copy of a compiled module with its digital trainables (logit vectors) replaced."""
+    if len(logits_list) != len(model.d_trainable):
+        raise ValueError(f"expected {len(model.d_trainable)} logit vectors, got {len(logits_list)}")
+    return eqx.tree_at(lambda m: m.d_trainable, model, [jnp.asarray(l) for l in logits_list])

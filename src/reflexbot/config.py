@@ -27,6 +27,7 @@ class CtrlCfg:
     init_scale: float = 0.1
     turn_away_gain: float = 2.0
     quant_bits: int = 0           # > 0: round the parameters to a b-bit DAC grid over PARAM_RANGE before evaluation
+    train_bits: int = 0           # > 0: train b-bit digital parameters with Shem's Gumbel-softmax (levels read out at the end)
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,8 @@ class TrainCfg:
     batch: int = 32
     lr: float = 0.05
     clip: float = 10.0            # global-norm gradient clip (guards against barrier spikes)
+    gumbel_temp_start: float = 1.0   # Gumbel-softmax temperature schedule for train_bits > 0 (geometric)
+    gumbel_temp_end: float = 0.1
 
 
 @dataclass(frozen=True)
