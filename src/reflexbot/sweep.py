@@ -138,12 +138,26 @@ SUMMARY_COLUMNS = ["variant", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "n_r
                    "quiet_turn_rate_mean_mean", "cruise_fraction_mean_mean", "near_wall_fraction_mean_mean"]
 
 
+def group_keys(sweep_dir):
+    """variant + eval hardware + every grid key used in the sweep (from its sweep.json, if present)."""
+    keys = ["variant", "eval_hw.mismatch_rstd", "eval_hw.noise_std"]
+    sj = Path(sweep_dir) / "sweep.json"
+    if sj.exists():
+        for spec in json.loads(sj.read_text()).get("variants", {}).values():
+            for k in spec.get("grid", {}):
+                if k not in keys and k in CONFIG_COLUMNS:
+                    keys.append(k)
+    return keys
+
+
 def summarize(sweep_dir, log=print):
     rows = collect_runs(sweep_dir)
     write_csv(rows, Path(sweep_dir) / "runs.csv")
-    agg = aggregate(rows, ["variant", "eval_hw.mismatch_rstd", "eval_hw.noise_std"])
+    keys = group_keys(sweep_dir)
+    agg = aggregate(rows, keys)
     write_csv(agg, Path(sweep_dir) / "summary.csv")
-    write_md(agg, Path(sweep_dir) / "summary.md", SUMMARY_COLUMNS, title=f"{Path(sweep_dir).name}: mean over seeds")
+    cols = keys + [c for c in SUMMARY_COLUMNS if c not in keys]
+    write_md(agg, Path(sweep_dir) / "summary.md", cols, title=f"{Path(sweep_dir).name}: mean over seeds")
     log(f"wrote {sweep_dir}/runs.csv, summary.csv, summary.md ({len(rows)} runs, {len(agg)} groups)")
     return rows, agg
 
