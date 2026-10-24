@@ -133,10 +133,10 @@ def cls_of_path(cls, path):
 
 def _coerce(field_obj, raw: str):
     t = field_obj.type
-    if t is Optional[int] or t is Optional[str]:
+    if t == Optional[int] or t == Optional[str]:      # == not is: typing aliases are not always the same object
         if raw.lower() in ("none", "null", ""):
             return None
-        t = int if t is Optional[int] else str
+        t = int if t == Optional[int] else str
     if t is bool:
         if raw.lower() in ("true", "1", "yes"): return True
         if raw.lower() in ("false", "0", "no"): return False

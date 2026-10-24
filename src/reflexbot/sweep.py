@@ -59,7 +59,8 @@ def expand(sweep: dict):
                 if "params_from" in spec:
                     ovs.append("params_from=" + spec["params_from"].format(seed=seed))
                 cfg = base.with_overrides(ovs)
-                cell = (cfg.train_hw, cfg.eval_hw, cfg.task, cfg.sim, cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden)
+                cell = (cfg.train_hw, cfg.eval_hw, cfg.task, cfg.sim, cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden,
+                        cfg.ctrl.train_bits)
                 runs.append({"name": name, "variant": vname, "config": cfg,
                              "out": str(Path(sweep["out"]) / name), "cell": cell})
     return runs

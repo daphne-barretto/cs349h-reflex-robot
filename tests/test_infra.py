@@ -1,6 +1,7 @@
 """Tests for the experiment infrastructure: config, seeds, evaluation sets, losses, metrics, runner, summary."""
 
 import json
+import time
 
 import jax
 import jax.numpy as jnp
@@ -211,7 +212,11 @@ def test_few_bit_digital_training_path():
     starts, chips, noises = training_batch(0, 0, 4)
     model, state, loss = step(model, state, starts, chips, noises, gumbel_temperature(cfg, 0))
     assert np.isfinite(float(loss)) and not jnp.allclose(model.d_trainable[2], ctrl.model.d_trainable[2])
-    assert abs(gumbel_temperature(cfg, 0) - 1.0) < 1e-12 and abs(gumbel_temperature(cfg, 2) - 0.1) < 1e-12
+    assert abs(float(gumbel_temperature(cfg, 0)) - 1.0) < 1e-12 and abs(float(gumbel_temperature(cfg, 2)) - 0.1) < 1e-12
+    assert isinstance(gumbel_temperature(cfg, 1), jax.Array)        # traced, not static: no recompile per step
+    t0 = time.time(); step(model, state, starts, chips, noises, gumbel_temperature(cfg, 1)); t1 = time.time() - t0
+    assert t1 < 2.0, f"second temperature recompiled ({t1:.1f} s)"
+    assert RunConfig().with_overrides(["eval.n_inst=2"]).eval.n_inst == 2
     m2 = with_logits(ctrl.model, model.d_trainable)
     assert jnp.allclose(m2.d_trainable[0], model.d_trainable[0])
 

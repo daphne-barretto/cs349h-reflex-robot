@@ -32,11 +32,15 @@ def build_analog(cfg: RunConfig, hw: HardwareCfg, seed=None, train_bits: int = 0
         seed=cfg.seed if seed is None else seed, train_bits=train_bits))
 
 
-def gumbel_temperature(cfg: RunConfig, step: int) -> float:
-    """Geometric schedule from gumbel_temp_start to gumbel_temp_end over the training steps."""
+def gumbel_temperature(cfg: RunConfig, step: int):
+    """Geometric schedule from gumbel_temp_start to gumbel_temp_end over the training steps.
+
+    Returned as a JAX scalar: a Python float would be a static argument of the
+    jitted step and every new temperature would trigger a recompile.
+    """
     n = max(cfg.train.steps - 1, 1)
     t0, t1 = cfg.train.gumbel_temp_start, cfg.train.gumbel_temp_end
-    return float(t0 * (t1 / t0) ** (min(step, n) / n))
+    return jnp.asarray(t0 * (t1 / t0) ** (min(step, n) / n), dtype=float)
 
 
 def hand_params(ctrl: CompiledController, gain: float) -> np.ndarray:

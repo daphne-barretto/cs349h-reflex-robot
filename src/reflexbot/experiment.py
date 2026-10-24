@@ -132,7 +132,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             for step in range(cfg.train.steps):
                 b_starts, b_chips, b_noises = training_batch(cfg.seed, step, cfg.train.batch, arena, cfg.task)
                 model, opt_state, loss = train["step"](model, opt_state, b_starts, b_chips, b_noises,
-                                                       gumbel_temperature(cfg, step) if bits > 0 else 1.0)
+                                                       gumbel_temperature(cfg, step) if bits > 0 else jnp.asarray(1.0))
                 loss = float(loss)
                 history.append((step, loss))
                 if not np.isfinite(loss):
