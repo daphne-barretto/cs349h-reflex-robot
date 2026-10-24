@@ -308,9 +308,8 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     resume, no new onset and no fall within reonset_window; a new onset needs
     the margin above onset_rearm first), fell_first, stalled (no resume),
     wrong_heading.
-    A rollout that ends before the window is "cut" (encounter_valid = 0) and
-    does not count; the re-onset window of a resume later than
-    duration - reonset_window is truncated by the end of the rollout. Quiet = far from any edge with
+    A rollout that ends before the episode window, or before the re-onset
+    window of a resume, is "cut" (encounter_valid = 0) and does not count. Quiet = far from any edge with
     the gate closed; cruise metrics are measured there.
     """
     mu, v, omega, c, q = ledge_signals(traj, arena, robot, task)
@@ -324,7 +323,6 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
 
     has_onset = jnp.any(mu < task.onset_margin)
     i_on = _first_index(mu < task.onset_margin, T - 1)
-    valid = has_onset & (t[i_on] + task.episode_window <= t[-1] + 1e-9)
     normal = arena.outward_normal_angle(rs[i_on, 0], rs[i_on, 1])
     heading_rel = lambda th: jnp.abs(jnp.arctan2(jnp.sin(th - normal), jnp.cos(th - normal)))
     approach_angle = heading_rel(rs[i_on, 2])
@@ -335,6 +333,9 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     resumed_mask = (idx > i_react) & _held(cruise_ok, steps(task.resume_hold)) & (t <= t[i_on] + task.episode_window)
     has_resume = jnp.any(resumed_mask)
     i_res = _first_index(resumed_mask, T - 1)
+    # cut: the episode window, and after a resume the re-onset window too, must fit in the rollout (design 4.3)
+    valid = (has_onset & (t[i_on] + task.episode_window <= t[-1] + 1e-9)
+             & (~has_resume | (t[i_res] + task.reonset_window <= t[-1] + 1e-9)))
     fell_before = fell & (i_fall <= jnp.where(has_resume, i_res, T - 1))
     heading_ok = heading_rel(rs[i_res, 2]) >= jnp.deg2rad(task.heading_ok_deg)
     margin_ok = mu[i_res] > task.resume_margin

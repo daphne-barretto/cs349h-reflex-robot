@@ -127,6 +127,17 @@ def test_fall_right_after_resume_is_not_a_recovery():
     m = ledge_metrics(tr, arena, TABLE, task)
     assert bool(m["fell"]) and not bool(m["fell_first"])             # the fall comes after the resume
     assert not bool(m["recovered"]) and bool(m["wrong_heading"]), {k: float(v) for k, v in m.items()}
+    # a resume too late for its 2 s re-onset window to fit in the rollout is cut, not scored
+    phases = [(3.4, 0.2, 0.0), (0.6, -0.1, 0.0), (6.5, 0.0, np.pi / 6.5), (12.0, 0.2, 0.0)]
+    v, om = np.zeros_like(t), np.zeros_like(t)
+    t0 = 0.0
+    for dur, vv, oo in phases:
+        m = (t >= t0) & (t < t0 + dur); v[m] = vv; om[m] = oo; t0 += dur
+    th = np.cumsum(om) * dt
+    tr = _synthetic(0.22 + np.cumsum(v * np.cos(th)) * dt, v, om)       # the pivot swings a wheel into the onset band; resume at 11 s
+    m = ledge_metrics(tr, arena, TABLE, task)
+    assert not bool(m["fell"]) and bool(m["has_encounter"]) and 4.0 < float(m["recovery_time"]) < 8.0
+    assert not bool(m["encounter_valid"]) and not bool(m["recovered"]) and not bool(m["stalled"]), {k: float(v) for k, v in m.items()}
     with pytest.raises(ValueError):
         RunConfig.from_dict({"ledge": {"no_such_field": 1}})
     assert RunConfig.from_dict({"ledge": {"reonset_margin": 0.1}}).ledge == LedgeTask()   # retired field still loads

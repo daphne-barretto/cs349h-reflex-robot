@@ -445,7 +445,7 @@ episodes (lax.scan): onset when μ_w < 0.10 (geometric); reaction = first v < 0.
     hit and μ_w > 0.02; no new onset within 2 s after resume), fell, stalled (no resume: park, dither, latched spin), wrong_heading (resumed pointing < 100°: edge-
     following, under- or over-rotation, straight back-and-forth); cut (rollout ends first) reported as cut_fraction and excluded; a new onset needs μ_w > 0.15 first
     n_encounters, n_recovered, n_fell, n_stalled, n_wrong_heading, n_reentries (μ_w crossings of 0.10 inside an episode: dithering)
-    [built Oct 24 as `n_onsets` with the hysteresis rule of the next line, so dithering inside the 0.10–0.15 band counts once; see the results section]
+    [built Oct 24 as `n_onsets` with the hysteresis rule of the next line, so dithering inside the 0.10–0.15 band counts once; an encounter whose re-onset window does not fit in the rollout is cut; see the results section]
 first encounter: outcome, recovery_time, heading_change = ∫ ω dt onset→resume (unwrapped, signed; under-rotation < 90°, over-rotation > 220°), reverse_dist = ∫ relu(−v) dt,
     approach_angle (heading vs the normal of the side hit, deg; binned for F2), t_detect − t_onset (first c > 0.3; negative = early trigger)
 edge_follow_fraction (μ_w < 0.02 and v > 0.1), stall_fraction (|v| < 0.02)
@@ -560,9 +560,15 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   drives off the edge 1.5 s later was scored `recovered`; a fall inside
   the 2 s window now undoes the recovery (`wrong_heading`, as the bare
   rule scored it), with a regression test. The retired `reonset_margin`
-  knob is gone (older `config.json` files still load). Stage A, B and the
-  loss tiers are unaffected (no falls, or success 0 already); Stage C was
-  restarted under the final rule.
+  knob is gone (older `config.json` files still load). A second check
+  found that the 2 s re-onset window of a resume later than 10 s was
+  silently truncated by the end of the rollout (a third of the slow A0w
+  design's recoveries, a tenth of the trained circuits' under noise); such
+  encounters are now **cut** (excluded), as design 4.3 says, with a test.
+  **Every ledge sweep was re-run under this final rule** (training is
+  deterministic, so parameters are unchanged; only the per-encounter
+  classification can differ), and all numbers in this section are from
+  that re-run.
 
 ### Stage A: H1 supported, hand designs selected (59 eval-only runs, `ledge_val_v1`)
 
