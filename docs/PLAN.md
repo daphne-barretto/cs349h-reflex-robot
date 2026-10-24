@@ -1,6 +1,6 @@
 # Project plan: trained analog reflexes for a 2D robot
 
-Last updated: Oct 20, 2026.
+Last updated: Oct 24, 2026.
 
 ## Question
 
@@ -83,6 +83,43 @@ an analog circuit implements natively.
    * **Implication:** wall avoidance in an empty box can't show Shem's
      value. We need tasks where a hand-designed, memoryless reflex
      struggles.
+
+## Findings, Oct 24 (Phase 0: setup reproduced on a second machine)
+
+Setup, tests and both training scripts were reproduced from a fresh clone on
+a 4-core Linux CPU box (jax 0.7.2, Python 3.12). `pytest -q`: 6/6 in 32 s.
+Default 60-step runs: ~19 s (ODE) and ~44 s with transient noise on (SDE;
+one Adam step costs 0.05 s vs 0.40 s, i.e. noise makes training ~8x slower
+per step). JIT compile is ~8 s (ODE) / ~11 s (SDE); evaluating 128 rollouts
+takes ~1.5 s.
+
+1. **The circling loophole reproduces on every seed.** Random init, 60 steps,
+   5 % mismatch, 128 held-out poses and hardware instances:
+
+   | seed | collisions | min clearance | speed | mean abs turn rate |
+   |---|---|---|---|---|
+   | 0 | 0 % | 0.31 m | 0.160 m/s | 0.97 rad/s |
+   | 1 | 1.6 % | 0.28 m | 0.193 m/s | 1.24 rad/s |
+   | 2 | 25.8 % | 0.11 m | 0.221 m/s | 0.67 rad/s |
+   | hand reflex (digital) | 0 % | 0.095 m | 0.200 m/s | 0.28 rad/s |
+
+   All three converge to the same mechanism: biases z ~ +0.3 / -0.3 on the
+   two motor cells spin the robot at ~1 rad/s whether or not a wall is near.
+   The collision rate is then set by where the circle happens to sit, so it
+   varies a lot across seeds (0 % to 26 %) although the behaviour is the same
+   bad reflex. Collision rate alone cannot distinguish "learned the reflex"
+   from "learned to circle"; Phase 2 needs a speed- and turning-aware
+   criterion.
+2. **Warm start from the hand reflex drifts to the loss's flat region.**
+   Starting from `--init turn_away` (0 % collisions, 0.200 m/s, 0.084 m
+   clearance in the circuit), 60 steps of training end at 0 % collisions but
+   0.153 m/s and 0.051 m clearance: exactly the `target_speed` (0.15) and
+   `margin` (0.05) below which the loss starts to care. The loss is zero on
+   a whole region of behaviours and the optimizer wanders to its edge: a
+   slower robot that hugs the walls. Same result with noise 0.02.
+3. **Timing implication for the robustness sweep.** With noise on, a
+   300-step run is ~2 min instead of ~25 s, so the Phase 3 grid should train
+   the noisy cells with fewer steps or in parallel processes.
 
 ## Next steps, in order
 
