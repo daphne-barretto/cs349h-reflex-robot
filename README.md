@@ -56,6 +56,23 @@ Each run writes `runs/<timestamp>/`:
   on 128 unseen start poses and unseen mismatched hardware instances.
 * `params.npz`: the trained physical parameters.
 * `trajectories.png` and `loss.png`.
+* `video.mp4` (or `video.gif` if ffmpeg is not installed): the initial
+  circuit, the trained circuit and the hand reflex driving the same six
+  robots side by side, with sensor rays, collisions and a sensor/motor trace
+  strip. Simulating and rendering it takes ~15 s; skip it with `--no-video`.
+
+## Videos of any run
+
+```bash
+python scripts/make_video.py runs/<dir>                      # mp4 if ffmpeg is on the PATH, else gif
+python scripts/make_video.py runs/<dir> --n 8 --speed 0.5    # more robots, slow motion
+python scripts/make_video.py runs/<dir> --which trained,hand --fps 30 --format gif
+```
+
+The run's circuit is rebuilt from `metrics.json` and `params.npz` and
+re-simulated on the run's own evaluation poses and hardware instances.
+For MP4 output install ffmpeg (`brew install ffmpeg` on macOS); without it
+the script writes an animated GIF, which is larger. Videos are git-ignored.
 
 ## Layout
 
@@ -65,12 +82,15 @@ src/reflexbot/
   robot.py        differential-drive kinematics + smooth proximity sensors
   controller.py   the analog controller: Ark spec, graph, Shem compile
   closed_loop.py  robot + circuit as one ODE/SDE (diffrax), plus baseline rollouts
-  tasks.py        start poses, loss and metrics for each reflex
+  tasks.py        start poses, evaluation set, loss and metrics for each reflex
   baselines.py    hand-designed reflexes (turn-away, Braitenberg)
+  video.py        render rollouts as mp4/gif (arena, sensor rays, collisions, traces)
 scripts/
   setup_env.sh          create .venv and install
-  train_wall_avoid.py   train + evaluate + plot the wall-avoidance reflex
+  train_wall_avoid.py   train + evaluate + plot + video for the wall-avoidance reflex
+  make_video.py         video of any finished run from its params.npz
 tests/test_smoke.py     compile, rollout, gradients, learning, noise
+tests/test_video.py     parameter injection, evaluation set, video rendering
 docs/PLAN.md            project plan, decisions, findings, milestones
 ```
 

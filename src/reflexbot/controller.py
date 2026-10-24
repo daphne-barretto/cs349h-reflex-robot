@@ -23,6 +23,7 @@ Hardware nonidealities modelled by Shem:
 
 from dataclasses import dataclass
 
+import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 from diffrax import Heun
@@ -167,3 +168,22 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
     sens_idx = jnp.array([model.node_to_init_state_id(s.name) for s in sens])
     motor_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[:2]])
     return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg)
+
+
+def with_params(model: BaseAnalogCkt, params) -> BaseAnalogCkt:
+    """A copy of a compiled Shem module with its analog parameters replaced.
+
+    Lets a trained circuit be rebuilt from `params.npz` (same ControllerConfig,
+    then inject) and re-simulated, e.g. for videos or a different hardware
+    instance.
+    """
+    params = jnp.asarray(params, dtype=model.a_trainable.dtype)
+    if params.shape != model.a_trainable.shape:
+        raise ValueError(f"expected {model.a_trainable.shape} parameters, got {params.shape}")
+    return eqx.tree_at(lambda m: m.a_trainable, model, params)
+
+
+def load_params(path):
+    """Read params.npz written by the training script: (analog params, names)."""
+    d = np.load(path)
+    return d["analog"], [str(n) for n in d["names"]]

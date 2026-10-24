@@ -20,6 +20,11 @@ from .arena import Arena
 from .robot import RobotParams, body_velocity
 
 
+EVAL_ARGS_SEED_BASE = 1_000_000    # hardware instances of the evaluation set
+EVAL_NOISE_SEED_BASE = 2_000_000   # noise realizations of the evaluation set
+# Training draws hardware and noise seeds from [0, 900_000), so the sets never overlap.
+
+
 @dataclass(frozen=True)
 class WallAvoidTask:
     margin: float = 0.05         # desired clearance between body and wall (m)
@@ -37,6 +42,19 @@ def sample_start_poses(key, n, arena: Arena = Arena(), task: WallAvoidTask = Wal
     xy = jax.random.uniform(k_xy, (n, 2), minval=-lim, maxval=lim)
     th = jax.random.uniform(k_th, (n, 1), minval=-jnp.pi, maxval=jnp.pi)
     return jnp.concatenate([xy, th], axis=1)
+
+
+def eval_set(seed, n, arena: Arena = Arena(), task: WallAvoidTask = WallAvoidTask()):
+    """The held-out evaluation set of scripts/train_wall_avoid.py: n start poses
+    and the fixed hardware-instance and noise seeds that go with them.
+
+    Known gap (Oct 24): the poses are drawn from `seed`, so runs with different
+    seeds are evaluated on different poses; the hardware and noise seeds are
+    fixed. Phase 1 decouples the poses from the training seed.
+    """
+    _, k_eval = jax.random.split(jax.random.PRNGKey(seed))
+    starts = sample_start_poses(k_eval, n, arena, task)
+    return starts, jnp.arange(n) + EVAL_ARGS_SEED_BASE, jnp.arange(n) + EVAL_NOISE_SEED_BASE
 
 
 def wall_avoid_loss(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(),

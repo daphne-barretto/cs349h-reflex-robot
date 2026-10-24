@@ -4,6 +4,7 @@ Example:
     python scripts/train_wall_avoid.py --steps 60 --mismatch 0.05
 
 Writes to runs/<timestamp>/: params.npz, metrics.json, trajectories.png, loss.png
+and video.mp4 (or video.gif without ffmpeg; skip with --no-video).
 """
 
 import argparse
@@ -26,7 +27,8 @@ from reflexbot.baselines import turn_away_policy
 from reflexbot.closed_loop import SimConfig, make_policy_rollout, make_rollout
 from reflexbot.controller import ControllerConfig, build_controller
 from reflexbot.robot import RobotParams
-from reflexbot.tasks import WallAvoidTask, sample_start_poses, wall_avoid_loss, wall_avoid_metrics
+from reflexbot.tasks import WallAvoidTask, eval_set, sample_start_poses, wall_avoid_loss, wall_avoid_metrics
+from reflexbot.video import choose_format, render_controllers, video_sim
 
 
 def parse_args():
@@ -43,6 +45,11 @@ def parse_args():
     p.add_argument("--eval-n", type=int, default=128, help="rollouts for evaluation")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", type=str, default=None, help="output directory (default runs/<timestamp>)")
+    p.add_argument("--no-video", action="store_true", help="skip rendering video.mp4/.gif (saves ~15 s)")
+    p.add_argument("--video-n", type=int, default=6, help="robots shown in the video")
+    p.add_argument("--video-fps", type=int, default=20)
+    p.add_argument("--video-format", choices=["auto", "mp4", "gif"], default="auto",
+                   help="auto = mp4 if ffmpeg is installed, else gif")
     return p.parse_args()
 
 
@@ -78,11 +85,8 @@ def main():
         return trajs, jax.vmap(lambda tr: wall_avoid_metrics(tr, arena, robot))(trajs)
 
     # Fixed evaluation set: new start poses AND new hardware instances (mismatch draws).
-    key = jax.random.PRNGKey(a.seed)
-    key, k_eval = jax.random.split(key)
-    eval_starts = sample_start_poses(k_eval, a.eval_n, arena, task)
-    eval_args = jnp.arange(a.eval_n) + 1_000_000
-    eval_noise = jnp.arange(a.eval_n) + 2_000_000
+    key, _ = jax.random.split(jax.random.PRNGKey(a.seed))   # the training key stream starts here
+    eval_starts, eval_args, eval_noise = eval_set(a.seed, a.eval_n, arena, task)
 
     def summarize(metrics):
         return {"collision_rate": float(jnp.mean(metrics["collided"])),
@@ -144,6 +148,21 @@ def main():
     fig, ax = plt.subplots(figsize=(5, 3.2))
     ax.plot(losses); ax.set_yscale("log"); ax.set_xlabel("step"); ax.set_ylabel("training loss")
     fig.tight_layout(); fig.savefig(out / "loss.png", dpi=130)
+
+    if not a.no_video:
+        # Same start poses and hardware instances as the plots, re-simulated at the video frame rate.
+        t_v = time.time()
+        vsim = video_sim(sim, a.video_fps)
+        v_rollout = make_rollout(ctrl, arena, robot, vsim)
+        v_base = make_policy_rollout(turn_away_policy(), arena, robot, vsim)
+        n = min(a.video_n, a.eval_n)
+        controllers = [(f"Analog controller, initial ({a.init})", lambda r0, s_a, s_n: v_rollout(ctrl.model, r0, s_a, s_n)),
+                       ("Analog controller, trained (Shem)", lambda r0, s_a, s_n: v_rollout(model, r0, s_a, s_n)),
+                       ("Hand-tuned turn-away reflex (digital)", lambda r0, s_a, s_n: v_base(r0))]
+        path = render_controllers(controllers, eval_starts[:n], eval_args[:n], eval_noise[:n],
+                                  out / f"video.{choose_format(a.video_format)}", arena, robot,
+                                  fps=a.video_fps, title=f"{out.name}: mismatch {a.mismatch}, noise {a.noise}")
+        print(f"[{time.time() - t0:5.1f}s] video    {path} ({time.time() - t_v:.0f} s to render)")
     print(f"Saved results to {out}/")
 
 
