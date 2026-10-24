@@ -137,8 +137,10 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
 
         t0 = time.time()
         rollouts = {}
-        for label, p in (("initial", init_params), ("trained", trained_params)):
-            if label == "initial" and (cfg.train.steps == 0 and not cfg.params_from):
+        plots = {}
+        eval_only = cfg.train.steps == 0 and not cfg.params_from      # the initial circuit is the result
+        for label, p in (("trained", trained_params), ("initial", init_params)):
+            if label == "initial" and eval_only:
                 results["initial"], rollouts["initial"] = results["trained"], rollouts["trained"]
                 continue
             metrics, trajs = ev["eval"](with_params(ev["ctrl"].model, p), starts, chips, noises)
@@ -146,13 +148,12 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
             results[label] = summarize_run(metrics, n_distinct)
             rollouts[label] = metrics
             if label == "initial":
-                trajs_to_plot.append((f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save])))
+                plots["initial"] = (f"Initial ({cfg.ctrl.init})", np.asarray(trajs["robot"][:k_save]))
             else:
-                trajs_to_plot.append(("Trained (Shem)" if cfg.train.steps > 0 or cfg.params_from else
-                                      f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}",
-                                      np.asarray(trajs["robot"][:k_save])))
-            if label == "trained":
+                plots["trained"] = (f"Hand reflex in the circuit, gain {cfg.ctrl.turn_away_gain:g}" if eval_only
+                                    else "Trained (Shem)", np.asarray(trajs["robot"][:k_save]))
                 saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
+        trajs_to_plot += [plots[k] for k in ("initial", "trained") if k in plots]
         timing["eval"] = time.time() - t0
         rollouts = rollouts["trained"]
         # Hand reflex (digital) on the same poses, for the trajectory plot.

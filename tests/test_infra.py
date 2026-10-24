@@ -168,3 +168,8 @@ def test_run_experiment_end_to_end_and_deterministic(tmp_path):
     dig = cfg.with_overrides(["method=digital_turn_away"])
     mg = run_experiment(dig, tmp_path / "g", log=lambda *a: None)
     assert mg["results"]["trained"]["n_rollouts"] == 6 and mg["eval_set"]["n_distinct"] == 3
+    # hand reflex in the circuit: zero training steps, initial == trained
+    hand = cfg.with_overrides(["ctrl.init=turn_away", "ctrl.turn_away_gain=3", "train.steps=0"])
+    mh = run_experiment(hand, tmp_path / "h", log=lambda *a: None)
+    assert mh["results"]["initial"] == mh["results"]["trained"] and mh["params"]["initial"] == mh["params"]["trained"]
+    assert mh["params"]["trained"]["g[sensL->motorL]"] == 3.0 and (tmp_path / "h" / "DONE").exists()
