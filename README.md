@@ -24,7 +24,15 @@ noise.
 See [docs/PLAN.md](docs/PLAN.md) for the plan, the design decisions and the
 first findings.
 
-## Setup (macOS or Linux, Python 3.11+)
+## Setup (Apple Silicon macOS or Linux, Python 3.11–3.14)
+
+macOS notes: install the Xcode Command Line Tools first (`xcode-select
+--install`; pip needs `git` to fetch Ark). The setup script picks the first of
+`python3.12`, `python3.11`, `python3.13`, `python3.14` on your PATH and must
+use a native arm64 Python. Homebrew's unversioned `python3` is 3.15 as of
+Oct 2026, which the pinned jaxlib does not support, so `brew install
+python@3.12` if you have no other Python. Re-running the script rebuilds
+`.venv` from scratch. Intel Macs are not supported (jaxlib ships no wheels).
 
 ```bash
 git clone https://github.com/daphne-barretto/cs349h-reflex-robot.git
