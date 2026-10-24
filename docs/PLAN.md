@@ -684,6 +684,96 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   optimiser spends the margin. Stage C will show whether that costs falls
   under mismatch and noise, where A1's advantage is exactly its margin.
 
+### Stage C: robustness (H3), 12 cells, `ledge_v1`, 3 seeds for the trained arms
+
+Sweeps `ledge_C` (hand designs eval-only in every cell, digital references,
+T1 stage 1 in the six noise-free cells), `ledge_C2` (stage 2 in every cell;
+the noisy cells start from the same-mismatch noise-free stage-1 run, since
+an SDE step costs 1.5 s at `dt 0.0125`), `ledge_C4` ((d): the ideal cell's
+two-stage circuit evaluated everywhere). Table and figures F3
+(`ledge_C_{falls,success,margin,quiet_turn}_vs_mismatch.png`) in
+`docs/results/ledge_results.md`. Wall time 29 min on 4 cores.
+
+**Mismatch axis (noise 0), fall rate % / per-encounter success:**
+
+| rstd | 0 | 0.05 | 0.1 | 0.2 | 0.3 | 0.5 |
+|---|---|---|---|---|---|---|
+| (a) digital timer D1 | 0 / 0.96 | same | same | same | same | same |
+| (b) hand analog timer A1 | 0 / 0.98 | 0 / 0.90 | 1.7 / 0.73 | 8.2 / 0.59 | 6.2 / 0.43 | 18.9 / 0.28 |
+| (b') hand A0w, no hidden cell | 0 / 0.98 | 0 / 0.54 | 0 / 0.48 | 0 / 0.34 | 0 / 0.29 | 12.4 / 0.19 |
+| (c) trained in cell, two-stage (3 seeds) | 0 / 0.90 | 0 / 0.89 | 0 / 0.91 | 0 / 0.64 (0.95, 0.96, **0.00**) | 0.9 / 0.69 (0.63, 0.59, 0.86) | 32 / 0.00 |
+| (d) trained ideally, evaluated in cell | 0 / 0.90 | 0 / 0.90 | 0 / 0.88 | 3.3 / 0.82 | 7.5 / 0.75 | 30 / 0.46 |
+
+* **Where hand design breaks: at 10 % mismatch.** A1's falls appear at
+  rstd 0.1 (1.7 %) and reach 6–8 % at 0.2–0.3; its success halves by 0.3.
+  Its failure modes are `stalled` (the latch does not release: `w_hh` or
+  `G` drift past the pole) and `fell_first` (a weak reversal); A0w (no
+  hidden cell) loses success from 5 % on (stalls) but does not fall until
+  0.5, because it never gets going again rather than falling off.
+* **Training under mismatch removes the falls through rstd 0.3**: (c) has
+  0 / 2048 at 0–0.2 and 0.9 % (0.34–2.25 % per seed) at 0.3, against
+  A1's 1.7–8.2 % and (d)'s 3.3–7.5 %: the Phase 3 result (mismatch-aware
+  training beats ideal training) holds in a task where the hand design
+  cannot win by conservatism. The success difference is smaller because
+  the trained circuits' residual failures are `wrong_heading` turns near
+  the 100° line (Stage B).
+* **H3 at the pre-registered margin: partly.** Cell (0.3, 0): falls
+  6.2 ± 6.8 (A1, 95 % per-chip cluster CI; falls concentrate on a few
+  chips) vs 0.9 ± 1.2 (T1(c), std over seeds): the difference (5.3) is
+  inside the sum of the bars (8.0); at (0.2, 0) it is outside
+  (8.2 ± 7.7 vs 0 ± 0). Cell (0.3, 0.5): falls 2.9 ± 1.9 vs 3.4 ± 1.9 (no
+  difference); success 0.01 vs 0.32 ± 0.28 (outside, just). The slope
+  statement holds for falls through 0.3 (A1 rises from 0.1, T1(c) flat at
+  0 through 0.2) and fails at 0.5, where **in-cell training itself
+  collapses**: stage 1 at rstd 0.5 circles at 0.69 rad/s with 17.7 % falls
+  and stage 2 creeps at 0.06 m/s with 29–39 % falls on every seed; the
+  ideally trained circuit (d) still works half the time there (0.46,
+  30 % falls) and A1 a quarter (0.28, 18.9 %). One (c) seed at rstd 0.2
+  creeps too (0.11 m/s, success 0): the two-stage recipe is not yet
+  seed-proof under strong mismatch.
+* **The trained circuits spend the margin**: min wheel margin 1.1–1.6 cm
+  against A1's 2.2–2.5 cm at low mismatch. At 0.2–0.3 they still fall
+  less than A1, so the margin is not what protects A1; at 0.5 nothing
+  helps.
+
+**Noise axis (mismatch 0 / 0.05 / 0.3), success and falls %:**
+
+| noise std | (a) D1 | (b) A1 | (c) trained in cell | (d) trained ideally |
+|---|---|---|---|---|
+| 0.2 | 0.96 (noise-free by construction) | 0.28 / 0.26 / 0.21, falls 0.05 / 0.1 / 2.5 | 0.83 / 0.84 / 0.75, falls 0 / 0 / 0.9 | 0.83 / 0.83 / 0.71, falls 0 / 0 / 7.8 |
+| 0.5 | 0.96 | 0.01 / 0.01 / 0.01, falls 1.1 / 1.4 / 2.9 | 0.52 / 0.52 / 0.32, falls 0 / 0 / 3.4 | 0.21 / 0.21 / 0.18, falls 0 / 0 / 8.4 |
+
+* **Noise breaks the hand analog timer at std 0.2, far earlier than the
+  design's toy prediction ("probably null at 0.2").** The failure is not
+  spontaneous reversals (`false_reverse_fraction` ≤ 0.1) but `stalled`:
+  the motor cells pass the state noise straight to the wheels (quiet
+  \|ω\| 0.41 at 0.2, 0.64 at 0.5, against the resume criterion's 0.3),
+  so after a correct reversal the robot never "cruises". The trained
+  circuits filter it: quiet \|ω\| 0.15–0.20 at noise 0.2 for both (c) and
+  (d), i.e. the filtering comes from the trained gains, not from training
+  under noise; at 0.5 training under noise matters (0.23–0.26 vs
+  0.39–0.41 rad/s, success 0.52 vs 0.21). Caveat for the write-up: the
+  resume criterion makes "success" partly a noise-filtering score; falls
+  are the cleaner noise-axis metric, and there A1, (c) and (d) are all
+  ≤ 3.4 % at mismatch ≤ 0.3. The digital timer's 0.96 under noise is by
+  construction (an ideal microcontroller), not a measurement.
+
+**Negative results worth keeping (Oct 24).** (1) The design's loss priced
+the correct manoeuvre above "brief reversal + slow circle"; the toy
+pricing missed the combination. (2) A stronger gated turn penalty alone
+creates a creep minimum from random init. (3) The warm start from the
+hand design does not stay near it. (4) In-cell training fails at 50 %
+mismatch and on 1 of 3 seeds at 20 %. (5) `dt 0.025` is not converged.
+(6) The hidden-cell claim (T1 > T0) is not supported.
+
+**Next.** Open decisions: the 100° heading
+criterion (90° would move most of the trained circuits' `wrong_heading`
+into success; report both); the resume criterion under noise; whether
+to re-tune the barrier/latch so the trained circuits keep A1's 2 cm
+margin (`ledge.w_barrier`, `barrier_len`); C5 (T0 in cell, since T0 ≈ T1)
+and a 5-seed repeat of the (0.2, 0) and (0.3, 0) cells for the H3 margin;
+videos of the key cells (`scripts/make_video.py runs/ledge_C/...`).
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

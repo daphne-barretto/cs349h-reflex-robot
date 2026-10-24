@@ -241,7 +241,31 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 | (c1) trained in cell, stage 1 only (w_turn 5) | 0.1 | 0 | 3 | 0.00 ± 0.00 | 0.321 ± 0.485 | 5.9 | 0.345 | 0.183 |
 | (c1) trained in cell, stage 1 only (w_turn 5) | 0.2 | 0 | 3 | 0.08 ± 0.14 | 0.221 ± 0.323 | 7.3 | 0.315 | 0.157 |
 | (c1) trained in cell, stage 1 only (w_turn 5) | 0.3 | 0 | 3 | 2.90 ± 1.62 | 0.057 ± 0.099 | 7.9 | 0.447 | 0.177 |
-| (c1) trained in cell, stage 1 only (w_turn 5) | 0.5 | 0 | 3 | 17.71 ± 3.09 | 0.001 ± 0.001 | 19.0 | 0.688 | 0.127 |
+| (c1) trained in cell, stage 1 only (w_turn 5) | 0.5 | 0 | 3 | 17.71 ± 3.09 | 0.000 ± 0.000 | 19.0 | 0.688 | 0.127 |
+| (c) trained in cell, two-stage | 0 | 0 | 3 | 0.00 ± 0.00 | 0.902 ± 0.057 | 1.3 | 0.154 | 0.185 |
+| (c) trained in cell, two-stage | 0.05 | 0 | 3 | 0.00 ± 0.00 | 0.890 ± 0.016 | 1.1 | 0.135 | 0.195 |
+| (c) trained in cell, two-stage | 0.1 | 0 | 3 | 0.00 ± 0.00 | 0.912 ± 0.056 | 1.1 | 0.086 | 0.197 |
+| (c) trained in cell, two-stage | 0.2 | 0 | 3 | 0.00 ± 0.00 | 0.639 ± 0.553 | 2.8 | 0.138 | 0.162 |
+| (c) trained in cell, two-stage | 0.3 | 0 | 3 | 0.86 ± 1.21 | 0.692 ± 0.144 | 1.5 | 0.182 | 0.193 |
+| (c) trained in cell, two-stage | 0.5 | 0 | 3 | 32.10 ± 5.91 | 0.000 ± 0.000 | 15.4 | 0.266 | 0.063 |
+| (c) trained in cell, two-stage | 0 | 0.2 | 3 | 0.00 ± 0.00 | 0.832 ± 0.026 | 1.1 | 0.150 | 0.192 |
+| (c) trained in cell, two-stage | 0.05 | 0.2 | 3 | 0.00 ± 0.00 | 0.839 ± 0.070 | 1.1 | 0.166 | 0.192 |
+| (c) trained in cell, two-stage | 0.3 | 0.2 | 3 | 0.86 ± 1.21 | 0.753 ± 0.011 | 1.5 | 0.204 | 0.190 |
+| (c) trained in cell, two-stage | 0 | 0.5 | 3 | 0.00 ± 0.00 | 0.518 ± 0.200 | 1.9 | 0.262 | 0.183 |
+| (c) trained in cell, two-stage | 0.05 | 0.5 | 3 | 0.00 ± 0.00 | 0.523 ± 0.055 | 1.5 | 0.262 | 0.185 |
+| (c) trained in cell, two-stage | 0.3 | 0.5 | 3 | 3.43 ± 1.92 | 0.322 ± 0.276 | 1.2 | 0.233 | 0.199 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0 | 3 | 0.00 ± 0.00 | 0.902 ± 0.057 | 1.3 | 0.154 | 0.185 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0 | 3 | 0.00 ± 0.00 | 0.902 ± 0.049 | 1.3 | 0.154 | 0.185 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.1 | 0 | 3 | 0.00 ± 0.00 | 0.884 ± 0.008 | 1.3 | 0.153 | 0.185 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.2 | 0 | 3 | 3.30 ± 4.08 | 0.818 ± 0.049 | 1.4 | 0.154 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0 | 3 | 7.52 ± 6.38 | 0.753 ± 0.042 | 1.6 | 0.169 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.5 | 0 | 3 | 29.97 ± 9.06 | 0.463 ± 0.051 | 1.4 | 0.232 | 0.188 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.2 | 3 | 0.00 ± 0.00 | 0.832 ± 0.021 | 1.4 | 0.206 | 0.185 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.2 | 3 | 0.00 ± 0.00 | 0.830 ± 0.015 | 1.4 | 0.206 | 0.185 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.2 | 3 | 7.84 ± 6.42 | 0.707 ± 0.009 | 1.6 | 0.230 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.5 | 3 | 0.00 ± 0.00 | 0.209 ± 0.203 | 1.6 | 0.394 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.5 | 3 | 0.00 ± 0.00 | 0.205 ± 0.200 | 1.6 | 0.394 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.5 | 3 | 8.38 ± 6.19 | 0.178 ± 0.153 | 1.6 | 0.414 | 0.187 |
 
 ![ledge_C_falls_vs_mismatch](ledge_C_falls_vs_mismatch.png)
 ![ledge_C_success_vs_mismatch](ledge_C_success_vs_mismatch.png)
