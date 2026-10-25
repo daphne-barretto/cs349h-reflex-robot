@@ -586,8 +586,8 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   30–45° bins all 1.00).
 * **A0w is a real no-hidden-cell hand design** (the design's 2.2 fallback):
   the motor cell's own self-coupling at 0.9–0.95 holds the reversal long
-  enough. It is less robust than A1 at 5 % mismatch (0.74–0.96 vs
-  0.88–0.97 for the `w_hh` ≤ 0.85 designs, 0.71–0.73 for `w_hh 0.9`) and
+  enough. It is less robust than A1 at 5 % mismatch (0.75–0.96 vs
+  0.90–0.97 for the `w_hh` ≤ 0.85 designs, 0.71–0.73 for `w_hh 0.9`) and
   runs 1 cm from the edge (min wheel margin 1.0–1.1 cm vs
   2.2 cm for A1), which is the Stage C question.
 * Selected by the pre-registered rule (max success, fewest falls, heading
@@ -660,40 +660,47 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   = 150 steps at `w_turn 5` (the circling solutions, every one of which
   already carries a working reversal reflex), stage 2 = 150 more steps
   from the stage-1 parameters at a higher `w_turn` (new flag
-  `train.finetune` with `params_from`): `w_turn 20` → **1.00 / 1.00 /
-  0.88**, quiet \|ω\| 0.07–0.25 rad/s, 0 falls; `w_turn 50` → 0.92 / 1.00 /
-  0.00; `w_turn 10` → 0.97 / 0.00 / 0.00. Circling is the stepping stone
-  to the reflex and the turn weight then straightens it. **Decision (val
-  set only): every trained arm is trained in two stages, `w_turn 5 → 20`**
-  (Stage B `ledge_B2`: the existing 300-step runs + 150 steps; Stage C
-  likewise). The two-stage circuits cost about the same as the hand design
+  `train.finetune` with `params_from`). The pilot that decided the weight
+  replayed stage 1's batches (found and fixed the same evening with
+  `train.batch_offset`): `w_turn 20` → 1.00 / 1.00 / 0.88, `w_turn 50` →
+  0.92 / 1.00 / 0.00, `w_turn 10` → 0.97 / 0.00 / 0.00, and `w_turn 20`
+  was adopted. **Re-run with fresh batches (the numbers of record):**
+  `w_turn 10` → 0.45 / 1.00 / 1.00; `w_turn 20` → **0.92 / 1.00 / 0.00**
+  (seed 2 keeps circling at 0.35 rad/s); `w_turn 50` → 0.56 / 1.00 / 0.12;
+  0 falls everywhere. Circling is the stepping stone to the reflex and the
+  turn weight then straightens it on 2 of 3 seeds at either 10 or 20; three
+  seeds do not separate the two weights. **Decision (val set only): every
+  trained arm is trained in two stages, `w_turn 5 → 20`** (Stage B
+  `ledge_B2`: the existing 300-step runs + 150 steps; Stage C likewise).
+  The successful two-stage circuits cost about the same as the hand design
   under the stage-2 loss (1.6–1.9 vs 1.87) and recover faster: a 5 cm
-  reversal and a 100–160° turn, resume in 3.1–4.7 s (mean 3.8 s; the
-  Stage B2 runs below: 3.1–3.3 s) vs 4.8 s for the selected A1 and 3.1 s
-  for D1.
+  reversal and a 100–160° turn, resume in 2.7–3.4 s (the Stage B2 runs
+  below: 2.8–3.6 s) vs 4.8 s for the selected A1 and 3.1 s for D1.
 
 ### Stage B, stage 2 (`ledge_B2`: the 300-step runs + 150 steps at `w_turn 20`, `ledge_v1`, 5 % mismatch)
 
 | arm | success per seed | falls | quiet speed | quiet \|ω\| | min wheel margin |
 |---|---|---|---|---|---|
-| T0 ×5 | 0.89, 0.93, 0.96, **0.00**, 0.91 | 0 / 2048 each | 0.19 | 0.03–0.18 (seed 3: 0.60, still circling) | 1.0–1.1 cm (seed 3: 16 cm) |
-| T1 ×5 | 0.87, 0.85, 0.83, 0.93, 0.90 | 0 | 0.19 | 0.05–0.17 | 1.0–1.3 cm |
-| T1w ×3 | 0.89, 0.84, 0.98 | 0 | 0.19 | 0.07–0.13 | 1.1 cm |
-| T2 ×3 | 0.75, 0.91, 0.90 | 0 | 0.19 | 0.05–0.18 | 0.9–1.5 cm |
-| A1 hand design at 5 % (Stage A, val set, `w_hh` ≤ 0.85) | 0.88–0.97 | 0 | 0.20 | 0.00 | 1.7–2.8 cm |
+| T0 ×5 | 0.86, 0.88, 0.97, 0.89, 0.95 | 0 / 2048 each | 0.19–0.21 | 0.06–0.20 | 1.0–1.1 cm |
+| T1 ×5 | 0.90, 0.87, 0.90, 0.87, 0.86 | 0 | 0.19–0.21 | 0.06–0.18 | 0.9–1.2 cm |
+| T1w ×3 | 0.90, **0.00**, 0.93 | 0 | 0.16–0.20 | 0.04–0.10 (seed 1: 0.50, still circling) | 1.0 cm (seed 1: 11.5 cm) |
+| T2 ×3 | 0.96, 0.89, **0.00** | 0 | 0.16–0.18 | 0.24–0.26 (seed 2: 0.50, still circling) | 1.9–2.4 cm (seed 2: 11.8 cm) |
+| A1 hand design at 5 % (Stage A, val set, `w_hh` ≤ 0.85) | 0.90–0.97 | 0 | 0.20 | 0.00 | 1.7–2.8 cm |
 | D1 digital timer | 1.00 | 0 | 0.20 | 0.00 | 2.5 cm |
 
-* **H2 as written is not met** (success ≥ 0.9 on ≥ 4 of 5 T1 seeds: 1 of
-  5), but the two-stage circuits are **no longer degenerate**: 16 of 16
-  runs reverse at the edge, 0 falls in 2048 rollouts each, cruise at
-  0.19 m/s with quiet \|ω\| ≤ 0.18 (except T0 seed 3). The residual
-  failures are `wrong_heading` (0.02–0.23 per run; T2 seed 0 also stalls
-  on 2 %): the trained turn stops at 106–154° from the edge, close to the
-  100° line, where A1 turns
-  154° and D1 118°. The loss has no reason to turn further; the metric's
-  100° is the design's choice (open decision 4 listed 90° / 120°).
+* **H2 as written is not met** (success ≥ 0.9 on ≥ 4 of 5 T1 seeds: 2 of
+  5, at exactly 0.90), but the two-stage circuits are **no longer
+  degenerate**: 0 falls in 2048 rollouts for all 16 runs, and 14 of 16
+  cruise at 0.19–0.21 m/s with quiet \|ω\| ≤ 0.26 after a reversal at the
+  edge; T1w seed 1 and T2 seed 2 keep circling (0.50 rad/s, success 0).
+  The residual failures of the 14 are `wrong_heading` (0.03–0.14 per
+  run): the trained turn stops at 102–160° from the edge, close to the
+  100° line, where A1 turns 154° and D1 118°. The loss has no reason to
+  turn further; the metric's 100° is the design's choice (open decision 4
+  listed 90° / 120°).
 * **T0 ≈ T1 (the hidden-cell claim falls, as the design allowed):** the
-  no-hidden-cell circuit reaches the same success on 4 of 5 seeds;
+  no-hidden-cell circuit reaches the same success on all 5 seeds
+  (0.86–0.97 vs 0.86–0.90);
   "recurrence is the memory, wherever it sits". T2 is not better. The
   read-out of where the memory sits (`ledge_results.md`, "Trained
   parameters") is the next analysis.
@@ -782,7 +789,9 @@ pricing missed the combination. (2) A stronger gated turn penalty alone
 creates a creep minimum from random init. (3) The warm start from the
 hand design does not stay near it. (4) In-cell training fails at 50 %
 mismatch and on 1 of 3 seeds at 20 %. (5) `dt 0.025` is not converged.
-(6) The hidden-cell claim (T1 > T0) is not supported.
+(6) The hidden-cell claim (T1 > T0) is not supported. (7) Three seeds
+do not separate stage-2 turn weights 10 and 20; a stage-2 seed can stay
+in the circle (T1w seed 1, T2 seed 2, val `w_turn 20` seed 2).
 
 **Next.** Open decisions: the 100° heading
 criterion (90° would move most of the trained circuits' `wrong_heading`

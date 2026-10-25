@@ -42,4 +42,4 @@ D1 head-on outcome: dt 0.025: recovered, dt 0.0125: recovered, dt 0.00625: recov
 
 ## 4. Training cost (one hidden cell, dt 0.0125, batch 32, unpinned)
 
-compile 9.2 s, 0.185 s per step, first losses 11.446; a 300-step run ≈ 65 s.
+compile 9.7 s, 0.153 s per step, first losses 11.446; a 300-step run ≈ 56 s.
