@@ -42,7 +42,14 @@
         "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
         "train_hw.noise_std": "eval_hw.noise_std"
       },
-      "params_from": "runs/ledge_C/T1{grid}__s{seed}/params.npz"
+      "params_from": "runs/ledge_C/T1{grid}__s{seed}/params.npz",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
     },
     "T1n": {
       "set": {

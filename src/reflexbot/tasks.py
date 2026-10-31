@@ -176,7 +176,10 @@ LEDGE_METRIC_NAMES = (
     "fell", "t_fall", "min_wheel_clearance", "has_encounter", "encounter_valid", "recovered", "fell_first",
     "stalled", "wrong_heading", "recovery_time", "heading_change_deg", "reverse_dist", "approach_angle_deg",
     "detect_delay", "n_onsets", "edge_follow_fraction", "stall_fraction", "quiet_speed", "quiet_turn_rate",
-    "false_reverse_fraction", "stalled_rollout", "mean_speed", "mean_abs_turn_rate")
+    "false_reverse_fraction", "stalled_rollout", "mean_speed", "mean_abs_turn_rate",
+    # per-encounter detail for criterion sensitivity (offline): the resume heading and margin, and success at other
+    # heading thresholds (everything else as in `recovered`)
+    "resume_heading_deg", "resume_margin", "recovered_90", "recovered_120")
 
 
 @dataclass(frozen=True)
@@ -337,12 +340,14 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
     valid = (has_onset & (t[i_on] + task.episode_window <= t[-1] + 1e-9)
              & (~has_resume | (t[i_res] + task.reonset_window <= t[-1] + 1e-9)))
     fell_before = fell & (i_fall <= jnp.where(has_resume, i_res, T - 1))
-    heading_ok = heading_rel(rs[i_res, 2]) >= jnp.deg2rad(task.heading_ok_deg)
+    resume_heading = heading_rel(rs[i_res, 2])
+    heading_ok = resume_heading >= jnp.deg2rad(task.heading_ok_deg)
     margin_ok = mu[i_res] > task.resume_margin
     onsets = _onsets_hysteresis(mu, task.onset_margin, task.onset_rearm)   # a new onset needs mu > onset_rearm first
     re_window = (idx > i_res) & (t <= t[i_res] + task.reonset_window)
     no_reonset = ~jnp.any(re_window & (onsets | (mu < 0.0)))             # a fall right after "resuming" is no recovery
     recovered = valid & has_resume & ~fell_before & heading_ok & margin_ok & no_reonset
+    recovered_at = lambda deg: valid & has_resume & ~fell_before & (resume_heading >= jnp.deg2rad(deg)) & margin_ok & no_reonset
     fell_first = valid & fell_before
     stalled = valid & ~fell_before & ~has_resume
     wrong_heading = valid & has_resume & ~fell_before & ~(heading_ok & margin_ok & no_reonset)
@@ -370,4 +375,7 @@ def ledge_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams
         "false_reverse_fraction": jnp.sum((v < -0.01) & quiet) / n_quiet,
         "stalled_rollout": ~fell & (jnp.sum(v * last4) / jnp.maximum(jnp.sum(last4), 1) < 0.1),
         "mean_speed": jnp.mean(v), "mean_abs_turn_rate": jnp.mean(jnp.abs(omega)),
+        "resume_heading_deg": jnp.where(has_resume, jnp.rad2deg(resume_heading), jnp.nan),
+        "resume_margin": jnp.where(has_resume, mu[i_res], jnp.nan),
+        "recovered_90": recovered_at(90.0), "recovered_120": recovered_at(120.0),
     }

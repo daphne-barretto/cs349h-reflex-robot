@@ -801,6 +801,41 @@ margin (`ledge.w_barrier`, `barrier_len`); C5 (T0 in cell, since T0 ≈ T1)
 and a 5-seed repeat of the (0.2, 0) and (0.3, 0) cells for the H3 margin;
 videos of the key cells (`scripts/make_video.py runs/ledge_C/...`).
 
+## Reflex 2 follow-ups (Oct 31)
+
+The follow-ups below are the items the Stage C section listed as open.
+Every ledge sweep was re-run once more (training is deterministic, so only
+metrics change) because the per-rollout metrics now also record the
+**resume heading and margin** and success at **90° and 120°** thresholds,
+so the heading criterion (open decision 4) can be read off without further
+runs. New arms: **five seeds** for T1 (c) and (d) in the six noise-free
+cells (the H3 margin at rstd 0.2–0.3 rested on three); **C5, the
+no-hidden-cell circuit T0 in every cell** (two-stage, 3 seeds, plus the
+ideal-then-evaluated row), since T0 ≈ T1 in Stage B; and a **barrier /
+latch tier on the validation set** (`ledge_B5d1` → `ledge_B5d`, two-stage,
+3 seeds: `w_barrier 5`, `barrier_len 0.08`, `w_latch 40`, `latch_len
+0.006`) to see whether the trained circuits can be made to keep the hand
+design's 2 cm margin. Runtime: ≈ 1.5 h wall on 4 cores for everything.
+Results are appended below when the chain finishes.
+
+**Digital comparison (design note, deferred step 5 of the Oct 24 plan;
+not a measurement).** The ledge circuit has 10 trainable parameters
+without a hidden cell (2 biases, 4 sensor couplings, 4 recurrent
+couplings) and 18 with one (3 + 6 + 9). In the loop it needs no converter:
+the cliff sensors drive the cells as analog voltages and the cells drive
+the motor amplifiers. Phase 4 showed the parameters themselves can be
+programmed through 2–6-bit DACs once (wall task: lossless at 6 bits
+post hoc, 0 collisions at 2 bits with Shem's digital training); the same
+few-bit question for the 18 ledge parameters is open. A digital D1 timer
+needs two ADC channels (or two comparators, since the cliff readings are
+nearly binary), a clock and a two-state machine, and two PWM or DAC
+outputs; D0 the same without the state. The comparison that matters for
+WR4 is therefore robustness per converter: D1 is immune to mismatch and
+noise by construction (hardware independent in these sweeps) at the cost
+of four converter channels and a clock, the analog timer needs none and
+pays with the Stage C failure curves, and the Shem-trained circuit sits
+in between (0 falls through 20 % mismatch, noise filtered at 0.2).
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

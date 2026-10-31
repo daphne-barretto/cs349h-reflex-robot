@@ -69,6 +69,9 @@ def summarize_run(metrics: dict, n_distinct: int, failure: str = "collided") -> 
     if "recovered" in metrics:
         valid = np.asarray(metrics["encounter_valid"], dtype=float)
         out.update(_ratio_summary(metrics["recovered"], valid, "encounter_success"))
+        for deg in (90, 120):            # criterion sensitivity: success at other resume-heading thresholds
+            if f"recovered_{deg}" in metrics:
+                out.update(_ratio_summary(metrics[f"recovered_{deg}"], valid, f"encounter_success_{deg}"))
         for name in ("fell_first", "stalled", "wrong_heading"):
             out.update(_ratio_summary(metrics[name], valid, f"encounter_{name}"))
         out["n_encounters_valid"] = int(valid.sum())

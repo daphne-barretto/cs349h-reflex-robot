@@ -17,12 +17,14 @@ OUT = Path("docs/results")
 C_SERIES = {"D1": "(a) digital timer D1", "D0": "(a') digital memoryless D0",
             "A1": "(b) hand analog timer A1 in circuit", "A0w": "(b') hand motor self-coupling A0w",
             "A0": "(b'') hand motor-tau A0", "T1stage1": "(c1) trained in cell, stage 1 only (w_turn 5)",
-            "T1": "(c) trained in cell, two-stage", "T1d": "(d) trained ideally (two-stage), evaluated in cell"}
+            "T1": "(c) trained in cell, two-stage", "T1d": "(d) trained ideally (two-stage), evaluated in cell",
+            "T0": "(c0) T0 (no hidden cell) trained in cell, two-stage", "T0d": "(d0) T0 trained ideally, evaluated in cell"}
 C_STYLES = {C_SERIES["D1"]: {"color": "k", "ls": "--", "marker": None}, C_SERIES["D0"]: {"color": "0.6", "ls": ":", "marker": None},
             C_SERIES["A1"]: {"color": "0.35", "marker": "o"}, C_SERIES["A0w"]: {"color": "0.6", "marker": "^"},
             C_SERIES["A0"]: {"color": "0.8", "marker": "v", "ms": 3},
             C_SERIES["T1stage1"]: {"color": "tab:blue", "marker": "s", "ls": ":", "ms": 3},
-            C_SERIES["T1"]: {"color": "tab:blue", "marker": "s"}, C_SERIES["T1d"]: {"color": "tab:orange", "marker": "D"}}
+            C_SERIES["T1"]: {"color": "tab:blue", "marker": "s"}, C_SERIES["T1d"]: {"color": "tab:orange", "marker": "D"},
+            C_SERIES["T0"]: {"color": "tab:green", "marker": "p"}, C_SERIES["T0d"]: {"color": "tab:olive", "marker": "h", "ls": "--"}}
 HAND_COLS = {"D0": ["hand.k_r", "hand.k_t"], "D1": ["hand.T_rev", "hand.T_turn"], "A0": ["hand.g0", "hand.kt0"],
              "A0w": ["hand.w_RR", "hand.w_LL"], "A1": ["hand.w_hh", "hand.G", "hand.B"]}
 
@@ -140,16 +142,18 @@ def main():
         md.append("")
     for sweep_dir, title in [("runs/ledge_B5", "Loss tier 1 (validation set, 150 steps, w_turn 5 unless varied)"),
                              ("runs/ledge_B5b", "Loss tier 2: turn weight alone (validation set, 300 steps)"),
-                             ("runs/ledge_B5c", "Loss tier 3: two-stage, 150 steps at w_turn 5 then 150 steps at the stated weight (validation set)")]:
+                             ("runs/ledge_B5c", "Loss tier 3: two-stage, 150 steps at w_turn 5 then 150 steps at the stated weight (validation set)"),
+                             ("runs/ledge_B5d1", "Loss tier 4, stage 1: barrier / latch variants, 150 steps at w_turn 5 (validation set)"),
+                             ("runs/ledge_B5d", "Loss tier 4, stage 2: + 150 steps at w_turn 20 (validation set); does a stronger barrier buy margin?")]:
         T = load_rows(sweep_dir)
         if not T:
             continue
-        md += [f"## {title}", "", "| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| |", "|---|---|---|---|---|---|"]
+        md += [f"## {title}", "", "| variant | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |", "|---|---|---|---|---|---|---|"]
         for v in sorted({r["variant"] for r in T}):
             sel = sorted([r for r in T if r["variant"] == v], key=lambda r: r["seed"])
             md.append(f"| {v} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | {', '.join(fmt(r['encounter_stalled'], 2) for r in sel)} | "
                       f"{', '.join(fmt(r['failure_rate'], 3) for r in sel)} | {fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} | "
-                      f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} |")
+                      f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} | {', '.join(fmt(100 * r['min_wheel_clearance_mean'], 1) for r in sel)} |")
         md.append("")
     figs = stage_c(md)
     (OUT / "ledge_results.md").write_text("\n".join(md))
@@ -159,9 +163,14 @@ def main():
 def stage_c(md):
     """Stage C: robustness of every controller over mismatch x noise cells; table and figures F3."""
     C, C2, C4 = load_rows("runs/ledge_C"), load_rows("runs/ledge_C2"), load_rows("runs/ledge_C4")
+    C5, C5b, C5d = load_rows("runs/ledge_C5"), load_rows("runs/ledge_C5b"), load_rows("runs/ledge_C5d")
     if not C:
         return []
     rows = []
+    for r in C5b:
+        rows.append({**r, "series": C_SERIES["T0"]})
+    for r in C5d:
+        rows.append({**r, "series": C_SERIES["T0d"]})
     for r in C:
         v = r["variant"]
         if v in ("D0", "D1"):
@@ -209,6 +218,18 @@ def stage_c(md):
                   f"{g['fall_pct_mean']:.2f} ± {g['err_fall']:.2f} | {g['encounter_success_mean']:.3f} ± {g['err_succ']:.3f} | "
                   f"{g['min_wheel_cm_mean']:.1f} | {g['quiet_turn_rate_mean_mean']:.3f} | {g['quiet_speed_mean_mean']:.3f} |")
     md += [""] + [f"![{f.stem}]({f.name})" for f in figs] + [""]
+    # criterion sensitivity: per-encounter success at resume-heading thresholds 90 / 100 / 120 deg (same other conditions)
+    if "encounter_success_90" in (rows[0] if rows else {}):
+        md += ["### Criterion sensitivity: success at a 90 / 100 / 120 deg resume-heading threshold", "",
+               "Same encounters, same other conditions; mean over seeds. Shows how much of the trained circuits' `wrong_heading` sits between 90 and 100 deg.", "",
+               "| controller | mismatch | noise | success @90 | @100 (headline) | @120 |", "|---|---|---|---|---|---|"]
+        agg2 = aggregate(rows, ["series", "eval_hw.mismatch_rstd", "eval_hw.noise_std"])
+        agg2.sort(key=lambda g: (order.index(g["series"]) if g["series"] in order else 99, g["eval_hw.noise_std"], g["eval_hw.mismatch_rstd"]))
+        for g in agg2:
+            if g["eval_hw.mismatch_rstd"] in (0.0, 0.05, 0.3) and g["eval_hw.noise_std"] in (0.0, 0.2) and "stage 1" not in g["series"]:
+                md.append(f"| {g['series']} | {g['eval_hw.mismatch_rstd']:g} | {g['eval_hw.noise_std']:g} | {fmt(g.get('encounter_success_90_mean', float('nan')))} | "
+                          f"{fmt(g['encounter_success_mean'])} | {fmt(g.get('encounter_success_120_mean', float('nan')))} |")
+        md.append("")
     return figs
 
 

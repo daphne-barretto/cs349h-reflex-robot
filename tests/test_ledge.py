@@ -105,6 +105,8 @@ def test_loss_ranks_behaviours_and_metrics_classify_them():
     for m in (m_timer, m_park, m_fall):
         assert set(m) == set(LEDGE_METRIC_NAMES)
     assert bool(m_timer["recovered"]) and not bool(m_timer["fell"]) and 150 < float(m_timer["heading_change_deg"]) < 210
+    assert bool(m_timer["recovered_90"]) and bool(m_timer["recovered_120"]) and float(m_timer["resume_heading_deg"]) > 150
+    assert np.isnan(float(m_park["resume_heading_deg"])) and not bool(m_park["recovered_90"])
     assert bool(m_park["stalled"]) and bool(m_park["stalled_rollout"]) and not bool(m_park["recovered"])
     assert bool(m_fall["fell"]) and bool(m_fall["fell_first"]) and float(m_fall["t_fall"]) < 4.0
     assert float(m_timer["quiet_speed"]) > 0.19 and float(m_timer["reverse_dist"]) > 0.09
@@ -115,8 +117,10 @@ def test_fall_right_after_resume_is_not_a_recovery():
     1.5 s later: the hysteresis re-onset rule alone would score this 'recovered' (case added Oct 24)."""
     task, arena = LedgeTask(), Arena()
     t = np.linspace(0, 12, 241); dt = t[1] - t[0]
-    phases = [(2.5, 0.2, 0.0), (0.6, -0.1, 0.0), (1.4, 0.0, np.deg2rad(100) / 1.4), (0.6, 0.2, 0.0),
-              (1.4, 0.0, -np.deg2rad(100) / 1.4), (12.0, 0.2, 0.0)]
+    # cruise to the edge (onset 2.2 s), reverse, pivot 102 deg, cruise 0.6 s (resume ~4.7 s; the margin peaks at 0.135,
+    # below onset_rearm), pivot back and drive off the edge at ~6.4 s, inside the 2 s re-onset window
+    phases = [(2.5, 0.2, 0.0), (0.6, -0.1, 0.0), (1.0, 0.0, np.deg2rad(102)), (0.6, 0.2, 0.0),
+              (1.0, 0.0, -np.deg2rad(102)), (12.0, 0.2, 0.0)]
     v, om = np.zeros_like(t), np.zeros_like(t)
     t0 = 0.0
     for dur, vv, oo in phases:
@@ -127,6 +131,8 @@ def test_fall_right_after_resume_is_not_a_recovery():
     m = ledge_metrics(tr, arena, TABLE, task)
     assert bool(m["fell"]) and not bool(m["fell_first"])             # the fall comes after the resume
     assert not bool(m["recovered"]) and bool(m["wrong_heading"]), {k: float(v) for k, v in m.items()}
+    assert 100.5 < float(m["resume_heading_deg"]) < 104 and float(m["t_fall"]) < float(m["recovery_time"]) + 2.2 + 2.0
+    assert not bool(m["recovered_90"]) and not bool(m["recovered_120"])      # the fall rule, not the heading, decides
     # a resume too late for its 2 s re-onset window to fit in the rollout is cut, not scored
     phases = [(3.4, 0.2, 0.0), (0.6, -0.1, 0.0), (6.5, 0.0, np.pi / 6.5), (12.0, 0.2, 0.0)]
     v, om = np.zeros_like(t), np.zeros_like(t)
