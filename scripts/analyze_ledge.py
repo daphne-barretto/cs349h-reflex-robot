@@ -156,8 +156,43 @@ def main():
                       f"{fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} | {', '.join(fmt(100 * r['min_wheel_clearance_mean'], 1) for r in sel)} |")
         md.append("")
     figs = stage_c(md)
+    failure_breakdown(md)
     (OUT / "ledge_results.md").write_text("\n".join(md))
     print(f"wrote {OUT / 'ledge_results.md'}" + (f" and {len(figs)} figures" if figs else ""))
+
+
+
+def failure_breakdown(md):
+    """Why encounters that resumed are not 'recovered': re-onset or fall within 2 s, heading in [90, 100), heading < 90,
+    thin margin. Offline from eval_rollouts.npz (resume heading and margin per rollout), selected arms and cells."""
+    picks = [("A1 hand", "runs/ledge_C/A1__rstd{m}__noise0.0__s0"), ("T1 (c) seed 0", "runs/ledge_C2/T1__rstd{m}__noise0.0__s0"),
+             ("T1 (c) seed 1", "runs/ledge_C2/T1__rstd{m}__noise0.0__s1"), ("T0 (c0) seed 0", "runs/ledge_C5b/T0__rstd{m}__noise0.0__s0")]
+    lines = ["### Residual failures of resumed encounters: why not 'recovered'", "",
+             "Share of `wrong_heading` encounters by cause (one cause per encounter, in this order): "
+             "re-onset or fall within 2 s of resuming (heading and margin fine), resume heading in [90, 100) deg, below 90 deg, margin <= 2 cm.", "",
+             "| controller | mismatch | resumed-but-failed | re-onset / fall after resume | heading 90-100 | heading < 90 | margin <= 2 cm |",
+             "|---|---|---|---|---|---|---|"]
+    any_row = False
+    for label, tmpl in picks:
+        for m in ("0.05", "0.2", "0.3"):
+            p = Path(tmpl.format(m=m)) / "eval_rollouts.npz"
+            if not p.exists():
+                continue
+            ro = np.load(p)
+            valid = ro["encounter_valid"] > 0
+            wrong = (ro["wrong_heading"] > 0) & valid
+            n = int(wrong.sum())
+            if n == 0:
+                lines.append(f"| {label} | {m} | 0 | - | - | - | - |"); any_row = True; continue
+            h, mg = ro["resume_heading_deg"][wrong], ro["resume_margin"][wrong]
+            margin_bad = mg <= 0.02
+            head_lo = (h < 90) & ~margin_bad
+            head_mid = (h >= 90) & (h < 100) & ~margin_bad
+            reonset = (h >= 100) & ~margin_bad
+            lines.append(f"| {label} | {m} | {n} ({n / valid.sum():.2f} of valid) | {reonset.mean():.2f} | {head_mid.mean():.2f} | {head_lo.mean():.2f} | {margin_bad.mean():.2f} |")
+            any_row = True
+    if any_row:
+        md += lines + [""]
 
 
 def stage_c(md):
@@ -206,7 +241,7 @@ def stage_c(md):
                                 ("quiet_turn_rate_mean_mean", "err_quiet", "quiet-time |turn rate| (rad/s)", "quiet_turn")]:
         figs.append(plot_sweep(agg, "eval_hw.mismatch_rstd", y, "series", OUT / f"ledge_C_{name}_vs_mismatch.png",
                                panel="eval_hw.noise_std", yerr=err, ylabel=label, xlabel="mismatch rstd", styles=C_STYLES,
-                               title=f"{label} vs mismatch (panels: noise std); error bars: std over 3 seeds, or 95 % CI of one run"))
+                               title=f"{label} vs mismatch (panels: noise std); error bars: std over seeds (3, or 5 at noise 0), or 95 % CI of one run"))
     md += ["## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)", "",
            "(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself "
            "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; 3 seeds for (c) and (d). "

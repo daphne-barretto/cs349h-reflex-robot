@@ -816,7 +816,101 @@ latch tier on the validation set** (`ledge_B5d1` → `ledge_B5d`, two-stage,
 3 seeds: `w_barrier 5`, `barrier_len 0.08`, `w_latch 40`, `latch_len
 0.006`) to see whether the trained circuits can be made to keep the hand
 design's 2 cm margin. Runtime: ≈ 1.5 h wall on 4 cores for everything.
-Results are appended below when the chain finishes.
+Chain finished in 1 h 22 min (Oct 31, 19:54–21:16 UTC); numbers below.
+Stage A, stage 1, the Oct 24 three-seed Stage C rows and the earlier tiers
+are unchanged by the re-run (the metric logic did not change, only fields
+were added).
+
+### Five seeds for T1 in the noise-free cells (`ledge_C2` / `ledge_C4`, seeds 0–4)
+
+| rstd | (c) falls % per seed | (c) success per seed | (d) falls % | (d) success | A1 falls / success |
+|---|---|---|---|---|---|
+| 0 | 0, 0, 0, 0, 0 | 0.85, 0.90, 0.96, 0.96, **0.00** | 0 | 0.73 | 0 / 0.98 |
+| 0.05 | 0 ×5 | 0.90, 0.87, 0.90, 0.87, 0.86 | 0 | 0.77 (seed 4: 0.27) | 0 / 0.90 |
+| 0.1 | 0 ×5 | 0.85, 0.96, 0.93, **0.03**, 0.94 | 0 | 0.74 | 1.7 / 0.73 |
+| 0.2 | 0 ×5 | 0.95, 0.96, **0.00**, 0.91, 0.93 | 2.0 ± 3.4 (2.1, 7.9, 0, 0, 0) | 0.71 | 8.2 / 0.59 |
+| 0.3 | 2.2, 0.0, 0.3, 2.9, 1.4 = **1.4 ± 1.2** | 0.63, 0.59, 0.86, 0.71, 0.11 = 0.58 | 5.4 ± 5.4 (6.8, 14.2, 1.5, 3.2, 1.4) | 0.68 | 6.2 / 0.43 |
+| 0.5 | 34 ± 6 | 0.00 | 28 ± 7 | 0.41 | 18.9 / 0.28 |
+
+* **The fall result holds with five seeds:** in-cell training gives 0 falls
+  on every seed through rstd 0.2 and 1.4 ± 1.2 % at 0.3, against A1's
+  8.2 % / 6.2 % and (d)'s 2.0 % / 5.4 %. The H3 margin test is unchanged:
+  (0.2, 0) is outside the bars (8.2 ± 7.7 vs 0 ± 0), (0.3, 0) inside
+  (6.2 ± 6.8 vs 1.4 ± 1.2; difference 4.8, bars 8.0).
+* **Success is seed-fragile:** one seed in five fails outright in three of
+  the six cells (seed 4 at rstd 0, seed 3 at 0.1, seed 2 at 0.2; it stays
+  in the circle or creeps), so the five-seed success means (0.73 / 0.88 /
+  0.74 / 0.75 / 0.58) are lower than the three-seed ones. Falls do not
+  depend on this: a circling circuit does not fall.
+
+### C5: the no-hidden-cell circuit T0 in every cell (`ledge_C5*`, 3 seeds)
+
+| cell | (c0) T0 in cell: falls % / success | (d0) T0 ideal, evaluated: falls / success | (c) T1 (3 seeds, Oct 24) |
+|---|---|---|---|
+| rstd 0 / 0.05 / 0.1, noise 0 | 0 / 0.93, 0 / 0.90, 0 / 0.88 | 0 / 0.93, 0 / 0.76, 0 / 0.75 | 0 / 0.90, 0 / 0.89, 0 / 0.91 |
+| rstd 0.2 | **0** / 0.74 (0.93, 0.42, 0.87) | 0 / 0.75 | 0 / 0.64 |
+| rstd 0.3 | **0** / 0.29 (0.00, 0.01, 0.85) | 0.4 / 0.67 | 0.9 / 0.69 |
+| rstd 0.5 | 23 / 0.03 | 21 / 0.41 | 32 / 0.00 |
+| noise 0.2, rstd 0 / 0.05 / 0.3 | 0 / 0.85, 0 / 0.79, 0 / 0.22 | 0 / 0.83, 0 / 0.82, 0.4 / 0.71 | 0 / 0.83, 0 / 0.84, 0.9 / 0.75 |
+| noise 0.5, rstd 0 / 0.05 / 0.3 | 0 / 0.58, 0 / 0.45, 0.1 / 0.23 | 0 / 0.29, 0 / 0.28, 0.5 / 0.25 | 0 / 0.51, 0 / 0.51, 3.4 / 0.32 |
+
+* **T0 falls less than T1 everywhere it is trained** (0 falls through
+  rstd 0.3 at noise 0, ≤ 0.1 % under noise, against T1's 0.9 % at 0.3 and
+  3.4 % at (0.3, 0.5)) and matches T1's success through rstd 0.1 and under
+  noise; **but its in-cell success collapses at rstd 0.3 (0.29)**: the
+  stage-1 T0 circuits at rstd ≥ 0.2 circle at 0.4–0.8 rad/s with success 0
+  on every seed, and stage 2 straightens only one of three. The ideal T0
+  evaluated at 0.3 does better (0.67, 0.4 % falls) than T0 trained there,
+  so this is in-cell training difficulty under strong mismatch, not a
+  limit of the circuit. For the thesis: the memory can sit in the motor
+  cells' self-coupling (10 parameters, no hidden cell) with the same
+  robustness through 10 % mismatch and better fall rates; the hidden cell
+  buys nothing on falls and a little on success at 0.2–0.3.
+
+### Criterion sensitivity (resume heading 90° / 100° / 120°; `ledge_results.md`)
+
+* **90° changes nothing**: trained circuits +0.00 to +0.01 (T1 (c) at
+  rstd 0.3: +0.08), A1 +0.005 to +0.05, D1 0. **120° costs everyone**:
+  D1 0.96 → 0.85, A1 at 5 % 0.90 → 0.78, T1 (c) at 5 % 0.88 → 0.66, T0 (c0)
+  at 5 % 0.90 → 0.90. On open decision 4: keep 100°; report
+  the 120° column as the "turns well clear" variant.
+* **Why the trained circuits' residual encounters fail** (offline from the
+  stored resume heading and margin, table in `ledge_results.md`): at rstd
+  ≤ 0.2, 90–100 % of their `wrong_heading` encounters resumed at ≥ 100°
+  with a healthy margin and then **met the edge again within 2 s**
+  (re-onset): they turn 110–140° and drive back into the next edge or the
+  same one; the design's label is a misnomer for them. A1's residual
+  failures at 0.2–0.3 are edge-following (margin ≤ 2 cm, 36–56 %) and
+  under-rotation (90–100°, 16–30 %). So the Oct 24 sentence "the trained
+  turn stops close to the 100° line" was wrong in its explanation: the turn
+  is fine, the re-approach is what fails.
+
+### Loss tier 4: barrier and latch on the validation set (`ledge_B5d1` → `ledge_B5d`, two-stage, 3 seeds)
+
+| variant (stage 2 at `w_turn 20`) | success per seed | falls | quiet \|ω\| | min wheel margin (cm) |
+|---|---|---|---|---|
+| default (`w_barrier 2`, `barrier_len 0.05`, `w_latch 20`, `latch_len 0.003`) | 0.92, 1.00, **0.00** | 0 | 0.23 | 1.1, 2.5, 3.0 |
+| `w_barrier 5` | 1.00, 0.88, 1.00 | 0 | 0.21 | 1.4, 2.4, 1.0 |
+| `barrier_len 0.08` | **0.99, 1.00, 1.00** | 0 | 0.13 | 1.1, 1.5, 1.1 |
+| `w_latch 40` | 0.67, 1.00, 0.00 | 0 | 0.21 | 5.7, 1.2, 11.0 |
+| `latch_len 0.006` | 0.00, 0.00, cut | 0 | 0.09 | 8.8, 14.8, 13.5 (creeps at 0.06 m/s) |
+
+* **A barrier does not buy margin** (1.0–2.5 cm whatever the weight or
+  length: the optimiser spends it), **but a longer barrier (0.08 m) makes
+  stage 2 succeed on all three seeds** (0.99 / 1.00 / 1.00, quiet \|ω\|
+  0.13) where the default loses one seed to circling. A stronger latch
+  (40) or a longer latch ramp (6 mm) makes things worse (creeping). This
+  is a validation-set result on three seeds; adopting `barrier_len 0.08`
+  as the default would re-run Stages B and C (≈ 1 h) and is a design decision
+  (it changes the primary loss).
+
+**Updated open decisions.** (1) Keep the 100° criterion (90° changes
+nothing). (2) Report falls as the headline on the noise axis. (3) Whether
+to adopt `barrier_len 0.08` (seed-robustness, not margin). (4) Whether the
+fragile seed (one in five) is reported as is or the stage-2 recipe gets a
+third stage / early stopping on the val set. (5) Which arm is "the
+trained circuit" for WR4: T0 (fewer parameters, fewer falls, collapses
+at 0.3) or T1 (keeps 0.58 success at 0.3).
 
 **Digital comparison (design note, deferred step 5 of the Oct 24 plan;
 not a measurement).** The ledge circuit has 10 trainable parameters
