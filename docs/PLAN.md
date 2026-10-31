@@ -836,12 +836,14 @@ were added).
   on every seed through rstd 0.2 and 1.4 ± 1.2 % at 0.3, against A1's
   8.2 % / 6.2 % and (d)'s 2.0 % / 5.4 %. The H3 margin test is unchanged:
   (0.2, 0) is outside the bars (8.2 ± 7.7 vs 0 ± 0), (0.3, 0) inside
-  (6.2 ± 6.8 vs 1.4 ± 1.2; difference 4.8, bars 8.0).
+  (6.2 ± 6.7 vs 1.4 ± 1.2; difference 4.8, bars 8.0).
 * **Success is seed-fragile:** one seed in five fails outright in three of
   the six cells (seed 4 at rstd 0, seed 3 at 0.1, seed 2 at 0.2; it stays
   in the circle or creeps), so the five-seed success means (0.73 / 0.88 /
-  0.74 / 0.75 / 0.58) are lower than the three-seed ones. Falls do not
-  depend on this: a circling circuit does not fall.
+  0.74 / 0.75 / 0.58) are lower than the three-seed ones at rstd 0, 0.1 and
+  0.3, higher at 0.2 (the failing seed there was already among the first
+  three) and unchanged at 0.05. Falls do not depend on this: a circling
+  circuit does not fall.
 
 ### C5: the no-hidden-cell circuit T0 in every cell (`ledge_C5*`, 3 seeds)
 
@@ -857,7 +859,8 @@ were added).
 * **T0 falls less than T1 everywhere it is trained** (0 falls through
   rstd 0.3 at noise 0, ≤ 0.1 % under noise, against T1's 0.9 % at 0.3 and
   3.4 % at (0.3, 0.5)) and matches T1's success through rstd 0.1 and under
-  noise; **but its in-cell success collapses at rstd 0.3 (0.29)**: the
+  noise at rstd ≤ 0.05; **but its in-cell success collapses at rstd 0.3 in
+  every cell (0.29 at noise 0, 0.22 at 0.2, 0.23 at 0.5)**: the
   stage-1 T0 circuits at rstd ≥ 0.2 circle at 0.4–0.8 rad/s with success 0
   on every seed, and stage 2 straightens only one of three. The ideal T0
   evaluated at 0.3 does better (0.67, 0.4 % falls) than T0 trained there,
@@ -865,25 +868,33 @@ were added).
   limit of the circuit. For the thesis: the memory can sit in the motor
   cells' self-coupling (10 parameters, no hidden cell) with the same
   robustness through 10 % mismatch and better fall rates; the hidden cell
-  buys nothing on falls and a little on success at 0.2–0.3.
+  buys nothing on falls, nothing on success at 0.2, and +0.3–0.4 on success
+  at 0.3 (where two of three T0 seeds stay circling).
 
 ### Criterion sensitivity (resume heading 90° / 100° / 120°; `ledge_results.md`)
 
-* **90° changes nothing**: trained circuits +0.00 to +0.01 (T1 (c) at
-  rstd 0.3: +0.08), A1 +0.005 to +0.05, D1 0. **120° costs everyone**:
-  D1 0.96 → 0.85, A1 at 5 % 0.90 → 0.78, T1 (c) at 5 % 0.88 → 0.66, T0 (c0)
-  at 5 % 0.90 → 0.90. On open decision 4: keep 100°; report
-  the 120° column as the "turns well clear" variant.
+* **90° changes little**: +0.00 to +0.01 for every controller at rstd
+  ≤ 0.05 and for D1 everywhere; +0.01 to +0.08 for the trained circuits at
+  rstd 0.3 (T1 (c): +0.08 at noise 0, +0.06 at noise 0.2; T1 (d) +0.02 and
+  T0 (d0) +0.03 at (0.3, 0.2)); A1 +0.005 to +0.05. **120° costs the
+  timers and the hidden-cell circuits**: D1 0.96 → 0.85, A1 at 5 %
+  0.90 → 0.78, T1 (c) at 5 % 0.88 → 0.66; A1 at ideal hardware (0.98) and
+  T0 (c0) at 5 % (0.90) are unchanged. On open decision 4:
+  keep 100°; report the 120° column as the "turns well clear" variant.
 * **Why the trained circuits' residual encounters fail** (offline from the
   stored resume heading and margin, table in `ledge_results.md`): at rstd
   ≤ 0.2, 90–100 % of their `wrong_heading` encounters resumed at ≥ 100°
   with a healthy margin and then **met the edge again within 2 s**
   (re-onset): they turn 110–140° and drive back into the next edge or the
-  same one; the design's label is a misnomer for them. A1's residual
-  failures at 0.2–0.3 are edge-following (margin ≤ 2 cm, 36–56 %) and
-  under-rotation (90–100°, 16–30 %). So the Oct 24 sentence "the trained
-  turn stops close to the 100° line" was wrong in its explanation: the turn
-  is fine, the re-approach is what fails.
+  same one; the design's label is a misnomer for them. At rstd 0.3 the
+  picture changes: T1 (c) seed 0 fails mostly by under-rotation (64 % at
+  90–100°) and seed 1 half by re-onset (57 %), which is why 90° gains
+  +0.08 there. A1's residual failures at 0.2–0.3 are counted margin-first:
+  36–56 % resume within 2 cm of the edge (edge-following; most of those
+  also turned less than 100°), a further 16–30 % turn 90–100° with a
+  healthy margin, 15–18 % less than 90°. So the Oct 24 sentence "the
+  trained turn stops close to the 100° line" was wrong in its explanation
+  below 30 % mismatch: the turn is fine, the re-approach is what fails.
 
 ### Loss tier 4: barrier and latch on the validation set (`ledge_B5d1` → `ledge_B5d`, two-stage, 3 seeds)
 
@@ -905,7 +916,7 @@ were added).
   (it changes the primary loss).
 
 **Updated open decisions.** (1) Keep the 100° criterion (90° changes
-nothing). (2) Report falls as the headline on the noise axis. (3) Whether
+little below 30 % mismatch). (2) Report falls as the headline on the noise axis. (3) Whether
 to adopt `barrier_len 0.08` (seed-robustness, not margin). (4) Whether the
 fragile seed (one in five) is reported as is or the stage-2 recipe gets a
 third stage / early stopping on the val set. (5) Which arm is "the

@@ -168,8 +168,9 @@ def failure_breakdown(md):
     picks = [("A1 hand", "runs/ledge_C/A1__rstd{m}__noise0.0__s0"), ("T1 (c) seed 0", "runs/ledge_C2/T1__rstd{m}__noise0.0__s0"),
              ("T1 (c) seed 1", "runs/ledge_C2/T1__rstd{m}__noise0.0__s1"), ("T0 (c0) seed 0", "runs/ledge_C5b/T0__rstd{m}__noise0.0__s0")]
     lines = ["### Residual failures of resumed encounters: why not 'recovered'", "",
-             "Share of `wrong_heading` encounters by cause (one cause per encounter, in this order): "
-             "re-onset or fall within 2 s of resuming (heading and margin fine), resume heading in [90, 100) deg, below 90 deg, margin <= 2 cm.", "",
+             "Share of `wrong_heading` encounters by cause, one cause per encounter, tested in this order: margin <= 2 cm at resume "
+             "(edge-following; most of these also turned less than 100 deg), then by resume heading: >= 100 deg (so the failure is a "
+             "re-onset or fall within 2 s of resuming), in [90, 100) deg, below 90 deg.", "",
              "| controller | mismatch | resumed-but-failed | re-onset / fall after resume | heading 90-100 | heading < 90 | margin <= 2 cm |",
              "|---|---|---|---|---|---|---|"]
     any_row = False
@@ -241,10 +242,10 @@ def stage_c(md):
                                 ("quiet_turn_rate_mean_mean", "err_quiet", "quiet-time |turn rate| (rad/s)", "quiet_turn")]:
         figs.append(plot_sweep(agg, "eval_hw.mismatch_rstd", y, "series", OUT / f"ledge_C_{name}_vs_mismatch.png",
                                panel="eval_hw.noise_std", yerr=err, ylabel=label, xlabel="mismatch rstd", styles=C_STYLES,
-                               title=f"{label} vs mismatch (panels: noise std); error bars: std over seeds (3, or 5 at noise 0), or 95 % CI of one run"))
+                               title=f"{label} vs mismatch (panels: noise std); error bars: std over seeds (3; 5 for the T1 (c) and (d) series at noise 0), or 95 % CI of one run"))
     md += ["## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)", "",
            "(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself "
-           "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; 3 seeds for (c) and (d). "
+           "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in the noise-free cells, 3 under noise; T0 (c0) and (d0): 3 seeds. "
            "Hand designs as selected in Stage A; the digital references are hardware independent.", "",
            "| controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \\|ω\\| (rad/s) | quiet speed |",
            "|---|---|---|---|---|---|---|---|---|"]

@@ -192,7 +192,7 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 
 ## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)
 
-(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself (150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; 3 seeds for (c) and (d). Hand designs as selected in Stage A; the digital references are hardware independent.
+(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself (150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in the noise-free cells, 3 under noise; T0 (c0) and (d0): 3 seeds. Hand designs as selected in Stage A; the digital references are hardware independent.
 
 | controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \|ω\| (rad/s) | quiet speed |
 |---|---|---|---|---|---|---|---|---|
@@ -379,7 +379,7 @@ Same encounters, same other conditions; mean over seeds. Shows how much of the t
 
 ### Residual failures of resumed encounters: why not 'recovered'
 
-Share of `wrong_heading` encounters by cause (one cause per encounter, in this order): re-onset or fall within 2 s of resuming (heading and margin fine), resume heading in [90, 100) deg, below 90 deg, margin <= 2 cm.
+Share of `wrong_heading` encounters by cause, one cause per encounter, tested in this order: margin <= 2 cm at resume (edge-following; most of these also turned less than 100 deg), then by resume heading: >= 100 deg (so the failure is a re-onset or fall within 2 s of resuming), in [90, 100) deg, below 90 deg.
 
 | controller | mismatch | resumed-but-failed | re-onset / fall after resume | heading 90-100 | heading < 90 | margin <= 2 cm |
 |---|---|---|---|---|---|---|
