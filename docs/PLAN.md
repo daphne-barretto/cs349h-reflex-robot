@@ -295,7 +295,7 @@ the DAC levels, Gumbel-softmax relaxation, temperature annealed 1 → 0.1 over
 
 ## Reflex 2: ledge avoidance (design, Oct 24)
 
-Revised Oct 24 evening. Numbers marked *toy* come from numpy Euler re-implementations (half-plane table, smoothstep sensor, `dt` 2 ms), not from the JAX simulator; the first build day re-measures every one of them in JAX with one committed script before any training run.
+Revised Oct 24 evening. Numbers marked *toy* come from numpy Euler re-implementations outside the repo, not from the JAX simulator; the first build day re-measures every one of them in JAX with one committed script before any training run.
 What the revision changed: the fall price (a latched term), the turn gate (geometric, controller-independent), the success criterion (heading-aware, judged when the robot resumes cruising), the hand timer's structure (A0 + latch, direction-aware digital timer), the memory-demand argument (a time, not a distance: `DC` fixed at 0.04), the scope (Stage D, the hangover/logistic ablations and the `DC` sweep are cut), and reflex-1 isolation (clipping and cache keys).
 Rejected: `l_c` as a replacement geometry knob (adds a factor to Stage A for no hypothesis; kept only as a fallback if H1 fails).
 
