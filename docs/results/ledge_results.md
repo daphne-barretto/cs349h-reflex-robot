@@ -564,3 +564,23 @@ All five seeds recover 0.93-0.99 with 0 falls, against 0.86-0.90 for the fixed-t
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|
 | T1r | 5 | 0.97, 0.96, 0.99, 0.93, 0.98 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.197 | 0.073 | 1.2, 1.2, 1.2, 1.4, 1.5 |
+
+## E6, trainable time constant trained in the 10 / 20 / 30 % mismatch cells, stage 1
+
+m = training and evaluation mismatch in percent.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1r_m10 | 5 | 0.87, 0.92, 0.00, 0.52, 0.16 | 0.00, 0.01, 1.00, 0.00, 0.83 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.189 | 0.260 | 1.2, 1.2, 3.2, 0.9, 2.0 |
+| T1r_m20 | 5 | 0.37, 0.15, 0.09, 0.14, 0.00 | 0.55, 0.81, 0.91, 0.76, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.165 | 0.338 | 1.8, 3.1, 6.0, 3.6, 10.7 |
+| T1r_m30 | 5 | 0.00, 0.00, 0.00, 0.00, 0.00 | 1.00, 1.00, 0.99, 0.95, 0.99 | 0.001, 0.000, 0.008, 0.008, 0.004 | 0.152 | 0.428 | 11.2, 7.7, 11.5, 6.4, 12.2 |
+
+## E6, trainable time constant trained in the 10 / 20 / 30 % mismatch cells, stage 2
+
+Compare with the fixed-tau circuit trained in the same cells (`ledge_C2`, T1).
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1r_m10 | 5 | 0.87, 0.83, 0.95, 0.96, 0.97 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.192 | 0.077 | 1.3, 1.3, 1.0, 1.2, 1.0 |
+| T1r_m20 | 5 | 0.92, 0.89, 0.84, 0.92, 0.00 | 0.00, 0.00, 0.00, 0.00, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.181 | 0.089 | 1.1, 1.0, 1.1, 1.1, 6.6 |
+| T1r_m30 | 5 | 0.86, 0.00, 0.16, 0.87, 0.83 | 0.00, 1.00, 0.82, 0.03, 0.05 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.181 | 0.188 | 1.1, 4.0, 4.3, 1.0, 1.1 |

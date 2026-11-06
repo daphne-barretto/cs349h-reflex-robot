@@ -1151,6 +1151,23 @@ which the fixed-τ circuit had to build from couplings. Robustness of this
 arm in the 10 / 20 / 30 % mismatch cells: `ledge_E6c1` → `ledge_E6c2`
 (running).
 
+**E6 in the mismatch cells (`ledge_E6c1` → `ledge_E6c2`, trainable τ,
+three cells, trained and evaluated at 10 / 20 / 30 % mismatch, noise 0,
+seeds 0–4, two-stage).** Stage-2 success per seed: 10 %: 0.87 / 0.83 /
+0.95 / 0.96 / 0.97; 20 %: 0.92 / 0.89 / 0.84 / 0.92 / 0.00 (seed 4 parks
+at 0.10 m/s); 30 %: 0.86 / 0.00 / 0.16 / 0.87 / 0.83 (seed 1 parks, seed
+2 stalls). **Falls: 0 on all 15 runs**, where the fixed-τ circuit trained
+in the same cells (`ledge_C2` T1) has 0 falls at 10 and 20 % and 2.2 / 0 /
+0.3 / 2.9 / 1.4 % at 30 % (success 0.63 / 0.59 / 0.86 / 0.71 / 0.11). Fixed
+τ loses one seed of five at 10 % (0.03) and at 20 % (0.00); trainable τ
+loses none at 10 %, one at 20 %, two at 30 %. Reading: the trainable time
+constants buy a fall-free manoeuvre through 30 % mismatch and higher
+success on the seeds that escape, at the price of more seeds ending in
+the parked solution at high mismatch; the mismatched rates (r scaled by
+N(1, σ_m²) per instance) do not break the manoeuvre. After stage 1 alone
+the picture is the usual one (stalling, circling), so stage 2 matters as
+much here as for the fixed-τ circuit.
+
 Results are appended as the sweeps finish.
 
 ## Plan of record (Oct 24, 2026)
