@@ -1127,6 +1127,30 @@ fig_e1.pdf`), the E4 table (`tab_e4.tex`), the ideal-hardware rows of the
 T2 table (`tab_validity.tex`), the warm-start arm T1w, the 90/120°
 criterion sensitivity, the bump-escape future work.
 
+**E6, trainable time constant (`ledge_E6tau1` → `ledge_E6tau2`, three
+cells, `ctrl.train_tau`, `ledge_v1` at 5 % mismatch, 300 + 150 steps,
+seeds 0–4).** Each cell gets a trainable rate r_i = τ₀ / τ_i in [0.25, 4]
+(τ_i from 0.8 s down to 0.05 s), mismatched like the gain; the default
+compile is untouched (`tests/test_infra.py::test_trainable_tau_...`
+checks that r = 1 reproduces the fixed-τ dynamics). After stage 1 four of
+five seeds are scored stalled (they reverse and turn 150–220° but do not
+resume within 8 s); after stage 2 **all five recover 0.97 / 0.96 / 0.99 /
+0.93 / 0.98 of their encounters with 0 falls**, cruising at 0.19–0.21 m/s
+with quiet turning rates of 0.01–0.13 rad/s and heading changes of
+143–174°, against 0.86–0.90 for the fixed-τ three-cell circuit (T1,
+wrong-heading re-approaches 0.10–0.14 vs 0.01–0.07 here), 0.86–0.97 for
+the two-cell circuit, and 0.96 for the digital timer. The learned rates
+are asymmetric between the motor cells on four seeds (e.g. seed 1: r =
+0.33 / 3.72, i.e. τ = 0.60 / 0.054 s; seed 2: 0.46 / 2.86; seed 3: 1.10 /
+0.31; seed 4: 0.60 / 0.40) with the hidden cell at r = 0.3–1.2 (seed 0's
+hidden rate sits at the 0.25 bound; `params.npz` stores the raw value
+−4.96, the rollout clips it straight-through like every other
+parameter). Reading: with one slow and one fast motor cell the circuit
+can time the pivot after the reversal in the cells' own time constants,
+which the fixed-τ circuit had to build from couplings. Robustness of this
+arm in the 10 / 20 / 30 % mismatch cells: `ledge_E6c1` → `ledge_E6c2`
+(running).
+
 Results are appended as the sweeps finish.
 
 ## Plan of record (Oct 24, 2026)

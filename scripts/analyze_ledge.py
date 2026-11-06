@@ -250,6 +250,14 @@ def bits_tables(md):
                "Couplings and biases as b-bit choices (Gumbel-softmax, straight-through for the last third), warm-started from the rounded stage-2 circuit.")
     _arm_table(md, "E4c, control: the same 150 extra steps without quantization (warm start from the stage-2 circuit)", "runs/ledge_E4_cont",
                "Separates the effect of few-bit training from the effect of 150 more steps at w_turn 20.")
+    _arm_table(md, "E6, trainable time constant, stage 1 (evaluation set `ledge_v1`, 5 % mismatch, 300 steps at w_turn 5)", "runs/ledge_E6tau1",
+               "Each cell's rate r = tau0 / tau is a trainable, mismatched attribute in [0.25, 4] (`ctrl.train_tau`); three cells.")
+    _arm_table(md, "E6, trainable time constant, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_E6tau2",
+               "All five seeds recover 0.93-0.99 with 0 falls, against 0.86-0.90 for the fixed-tau three-cell circuit; the motor cells learn unequal time constants.")
+    _arm_table(md, "E6, trainable time constant trained in the 10 / 20 / 30 % mismatch cells, stage 1", "runs/ledge_E6c1",
+               "m = training and evaluation mismatch in percent.")
+    _arm_table(md, "E6, trainable time constant trained in the 10 / 20 / 30 % mismatch cells, stage 2", "runs/ledge_E6c2",
+               "Compare with the fixed-tau circuit trained in the same cells (`ledge_C2`, T1).")
 
 
 def stage_c(md):

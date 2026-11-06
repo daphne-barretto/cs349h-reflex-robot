@@ -548,3 +548,19 @@ Separates the effect of few-bit training from the effect of 150 more steps at w_
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|
 | b0 | 5 | 0.80, 0.86, 0.92, 0.95, 0.88 | 0.14, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.189 | 0.149 | 2.3, 1.1, 1.2, 1.1, 1.0 |
+
+## E6, trainable time constant, stage 1 (evaluation set `ledge_v1`, 5 % mismatch, 300 steps at w_turn 5)
+
+Each cell's rate r = tau0 / tau is a trainable, mismatched attribute in [0.25, 4] (`ctrl.train_tau`); three cells.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1r | 5 | 0.00, 0.00, 0.82, 0.00, 0.03 | 1.00, 1.00, 0.01, 1.00, 0.97 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.170 | 0.383 | 6.8, 15.3, 1.2, 5.1, 3.5 |
+
+## E6, trainable time constant, stage 2 (+ 150 steps at w_turn 20)
+
+All five seeds recover 0.93-0.99 with 0 falls, against 0.86-0.90 for the fixed-tau three-cell circuit; the motor cells learn unequal time constants.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1r | 5 | 0.97, 0.96, 0.99, 0.93, 0.98 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.197 | 0.073 | 1.2, 1.2, 1.2, 1.4, 1.5 |
