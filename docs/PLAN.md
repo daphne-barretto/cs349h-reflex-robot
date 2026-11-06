@@ -967,8 +967,18 @@ for longer than the reading lasts, so every loss minimum it can reach is
 one of the degenerate behaviours the loss prices (park, edge-follow, creep)
 or a fall; the two-stage schedule that rescues the circuit (circling as a
 stepping stone) has nothing to build on. The test-set runs (`ledge_B3` →
-`ledge_B3b`, 5 seeds, 300 + 150 steps) are the paper's numbers; the
-Stage A hand-designed memoryless maps (D0, A0) already scored 0.
+`ledge_B3b`, 5 seeds, 300 + 150 steps) are the paper's numbers: **success
+0.00 on all 15 runs at both stages**. After stage 1 (300 steps at
+`w_turn 5`) twelve runs park or dither in front of the edge (stalled 1.0,
+quiet speed 0.13–0.17 m/s, turning 0.3–0.6 rad/s), two edge-follow at
+1 cm (widths 32 and 128, seed 3) and one drives off (width 128, seed 0,
+falls 1.0). After stage 2 at `w_turn 20` eight of the fifteen no longer
+reach the edge at all (seven creep at 0.03–0.06 m/s, one spins in place
+at 3.75 rad/s), five still park (success 0.00 on 128–896 valid
+encounters), and the two width-128 runs that reach the edge drive off it
+(falls 1.0 on seeds 0 and 4). The Stage A hand-designed memoryless maps
+(D0, A0) already scored 0, so H1's premise holds for hand-designed and
+trained memoryless controllers alike.
 
 **B4, sampled digital RNN.** New method `sampled` (`src/reflexbot/
 sampled.py`): a discrete-time leaky-integrator RNN with the circuit's cell
@@ -996,6 +1006,14 @@ Noise 0.05 changes nothing beyond 0.1 points. The Oct 24 three-seed
 conclusions stand: mismatch-aware training beats ideal training by 7.5×
 at 30 % mismatch, the gain-6 hand circuit stays at 0 through 30 % because
 it keeps a larger clearance, and noise is a null axis for T1.
+
+**E2 at six cells (`ledge_E2n6` → `ledge_E2n6b`, four hidden cells, 3
+seeds, two-stage, `ledge_v1` at 5 % mismatch):** success 0.00 / 0.94 / 0.84,
+0 falls; seed 0 creeps at 0.06 m/s after stage 2 (stalled 1.0), the other
+two cruise at 0.18–0.19 m/s. Six cells do not improve on three (0.86–0.90
+on five seeds) or two (0.86–0.97); the size sweep is flat from two cells
+up and the extra cells only add a seed that stays in a degenerate
+solution.
 
 Results are appended as the sweeps finish.
 

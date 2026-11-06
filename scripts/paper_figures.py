@@ -106,7 +106,8 @@ def fig_e3():
 
 
 def fmt_seeds(vals, nd=2):
-    return ", ".join(f"{v:.{nd}f}" for v in vals)
+    """Per-seed values; a dash marks a run with no valid encounter (the controller never reaches the edge)."""
+    return ", ".join("--" if (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}" for v in vals)
 
 
 def tab_validity():
@@ -125,7 +126,7 @@ def tab_validity():
     if B3:
         for h in sorted({int(r["mlp.hidden"]) for r in B3}):
             sel = sorted([r for r in B3 if int(r["mlp.hidden"]) == h], key=lambda r: r["seed"])
-            lines.append(f"trained map (B3), {h} hidden units & none & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
+            lines.append(f"trained map (B3), {h} hidden units & none & {fmt_seeds([_num(r['encounter_success']) for r in sel])} & {fmt_seeds([100 * _num(r['failure_rate']) for r in sel], 1)} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     (OUT / "tab_validity.tex").write_text("\n".join(lines) + "\n")
 

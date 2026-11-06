@@ -395,3 +395,23 @@ Share of `wrong_heading` encounters by cause, one cause per encounter, tested in
 | T0 (c0) seed 0 | 0.05 | 247 (0.14 of valid) | 1.00 | 0.00 | 0.00 | 0.00 |
 | T0 (c0) seed 0 | 0.2 | 119 (0.07 of valid) | 0.97 | 0.02 | 0.00 | 0.01 |
 | T0 (c0) seed 0 | 0.3 | 0 | - | - | - | - |
+
+## B3, trained memoryless map, stage 1 (evaluation set `ledge_v1`, 300 steps at w_turn 5)
+
+A two-layer MLP from the two cliff readings to the wheel commands (h = hidden units), the same loss and batches as the circuit, no hardware model (ideal digital).
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h8 | 5 | 0.00, nan, 0.00, 0.00, 0.00 | 1.00, nan, 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.128 | 0.420 | 14.9, 25.1, 10.7, 8.3, 15.0 |
+| h32 | 5 | 0.00, 0.00, 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00, 0.00, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.159 | 0.429 | 4.8, 11.6, 7.1, 1.0, 16.4 |
+| h128 | 5 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.00, 1.00, 1.00, 0.00, 1.00 | 1.000, 0.000, 0.000, 0.000, 0.000 | 0.222 | 0.348 | -7.7, 12.7, 13.1, 0.9, 11.7 |
+
+## B3, trained memoryless map, stage 2 (+ 150 steps at w_turn 20)
+
+The gate for H1: the best memoryless controller should fail the timed reflex. Validation-set runs (`runs/ledge_B3v1`, `ledge_B3v2`, 3 seeds, widths 8 / 32 / 128) gave success 0 everywhere.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h8 | 5 | nan, nan, 0.00, 0.00, 0.00 | nan, nan, 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.076 | 0.205 | 13.9, 19.5, 14.3, 6.6, 15.8 |
+| h32 | 5 | 0.00, nan, nan, nan, 0.00 | 1.00, nan, nan, nan, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.060 | 0.099 | 10.2, 13.4, 13.1, 17.5, 12.4 |
+| h128 | 5 | 0.00, nan, nan, nan, 0.00 | 0.00, nan, nan, nan, 0.00 | 1.000, 0.000, 0.000, 0.000, 1.000 | 0.252 | 0.756 | -15.9, 20.8, 20.7, 36.8, -11.9 |
