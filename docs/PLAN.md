@@ -941,6 +941,55 @@ of four converter channels and a clock, the analog timer needs none and
 pays with the Stage C failure curves, and the Shem-trained circuit sits
 in between (0 falls through 20 % mismatch, noise filtered at 0.2).
 
+## WR3 work (Nov 6)
+
+The project plan of Nov 5 maps onto the repo as follows. T1 = wall
+avoidance (Phases 1–4); T2 = ledge escape (reflex 2); B1 = the hand analog
+timer A1 and the digital timer D1; B2 = the ideally trained circuit
+evaluated under nonidealities ((d) in Stage C); E1 = the Phase 3 sweep;
+E2 = Stage B's size sweep (T0 = 2 cells, T1 = 3, T2 = 4); E3 = Stage C;
+E4 = Phase 4 on T1, now also on T2. Everything reported in the paper is
+listed in `docs/results/manifest.md` with its sweep config, seeds and
+columns.
+
+**Gate (B3, trained memoryless map).** New method `mlp` (`src/reflexbot/
+mlp.py`): a two-layer tanh MLP from the two cliff readings to the wheel
+commands, trained with the same loss, batches and two-stage schedule as
+the circuit, hardware-independent (an ideal digital map). Validation set,
+widths 8 / 32 / 128, 3 seeds, 150 + 150 steps (`ledge_B3v1` →
+`ledge_B3v2`): **per-encounter success 0.00 on all 9 runs at both
+stages**. After stage 1 the maps park (stalled 1.0, six runs), edge-follow
+(wrong_heading 1.0 at 0.5–2 cm, two runs) or drive off the edge (one run,
+falls 1.0); after stage 2 at `w_turn 20` five of nine creep at 0.04 m/s
+(cut: no valid encounter), one parks, one edge-follows, one keeps falling.
+Root cause: with only the instantaneous readings the map cannot reverse
+for longer than the reading lasts, so every loss minimum it can reach is
+one of the degenerate behaviours the loss prices (park, edge-follow, creep)
+or a fall; the two-stage schedule that rescues the circuit (circling as a
+stepping stone) has nothing to build on. The test-set runs (`ledge_B3` →
+`ledge_B3b`, 5 seeds, 300 + 150 steps) are the paper's numbers; the
+Stage A hand-designed memoryless maps (D0, A0) already scored 0.
+
+**B4, sampled digital RNN.** New method `sampled` (`src/reflexbot/
+sampled.py`): a discrete-time leaky-integrator RNN with the circuit's cell
+equation, run at a control period `T_s` on a modeled microcontroller with
+an 8-bit ADC on the readings, an 8-bit DAC on the wheel commands and 8-bit
+weights (fake quantization, straight-through gradients), wheel commands
+held between ticks (the robot ODE integrated with constant commands,
+`lax.scan` over ticks). Three cells, `T_s` ∈ {50, 100, 200} ms on the
+validation set first (`ledge_B4v1` → `ledge_B4v2`).
+
+**E4 on T2.** `ledge_E4_round`: the stage-2 circuit rounded to 1 / 2 / 3 /
+4 / 6-bit DAC levels, evaluation only, 5 seeds. `ledge_E4_train`: few-bit
+training with Shem's digital trainables warm-started from the stage-2
+circuit, 150 steps at `w_turn 20`, bits 1–4, 5 seeds.
+
+**E1 with five seeds.** `phase3_ideal`, `phase3_core`, `phase3_ext` extended
+to seeds 0–4 (the hand and digital rows are seed-free); figures regenerated
+by `scripts/analyze_phase3.py`.
+
+Results are appended as the sweeps finish.
+
 ## Plan of record (Oct 24, 2026)
 
 Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see

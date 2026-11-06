@@ -157,6 +157,8 @@ def main():
         md.append("")
     figs = stage_c(md)
     failure_breakdown(md)
+    digital_baselines(md)
+    bits_tables(md)
     (OUT / "ledge_results.md").write_text("\n".join(md))
     print(f"wrote {OUT / 'ledge_results.md'}" + (f" and {len(figs)} figures" if figs else ""))
 
@@ -194,6 +196,44 @@ def failure_breakdown(md):
             any_row = True
     if any_row:
         md += lines + [""]
+
+
+def _arm_table(md, title, sweep_dir, intro, extra_cols=()):
+    """Per-variant rows with per-seed success / stalled / falls and mean cruise statistics."""
+    T = load_rows(sweep_dir)
+    if not T:
+        return False
+    head = "| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |"
+    md += [f"## {title}", "", intro, "", head + "".join(f" {c} |" for c in extra_cols), "|---|---|---|---|---|---|---|---|" + "---|" * len(extra_cols)]
+    for v in sorted({r["variant"] for r in T}, key=lambda v: (len(v), v)):
+        sel = sorted([r for r in T if r["variant"] == v], key=lambda r: r["seed"])
+        md.append(f"| {v} | {len(sel)} | {', '.join(fmt(r['encounter_success'], 2) for r in sel)} | "
+                  f"{', '.join(fmt(r['encounter_stalled'], 2) for r in sel)} | {', '.join(fmt(r['failure_rate'], 3) for r in sel)} | "
+                  f"{fmt(np.mean([r['quiet_speed_mean'] for r in sel]))} | {fmt(np.mean([r['quiet_turn_rate_mean'] for r in sel]))} | "
+                  f"{', '.join(fmt(100 * r['min_wheel_clearance_mean'], 1) for r in sel)} |"
+                  + "".join(f" {fmt(np.mean([r[c] for r in sel]))} |" for c in extra_cols))
+    md.append("")
+    return True
+
+
+def digital_baselines(md):
+    """B3 (trained memoryless map) and B4 (sampled digital RNN): two-stage training like the circuit."""
+    _arm_table(md, "B3, trained memoryless map, stage 1 (evaluation set `ledge_v1`, 300 steps at w_turn 5)", "runs/ledge_B3",
+               "A two-layer MLP from the two cliff readings to the wheel commands (h = hidden units), the same loss and batches as the circuit, no hardware model (ideal digital).")
+    _arm_table(md, "B3, trained memoryless map, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_B3b",
+               "The gate for H1: the best memoryless controller should fail the timed reflex. Validation-set runs (`runs/ledge_B3v1`, `ledge_B3v2`, 3 seeds, widths 8 / 32 / 128) gave success 0 everywhere.")
+    _arm_table(md, "B4, sampled digital RNN, stage 1 (validation set, 150 steps at w_turn 5)", "runs/ledge_B4v1",
+               "Three discrete-time leaky-integrator cells on a modeled microcontroller: 8-bit ADC and DAC, 8-bit weights, control period p (ms), wheel commands held between ticks.")
+    _arm_table(md, "B4, sampled digital RNN, stage 2 (validation set, + 150 steps at w_turn 20)", "runs/ledge_B4v2",
+               "Same runs after the second stage; the control period is the digital controller's latency knob.")
+
+
+def bits_tables(md):
+    """E4: the two-stage circuit programmed through b-bit DACs (post-hoc rounding) and trained with few-bit couplings."""
+    _arm_table(md, "E4a, DAC bits: the two-stage circuit rounded to b-bit levels (evaluation set `ledge_v1`, 5 % mismatch)", "runs/ledge_E4_round",
+               "Stage-2 parameters of `ledge_B2/T1` rounded to a signed b-bit grid over the parameter range; evaluation only.")
+    _arm_table(md, "E4b, DAC bits: few-bit training with Shem's digital trainables (warm start from the stage-2 circuit, 150 steps)", "runs/ledge_E4_train",
+               "Couplings and biases as b-bit choices (Gumbel-softmax, straight-through for the last third), warm-started from the rounded stage-2 circuit.")
 
 
 def stage_c(md):

@@ -31,7 +31,8 @@ from .config import HardwareCfg, RunConfig
 from .controller import dac_grid, digital_levels, init_logits, load_params, quantize_params, with_logits, with_params
 from .evalset import load as load_eval_set
 from .methods import (arena_robot, build_analog, digital_title, failure_key, gumbel_temperature, hand_params_for,
-                      make_digital_eval_fn, make_eval_fn, make_train_fns, metric_names, task_of)
+                      loss_fn, make_digital_eval_fn, make_eval_fn, make_train_fns, metric_names, metrics_fn, sim_config,
+                      task_of)
 from .plotting import plot_loss, plot_trajectories
 from .seeds import training_batch
 from .summary import summarize_run
@@ -77,6 +78,27 @@ def _reshape(metrics, n_inst, n_pose):
     return {k: np.asarray(v).reshape(n_inst, n_pose) for k, v in metrics.items()}
 
 
+TRAINABLE_DIGITAL = ("mlp", "sampled")
+
+
+def _trainable_digital(cfg: RunConfig, robot):
+    """(module, parameter names, to_vector, from_vector, rollout, title) of a trainable digital controller."""
+    key = jax.random.PRNGKey(cfg.seed)
+    sim = sim_config(cfg)
+    if cfg.method == "mlp":
+        from .mlp import init_mlp, make_mlp_rollout, mlp_from_vector, mlp_param_names, mlp_to_vector
+        module = init_mlp(key, robot.n_sensors, cfg.mlp.hidden, cfg.mlp.init_scale)
+        return (module, mlp_param_names(module), mlp_to_vector, mlp_from_vector, make_mlp_rollout(arena_robot(cfg)[0], robot, sim),
+                f"Trained memoryless map ({cfg.mlp.hidden} hidden units, digital)")
+    from .sampled import init_sampled, make_sampled_rollout, sampled_from_vector, sampled_param_names, sampled_to_vector
+    c = cfg.sampled
+    module = init_sampled(key, robot.n_sensors, c.hidden, c.period, c.tau, c.adc_bits, c.dac_bits, c.weight_bits,
+                          c.weight_range, c.init_scale)
+    return (module, sampled_param_names(module), sampled_to_vector, sampled_from_vector,
+            make_sampled_rollout(arena_robot(cfg)[0], robot, sim),
+            f"Sampled digital RNN ({c.hidden} cells, {1000 * c.period:.0f} ms, {c.adc_bits}/{c.dac_bits}/{c.weight_bits} bit)")
+
+
 def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     for stale in ("DONE",):
@@ -90,7 +112,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         raise ValueError(f"evaluation set {es.name} is for task {es.task!r}, the run is {cfg.task_name!r}")
     failure = failure_key(cfg)
     starts, chips, noises = (jnp.asarray(a) for a in es.flatten())
-    n_distinct = (es.n_pose if cfg.method.startswith("digital")       # digital policies ignore the hardware
+    n_distinct = (es.n_pose if cfg.method.startswith("digital") or cfg.method in TRAINABLE_DIGITAL   # hardware-independent
                   else es.n_distinct(cfg.eval_hw.mismatch_rstd, cfg.eval_hw.noise_std))
     k_save = min(cfg.eval.save_trajectories, es.n_pose)
     results, params, history, trajs_to_plot = {}, {}, [], []
@@ -186,6 +208,66 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         timing["eval"] = time.time() - t0
         rollouts = rollouts["trained"]
         # The task's digital reference policy on the same poses, for the trajectory plot.
+        _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
+        trajs_to_plot.append((digital_title(cfg), np.asarray(trajs_d["robot"])))
+        np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))
+        np.savez(out / "trajectories.npz", **saved_trajs)
+    elif cfg.method in TRAINABLE_DIGITAL:
+        import equinox as eqx
+        from .mlp import make_policy_train_fns
+        t0 = time.time()
+        mlp, names, to_vec, from_vec, rollout, trained_title = _trainable_digital(cfg, robot)
+        mlp_to_vector, mlp_from_vector = to_vec, from_vec
+        init_params = np.asarray(mlp_to_vector(mlp))
+        if cfg.params_from:
+            loaded, loaded_names = load_params(cfg.params_from)
+            if loaded_names != names:
+                raise ValueError(f"params_from {cfg.params_from}: parameter names do not match this controller")
+            mlp = mlp_from_vector(mlp, jnp.asarray(loaded))
+            if cfg.train.finetune:
+                init_params = np.asarray(loaded)
+            log(f"  loaded parameters from {cfg.params_from}" + (" (fine-tuning)" if cfg.train.finetune else ""))
+        opt, step_fn, evaluate = make_policy_train_fns(rollout, loss_fn(cfg), metrics_fn(cfg), task_of(cfg), arena, robot,
+                                                       cfg.train.lr, cfg.train.clip)
+        timing["build"] = time.time() - t0
+        if cfg.train.steps > 0 and (not cfg.params_from or cfg.train.finetune):
+            opt_state = opt.init(eqx.filter(mlp, eqx.is_array))
+            t0 = time.time()
+            for step in range(cfg.train.steps):
+                b_starts, _, _ = training_batch(cfg.seed, step + cfg.train.batch_offset, cfg.train.batch,
+                                                arena, task_of(cfg))
+                mlp, opt_state, loss = step_fn(mlp, opt_state, b_starts)
+                loss = float(loss)
+                history.append((step, loss))
+                if not np.isfinite(loss):
+                    raise FloatingPointError(f"non-finite loss at step {step}")
+                if step == 0:
+                    timing["compile_train"] = time.time() - t0
+                if step % 50 == 0 or step == cfg.train.steps - 1:
+                    log(f"  [{time.time() - t_start:6.1f}s] step {step:4d}  loss {loss:.4f}")
+            timing["train"] = time.time() - t0
+        trained_params = np.asarray(mlp_to_vector(mlp))
+        params = {"initial": init_params, "trained": trained_params, "names": names}
+        t0 = time.time()
+        rollouts, plots = {}, {}
+        eval_only = cfg.train.steps == 0 and not cfg.params_from
+        for label, p in (("trained", trained_params), ("initial", init_params)):
+            if label == "initial" and eval_only:
+                results["initial"], rollouts["initial"] = results["trained"], rollouts["trained"]
+                continue
+            metrics, trajs = evaluate(mlp_from_vector(mlp, jnp.asarray(p)), jnp.asarray(es.poses))
+            metrics = {k: np.tile(np.asarray(v)[None, :], (es.n_inst, 1)) for k, v in metrics.items()}
+            results[label] = summarize_run(metrics, n_distinct, failure)
+            rollouts[label] = metrics
+            if label == "initial":
+                plots["initial"] = ("Stage 1 (loaded parameters)" if cfg.params_from and cfg.train.finetune
+                                    else "Initial (random)", np.asarray(trajs["robot"][:k_save]))
+            else:
+                plots["trained"] = (trained_title, np.asarray(trajs["robot"][:k_save]))
+                saved_trajs = {k: np.asarray(v[:k_save]) for k, v in trajs.items()}
+        trajs_to_plot += [plots[k] for k in ("initial", "trained") if k in plots]
+        timing["eval"] = time.time() - t0
+        rollouts = rollouts["trained"]
         _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
         trajs_to_plot.append((digital_title(cfg), np.asarray(trajs_d["robot"])))
         np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))

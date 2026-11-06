@@ -1,0 +1,48 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_B3b",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "ledge_v1",
+    "method": "mlp",
+    "train.finetune": true,
+    "train.batch_offset": 300,
+    "ledge.w_turn": 20.0
+  },
+  "variants": {
+    "h8": {
+      "set": {
+        "mlp.hidden": 8
+      },
+      "params_from": "runs/ledge_B3/h8__s{seed}/params.npz"
+    },
+    "h32": {
+      "set": {
+        "mlp.hidden": 32
+      },
+      "params_from": "runs/ledge_B3/h32__s{seed}/params.npz"
+    },
+    "h128": {
+      "set": {
+        "mlp.hidden": 128
+      },
+      "params_from": "runs/ledge_B3/h128__s{seed}/params.npz"
+    }
+  }
+}

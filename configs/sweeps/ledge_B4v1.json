@@ -1,0 +1,43 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_B4v1",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "ledge_val_v1",
+    "method": "sampled"
+  },
+  "variants": {
+    "p50": {
+      "set": {
+        "sampled.period": 0.05,
+        "sampled.hidden": 3
+      }
+    },
+    "p100": {
+      "set": {
+        "sampled.period": 0.1,
+        "sampled.hidden": 3
+      }
+    },
+    "p200": {
+      "set": {
+        "sampled.period": 0.2,
+        "sampled.hidden": 3
+      }
+    }
+  }
+}

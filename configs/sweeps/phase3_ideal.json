@@ -1,14 +1,63 @@
 {
   "base": "configs/wall_avoid_base.json",
   "out": "runs/phase3_ideal",
-  "seeds": [0, 1, 2],
-  "common": {"task.loss": "barrier", "train.steps": 300, "train_hw.mismatch_rstd": 0.0, "train_hw.noise_std": 0.0,
-             "eval_hw.mismatch_rstd": 0.0, "eval_hw.noise_std": 0.0, "eval.eval_set": "wall_avoid_v1"},
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task.loss": "barrier",
+    "train.steps": 300,
+    "train_hw.mismatch_rstd": 0.0,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.mismatch_rstd": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "eval.eval_set": "wall_avoid_v1"
+  },
   "variants": {
-    "digital_g6": {"set": {"method": "digital_turn_away", "hand_gain": 6.0}, "seeds": [0]},
-    "digital_g2": {"set": {"method": "digital_turn_away", "hand_gain": 2.0}, "seeds": [0]},
-    "hand_g6":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 6.0, "train.steps": 0}, "seeds": [0]},
-    "hand_g2":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 2.0, "train.steps": 0}, "seeds": [0]},
-    "trained":    {"set": {}}
+    "digital_g6": {
+      "set": {
+        "method": "digital_turn_away",
+        "hand_gain": 6.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "digital_g2": {
+      "set": {
+        "method": "digital_turn_away",
+        "hand_gain": 2.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "hand_g6": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 6.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "hand_g2": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 2.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "trained": {
+      "set": {}
+    }
   }
 }

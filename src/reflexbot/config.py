@@ -88,15 +88,36 @@ class EvalCfg:
 
 
 @dataclass(frozen=True)
+class MLPCfg:
+    hidden: int = 16              # hidden units of the memoryless digital map (method "mlp", baseline B3)
+    init_scale: float = 0.5       # weight scale at initialisation
+
+
+@dataclass(frozen=True)
+class SampledCfg:
+    """The sampled digital recurrent controller (method "sampled", baseline B4)."""
+    hidden: int = 4               # discrete-time cells
+    period: float = 0.05          # control period (s); a multiple of the save interval
+    tau: float = 0.2              # cell time constant (s), as the analog circuit's
+    adc_bits: int = 8             # sensor converter bits (0 = continuous)
+    dac_bits: int = 8             # wheel-command converter bits (0 = continuous)
+    weight_bits: int = 8          # stored weight bits (0 = continuous)
+    weight_range: float = 4.0     # weights live in [-weight_range, weight_range]
+    init_scale: float = 0.5
+
+
+@dataclass(frozen=True)
 class RunConfig:
     name: str = ""
-    method: str = "analog"               # analog | digital_turn_away | digital_cliff_memoryless | digital_cliff_timer
+    method: str = "analog"               # analog | mlp (trained memoryless map) | sampled (digital RNN) | digital_turn_away | digital_cliff_memoryless | digital_cliff_timer
     task_name: str = "wall_avoid"        # "wall_avoid" (reflex 1, task section) or "ledge" (reflex 2, ledge section)
     seed: int = 0                        # initial parameters, training batches, training hardware draws
     hand_gain: float = 2.0               # gain of the digital turn-away policy (method digital_turn_away)
     ctrl: CtrlCfg = CtrlCfg()
     robot: RobotCfg = RobotCfg()
     hand: HandCfg = HandCfg()
+    mlp: MLPCfg = MLPCfg()
+    sampled: SampledCfg = SampledCfg()
     train_hw: HardwareCfg = HardwareCfg()
     eval_hw: HardwareCfg = HardwareCfg()
     task: WallAvoidTask = WallAvoidTask()

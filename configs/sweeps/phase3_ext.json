@@ -1,32 +1,183 @@
 {
   "base": "configs/wall_avoid_base.json",
   "out": "runs/phase3_ext",
-  "seeds": [0, 1, 2],
-  "common": {"task.loss": "barrier", "train.steps": 300, "eval.eval_set": "wall_avoid_v1", "hand_gain": 6.0},
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task.loss": "barrier",
+    "train.steps": 300,
+    "eval.eval_set": "wall_avoid_v1",
+    "hand_gain": 6.0
+  },
   "variants": {
-    "hand_g6":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 6.0, "train.steps": 0}, "seeds": [0],
-                   "grid": {"eval_hw.mismatch_rstd": [0.4, 0.5], "eval_hw.noise_std": [0.0, 0.05]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}},
-    "hand_g2":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 2.0, "train.steps": 0}, "seeds": [0],
-                   "grid": {"eval_hw.mismatch_rstd": [0.4, 0.5], "eval_hw.noise_std": [0.0, 0.05]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}},
-    "trained":    {"set": {},
-                   "grid": {"eval_hw.mismatch_rstd": [0.4, 0.5], "eval_hw.noise_std": [0.0, 0.05]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}},
-    "ideal_then": {"set": {"train_hw.mismatch_rstd": 0.0, "train_hw.noise_std": 0.0},
-                   "grid": {"eval_hw.mismatch_rstd": [0.4, 0.5], "eval_hw.noise_std": [0.0, 0.05]},
-                   "params_from": "runs/phase3_ideal/trained__s{seed}/params.npz"},
-    "hand_g6_noise":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 6.0, "train.steps": 0}, "seeds": [0],
-                   "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3], "eval_hw.noise_std": [0.2, 0.5]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}},
-    "hand_g2_noise":    {"set": {"ctrl.init": "turn_away", "ctrl.turn_away_gain": 2.0, "train.steps": 0}, "seeds": [0],
-                   "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3], "eval_hw.noise_std": [0.2, 0.5]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}},
-    "ideal_then_noise": {"set": {"train_hw.mismatch_rstd": 0.0, "train_hw.noise_std": 0.0},
-                   "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3], "eval_hw.noise_std": [0.2, 0.5]},
-                   "params_from": "runs/phase3_ideal/trained__s{seed}/params.npz"},
-    "trained_noise":    {"set": {},
-                   "grid": {"eval_hw.mismatch_rstd": [0.0, 0.3], "eval_hw.noise_std": [0.2, 0.5]},
-                   "tie": {"train_hw.mismatch_rstd": "eval_hw.mismatch_rstd", "train_hw.noise_std": "eval_hw.noise_std"}}
+    "hand_g6": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 6.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ],
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.4,
+          0.5
+        ],
+        "eval_hw.noise_std": [
+          0.0,
+          0.05
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    },
+    "hand_g2": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 2.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ],
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.4,
+          0.5
+        ],
+        "eval_hw.noise_std": [
+          0.0,
+          0.05
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    },
+    "trained": {
+      "set": {},
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.4,
+          0.5
+        ],
+        "eval_hw.noise_std": [
+          0.0,
+          0.05
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    },
+    "ideal_then": {
+      "set": {
+        "train_hw.mismatch_rstd": 0.0,
+        "train_hw.noise_std": 0.0
+      },
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.4,
+          0.5
+        ],
+        "eval_hw.noise_std": [
+          0.0,
+          0.05
+        ]
+      },
+      "params_from": "runs/phase3_ideal/trained__s{seed}/params.npz"
+    },
+    "hand_g6_noise": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 6.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ],
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.3
+        ],
+        "eval_hw.noise_std": [
+          0.2,
+          0.5
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    },
+    "hand_g2_noise": {
+      "set": {
+        "ctrl.init": "turn_away",
+        "ctrl.turn_away_gain": 2.0,
+        "train.steps": 0
+      },
+      "seeds": [
+        0
+      ],
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.3
+        ],
+        "eval_hw.noise_std": [
+          0.2,
+          0.5
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    },
+    "ideal_then_noise": {
+      "set": {
+        "train_hw.mismatch_rstd": 0.0,
+        "train_hw.noise_std": 0.0
+      },
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.3
+        ],
+        "eval_hw.noise_std": [
+          0.2,
+          0.5
+        ]
+      },
+      "params_from": "runs/phase3_ideal/trained__s{seed}/params.npz"
+    },
+    "trained_noise": {
+      "set": {},
+      "grid": {
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.3
+        ],
+        "eval_hw.noise_std": [
+          0.2,
+          0.5
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
+        "train_hw.noise_std": "eval_hw.noise_std"
+      }
+    }
   }
 }

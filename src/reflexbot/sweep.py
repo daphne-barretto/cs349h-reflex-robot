@@ -63,8 +63,9 @@ def expand(sweep: dict):
                     ovs.append("params_from=" + spec["params_from"].format(seed=seed, grid=grid_suffix,
                                                                            **{short[k]: v for k, v in zip(keys, combo)}))
                 cfg = base.with_overrides(ovs)
-                cell = (cfg.task_name, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim, cfg.train.lr,
-                        cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params, tuple(cfg.ctrl.w_range))
+                cell = (cfg.task_name, cfg.method, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim,
+                        cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params,
+                        tuple(cfg.ctrl.w_range), cfg.mlp, cfg.sampled)
                 runs.append({"name": name, "variant": vname, "config": cfg,
                              "out": str(Path(sweep["out"]) / name), "cell": cell})
     return runs
@@ -72,7 +73,7 @@ def expand(sweep: dict):
 
 def estimate(run) -> float:
     cfg = run["config"]
-    if cfg.method != "analog":
+    if cfg.method.startswith("digital"):
         return 3.0
     sde_train = cfg.train_hw.noise_std > 0
     sde_eval = cfg.eval_hw.noise_std > 0
