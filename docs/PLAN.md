@@ -986,7 +986,16 @@ circuit, 150 steps at `w_turn 20`, bits 1–4, 5 seeds.
 
 **E1 with five seeds.** `phase3_ideal`, `phase3_core`, `phase3_ext` extended
 to seeds 0–4 (the hand and digital rows are seed-free); figures regenerated
-by `scripts/analyze_phase3.py`.
+by `scripts/analyze_phase3.py`. Collision rate (%) at mismatch 0 / 0.05 /
+0.1 / 0.2 / 0.3 / 0.4 / 0.5, noise 0: trained in cell 0 / 0 / 0 /
+0.04 ± 0.02 / 0.21 ± 0.14 / 6.2 ± 5.1 / 11.6 ± 3.1; trained ideally then
+evaluated 0 / 0 / 0 / 0.13 ± 0.16 / 1.57 ± 1.47 / 9.3 ± 3.6 / 17.2 ± 3.7;
+hand circuit gain 6: 0 through 0.3, 0.15 at 0.4, 7.0 at 0.5; gain 2: 0.2 /
+1.6 / 7.3 / 14.8 at 0.2 / 0.3 / 0.4 / 0.5; digital reflex 0 everywhere.
+Noise 0.05 changes nothing beyond 0.1 points. The Oct 24 three-seed
+conclusions stand: mismatch-aware training beats ideal training by 7.5×
+at 30 % mismatch, the gain-6 hand circuit stays at 0 through 30 % because
+it keeps a larger clearance, and noise is a null axis for T1.
 
 Results are appended as the sweeps finish.
 
