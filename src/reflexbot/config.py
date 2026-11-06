@@ -30,6 +30,7 @@ class CtrlCfg:
     train_bits: int = 0           # > 0: train b-bit digital parameters with Shem's Gumbel-softmax (levels read out at the end)
     clip_params: bool = False     # straight-through clip of every trainable to its attribute range (ledge task: on)
     w_range: tuple = (-10.0, 10.0)   # range of the recurrent couplings (ledge task: (-5, 5))
+    train_tau: bool = False       # train each cell's time constant (rate r = tau_0 / tau_i in [0.25, 4]) along with the couplings
 
 
 @dataclass(frozen=True)

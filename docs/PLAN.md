@@ -948,9 +948,11 @@ avoidance (Phases 1–4); T2 = ledge escape (reflex 2); B1 = the hand analog
 timer A1 and the digital timer D1; B2 = the ideally trained circuit
 evaluated under nonidealities ((d) in Stage C); E1 = the Phase 3 sweep;
 E2 = Stage B's size sweep (T0 = 2 cells, T1 = 3, T2 = 4); E3 = Stage C;
-E4 = Phase 4 on T1, now also on T2. Everything reported in the paper is
-listed in `docs/results/manifest.md` with its sweep config, seeds and
-columns.
+E4 = Phase 4 on T1, now also on T2; E5 = the sampled digital controller
+B4 on the test set (`ledge_B4t1` → `ledge_B4t2`); E6 = the trainable
+time-constant ablation (`ledge_E6tau1` → `ledge_E6tau2`). Everything
+reported in the paper is listed in `docs/results/manifest.md` with its
+sweep config, seeds and columns.
 
 **Gate (B3, trained memoryless map).** New method `mlp` (`src/reflexbot/
 mlp.py`): a two-layer tanh MLP from the two cliff readings to the wheel

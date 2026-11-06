@@ -274,3 +274,28 @@ def test_run_experiment_few_bit(tmp_path):
     rounded = {k: float(quantize_params(jnp.array([v]), 3)[0]) for k, v in ma["params"]["trained"].items()}
     assert mw["params"]["initial"] == rounded                     # the warm start is the rounded analog solution
     assert all(v in grid for v in mw["params"]["trained"].values())
+
+
+def test_trainable_tau_matches_default_at_rate_one():
+    """With train_tau the parameter vector gains one rate per cell; at r = 1 the dynamics equal the default spec."""
+    import jax.numpy as jnp
+    from reflexbot.controller import ControllerConfig, build_controller, with_params
+    from reflexbot.closed_loop import make_rollout, SimConfig
+    base = build_controller(ControllerConfig(mismatch_rstd=0.0, seed=3, n_hidden=1))
+    tau = build_controller(ControllerConfig(mismatch_rstd=0.0, seed=3, n_hidden=1, train_tau=True))
+    assert len(tau.param_names) == len(base.param_names) + 3
+    assert [n for n in tau.param_names if n.startswith("r[")] == ["r[motorL]", "r[motorR]", "r[hidden0]"]
+    # inject the same couplings and r = 1 into the trainable-tau build
+    vec = []
+    base_vals = dict(zip(base.param_names, [float(v) for v in base.model.a_trainable]))
+    for n in tau.param_names:
+        vec.append(1.0 if n.startswith("r[") else base_vals[n])
+    tau_model = with_params(tau.model, jnp.asarray(vec))
+    r0 = jnp.array([0.3, 0.4, 0.7]); sim = SimConfig(duration=3.0, dt=0.05, n_save=31)
+    a = make_rollout(base, sim=sim)(base.model, r0, 0)
+    b = make_rollout(tau, sim=sim)(tau_model, r0, 0)
+    assert jnp.allclose(a["robot"], b["robot"], atol=1e-9)
+    # r = 2 on every cell changes the trajectory
+    vec2 = [2.0 if n.startswith("r[") else base_vals[n] for n in tau.param_names]
+    c = make_rollout(tau, sim=sim)(with_params(tau.model, jnp.asarray(vec2)), r0, 0)
+    assert not jnp.allclose(a["robot"], c["robot"], atol=1e-6)

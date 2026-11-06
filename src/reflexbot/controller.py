@@ -62,6 +62,7 @@ class ControllerConfig:
     logit_sharpness: float = 2.0 # initial logits = -sharpness * ((level - init) / step)^2
     clip_params: bool = False    # straight-through clip of every trainable to its attribute range inside make_args
     w_range: tuple = PARAM_RANGE # range of the recurrent couplings (a separate edge type when it differs from PARAM_RANGE)
+    train_tau: bool = False      # each cell's rate r = tau_0 / tau_i is a trainable (mismatched) attribute in RATE_RANGE (analog only)
 
 
 @dataclass
@@ -85,9 +86,14 @@ class CompiledController:
         return params + jax.lax.stop_gradient(clipped - params)
 
 
+RATE_RANGE = (0.25, 4.0)   # trainable rate r = tau_0 / tau_i: time constants from 4 tau_0 down to tau_0 / 4
+
+
 def build_spec(cfg: ControllerConfig) -> CDGSpec:
     """Ark specification of the controller's node/edge types and dynamics."""
     spec = CDGSpec("reflex-ctrl")
+    if cfg.train_tau and cfg.train_bits > 0:
+        raise ValueError("train_tau is an analog-only option (train_bits must be 0)")
 
     # Couplings and biases: analog values in PARAM_RANGE, or (train_bits > 0) a choice among
     # the levels of a b-bit DAC, trained through Shem's Gumbel-softmax relaxation.
@@ -104,9 +110,15 @@ def build_spec(cfg: ControllerConfig) -> CDGSpec:
     # Analog cell: leaky integrator with bias z and a (mismatched) gain mm.
     bias_def = (AttrDefMismatch(attr_type=param_type, rstd=cfg.mismatch_rstd) if cfg.mismatch_rstd > 0
                 else AttrDef(attr_type=param_type)) if cfg.train_bits > 0 else AttrDef(attr_type=AnalogAttr(PARAM_RANGE))
+    cell_attrs = {"z": bias_def, "mm": gain_def}
+    if cfg.train_tau:
+        # Trainable per-cell rate: the cell's derivative is scaled by r (tau_i = tau_0 / r_i), mismatched like the gain.
+        rate_type = AnalogAttr(RATE_RANGE)
+        cell_attrs["r"] = (AttrDefMismatch(attr_type=rate_type, rstd=cfg.mismatch_rstd) if cfg.mismatch_rstd > 0
+                           else AttrDef(attr_type=rate_type))
     Cell = NodeType(
         name="Cell",
-        attrs={"order": 1, "attr_def": {"z": bias_def, "mm": gain_def}},
+        attrs={"order": 1, "attr_def": cell_attrs},
     )
     # Output nonlinearity of a cell (order 0 = algebraic, no state).
     Act = NodeType(
@@ -129,6 +141,15 @@ def build_spec(cfg: ControllerConfig) -> CDGSpec:
     spec.add_cdg_types(types)
 
     noise = cfg.noise_std if cfg.noise_std > 0 else None
+    if cfg.train_tau:
+        spec.add_production_rules([
+            ProdRule(W, Sens, Cell, DST, DST.r * DST.mm * EDGE.g * VAR(SRC)),   # sensor -> cell
+            ProdRule(W, Sens, Cell, SRC, 0),                                    # sensors have no own dynamics
+            ProdRule(MapE, Cell, Act, DST, DST.act(VAR(SRC))),                  # cell -> its output
+            ProdRule(MapE, Cell, Cell, SELF, SRC.r * (-VAR(SRC) + SRC.mm * SRC.z), noise_exp=noise),  # leak + bias
+            ProdRule(R, Act, Cell, DST, DST.r * DST.mm * EDGE.g * VAR(SRC)),    # recurrent coupling
+        ])
+        return spec
     spec.add_production_rules([
         ProdRule(W, Sens, Cell, DST, DST.mm * EDGE.g * VAR(SRC)),   # sensor -> cell
         ProdRule(W, Sens, Cell, SRC, 0),                            # sensors have no own dynamics
@@ -174,7 +195,11 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
 
     graph = CDG()
     sens = [Sens() for _ in range(n_sensors)]
-    cells = [Cell(z=new_param(f"z[{cell_names[i]}]", 0.0), mm=1.0) for i in range(n_cells)]
+    if cfg.train_tau:
+        cells = [Cell(z=new_param(f"z[{cell_names[i]}]", 0.0), mm=1.0, r=new_param(f"r[{cell_names[i]}]", 1.0))
+                 for i in range(n_cells)]
+    else:
+        cells = [Cell(z=new_param(f"z[{cell_names[i]}]", 0.0), mm=1.0) for i in range(n_cells)]
     acts = [Act(act=tanh_act) for _ in range(n_cells)]
 
     for c, a in zip(cells, acts):
@@ -222,8 +247,10 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
     sens_idx = jnp.array([model.node_to_init_state_id(s.name) for s in sens])
     motor_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[:2]])
     hidden_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[2:]], dtype=int)
-    lo = jnp.array([cfg.w_range[0] if n.startswith("w[") else PARAM_RANGE[0] for n in names], dtype=float)
-    hi = jnp.array([cfg.w_range[1] if n.startswith("w[") else PARAM_RANGE[1] for n in names], dtype=float)
+    def rng_of(n):
+        return cfg.w_range if n.startswith("w[") else RATE_RANGE if n.startswith("r[") else PARAM_RANGE
+    lo = jnp.array([rng_of(n)[0] for n in names], dtype=float)
+    hi = jnp.array([rng_of(n)[1] for n in names], dtype=float)
     return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg, hidden_idx, lo, hi)
 
 

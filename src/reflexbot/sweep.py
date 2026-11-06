@@ -65,7 +65,7 @@ def expand(sweep: dict):
                 cfg = base.with_overrides(ovs)
                 cell = (cfg.task_name, cfg.method, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim,
                         cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params,
-                        tuple(cfg.ctrl.w_range), cfg.mlp, cfg.sampled)
+                        tuple(cfg.ctrl.w_range), cfg.ctrl.train_tau, cfg.mlp, cfg.sampled)
                 runs.append({"name": name, "variant": vname, "config": cfg,
                              "out": str(Path(sweep["out"]) / name), "cell": cell})
     return runs
