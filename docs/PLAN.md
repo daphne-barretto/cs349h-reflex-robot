@@ -1115,6 +1115,16 @@ digital controller matches the analog circuit only when it samples every
 12.5 ms; at 50 ms its learned cruise sits at the resume threshold on two
 seeds of five, and 8 bits cost it three seeds of five.
 
+**WR3 draft (Nov 6, evening).** Sections: intro,
+related work, problem statement, technical approach (system figure and
+the cell equation), evaluation (E1 in text, E2 with the size table, E3
+with the robustness figure, E4 and E5 in text), discussion. Every number
+traces to `docs/results/manifest.md`. Cut from the
+paper for space, still in this file: the E1 figure (`docs/results/paper/
+fig_e1.pdf`), the E4 table (`tab_e4.tex`), the ideal-hardware rows of the
+T2 table (`tab_validity.tex`), the warm-start arm T1w, the 90/120°
+criterion sensitivity, the bump-escape future work.
+
 Results are appended as the sweeps finish.
 
 ## Plan of record (Oct 24, 2026)
