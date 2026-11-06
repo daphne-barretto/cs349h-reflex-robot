@@ -415,3 +415,136 @@ The gate for H1: the best memoryless controller should fail the timed reflex. Va
 | h8 | 5 | nan, nan, 0.00, 0.00, 0.00 | nan, nan, 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.076 | 0.205 | 13.9, 19.5, 14.3, 6.6, 15.8 |
 | h32 | 5 | 0.00, nan, nan, nan, 0.00 | 1.00, nan, nan, nan, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.060 | 0.099 | 10.2, 13.4, 13.1, 17.5, 12.4 |
 | h128 | 5 | 0.00, nan, nan, nan, 0.00 | 0.00, nan, nan, nan, 0.00 | 1.000, 0.000, 0.000, 0.000, 1.000 | 0.252 | 0.756 | -15.9, 20.8, 20.7, 36.8, -11.9 |
+
+## B4, sampled digital RNN, stage 1 (validation set, 150 steps at w_turn 5)
+
+Three discrete-time leaky-integrator cells on a modeled microcontroller: 8-bit ADC and DAC, 8-bit weights, control period p (ms), wheel commands held between ticks.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p50 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 0.75 | 0.000, 0.000, 0.062 | 0.110 | 0.504 | 18.6, 9.3, 19.3 |
+| p100 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.062 | 0.106 | 0.494 | 24.4, 9.9, 16.0 |
+| p200 | 3 | 0.00, 0.00, 0.00 | 1.00, 0.00, 0.80 | 0.000, 1.000, 0.062 | 0.209 | 0.495 | 21.7, -25.7, 15.8 |
+
+## B4, sampled digital RNN, stage 2 (validation set, + 150 steps at w_turn 20)
+
+Same runs after the second stage; the control period is the digital controller's latency knob.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p50 | 3 | 0.92, nan, nan | 0.00, nan, nan | 0.000, 0.000, 0.000 | 0.097 | 0.070 | 1.1, 13.1, 12.8 |
+| p100 | 3 | 0.00, nan, nan | 0.44, nan, nan | 0.562, 0.000, 0.000 | 0.164 | 0.142 | -1.5, 16.9, 11.9 |
+| p200 | 3 | 0.00, 0.00, 0.00 | 0.33, 0.00, 1.00 | 0.688, 0.938, 0.000 | 0.192 | 0.227 | -1.3, -6.1, 5.3 |
+
+## B4 diagnosis, stage 1 (validation set, 300 steps at w_turn 5, 50 ms; h = cells, q = bits, 0 = continuous)
+
+The circuit's full stage-1 length: the 150-step runs above stopped where the analog circuit's loss was still at 1.9.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h3q0 | 3 | 0.00, 1.00, 0.92 | 1.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.134 | 0.177 | 7.5, 1.2, 0.9 |
+| h3q8 | 3 | 0.00, 0.00, 0.75 | 1.00, 1.00, 0.00 | 0.000, 0.000, 0.375 | 0.136 | 0.319 | 2.3, 19.2, -1.7 |
+| h8q0 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.114 | 0.270 | 23.7, 8.5, 5.1 |
+| h8q8 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.133 | 0.235 | 5.7, 2.7, 9.5 |
+
+## B4 diagnosis, stage 2 (+ 150 steps at w_turn 20)
+
+Seeds that had the reflex after stage 1 cruise at 0.150 m/s after stage 2, on the resume threshold, and are scored stalled.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h3q0 | 3 | nan, 0.00, 0.00 | nan, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.108 | 0.182 | 14.0, 1.7, 13.9 |
+| h3q8 | 3 | 1.00, 0.00, 0.00 | 0.00, 1.00, 0.00 | 0.000, 0.000, 1.000 | 0.213 | 0.117 | 2.3, 11.5, -7.2 |
+| h8q0 | 3 | nan, 0.00, nan | nan, 1.00, nan | 0.000, 0.000, 0.000 | 0.091 | 0.153 | 9.7, 3.2, 13.4 |
+| h8q8 | 3 | 0.00, nan, 0.00 | 1.00, nan, 1.00 | 0.000, 0.000, 0.000 | 0.075 | 0.061 | 9.8, 16.6, 1.1 |
+
+## B4 control period, stage 1 (validation set, 300 steps; p = period in ms, q = bits)
+
+12.5 ms samples at the simulator step (`sim.n_save 961`); 50 ms holds each command for 1 cm of travel, the width of the sensor ramp.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p12q0 | 3 | 0.00, 1.00, 0.77 | 1.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.172 | 0.383 | 16.9, 1.1, 1.0 |
+| p12q8 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.162 | 0.369 | 9.1, 2.9, 3.2 |
+| p50q0 | 3 | 0.00, 1.00, 0.92 | 1.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.134 | 0.177 | 7.5, 1.2, 0.9 |
+| p50q8 | 3 | 0.00, 0.00, 0.75 | 1.00, 1.00, 0.00 | 0.000, 0.000, 0.375 | 0.136 | 0.319 | 2.3, 19.2, -1.7 |
+| p100q0 | 3 | 0.00, 0.00, 0.00 | 0.30, 0.20, 0.20 | 0.500, 0.750, 0.688 | 0.344 | 0.442 | 8.8, -0.1, -0.8 |
+| p100q8 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 0.00 | 0.000, 0.000, 0.062 | 0.137 | 0.383 | 2.7, 14.4, 0.2 |
+| p200q0 | 3 | 0.00, 0.00, 0.00 | 0.13, 0.43, 0.00 | 0.812, 0.250, 1.000 | 0.308 | 0.865 | -1.4, 15.0, -15.4 |
+| p200q8 | 3 | 0.00, 0.00, nan | 0.00, 0.20, nan | 1.000, 0.500, 0.000 | 0.282 | 0.584 | -11.9, -3.2, 26.1 |
+
+## B4 control period, stage 2 (+ 150 steps at w_turn 20)
+
+At 12.5 ms the continuous controller succeeds on all three seeds; at 100 ms and above it falls or stalls.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p12q0 | 3 | 1.00, 0.92, 1.00 | 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.173 | 0.151 | 1.5, 1.0, 1.0 |
+| p12q8 | 3 | 0.00, 0.00, nan | 1.00, 1.00, nan | 0.000, 0.000, 0.000 | 0.118 | 0.196 | 2.4, 8.3, 13.2 |
+| p50q0 | 3 | nan, 0.00, 0.00 | nan, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.108 | 0.182 | 14.0, 1.7, 13.9 |
+| p50q8 | 3 | 1.00, 0.00, 0.00 | 0.00, 1.00, 0.00 | 0.000, 0.000, 1.000 | 0.213 | 0.117 | 2.3, 11.5, -7.2 |
+| p100q0 | 3 | 0.00, nan, 0.00 | 0.67, nan, 0.73 | 0.312, 0.000, 0.250 | 0.077 | 0.247 | 0.4, 20.2, -1.4 |
+| p100q8 | 3 | 0.00, 0.00, 0.92 | 1.00, 0.00, 0.00 | 0.000, 1.000, 0.000 | 0.191 | 0.256 | 6.6, -12.1, 2.6 |
+| p200q0 | 3 | 0.00, 0.00, 0.00 | 1.00, 0.50, 1.00 | 0.000, 0.125, 0.000 | 0.104 | 0.523 | 13.3, 20.9, 19.2 |
+| p200q8 | 3 | 0.00, nan, 0.00 | 0.00, nan, 0.00 | 1.000, 0.062, 1.000 | 0.309 | 0.342 | -15.8, 13.6, -13.3 |
+
+## B4 quantization ablation, stage 1 (validation set, 50 ms, one 8-bit quantizer at a time)
+
+No single quantizer explains the 8-bit arm's lower reliability (continuous: 2 of 3 seeds; all three quantizers: 0 of 3).
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| w8 | 3 | 0.00, 0.92, 0.00 | 1.00, 0.00, 1.00 | 0.000, 0.000, 0.000 | 0.155 | 0.371 | 6.1, 1.0, 13.6 |
+| adc8 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.163 | 0.433 | 16.7, 7.8, 3.4 |
+| dac8 | 3 | 0.00, 0.91, 0.00 | 1.00, 0.00, 0.00 | 0.000, 0.000, 1.000 | 0.231 | 0.786 | 9.7, 1.9, -4.1 |
+
+## B4 on the evaluation set `ledge_v1`, stage 1 (300 steps at w_turn 5, 5 seeds)
+
+The paper's E5 arms: continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p12q0 | 5 | 0.00, 1.00, 0.98, 0.94, 0.98 | 1.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.174 | 0.318 | 15.1, 1.1, 1.1, 1.0, 2.1 |
+| p12q8 | 5 | 0.00, 0.00, 0.00, 0.00, 0.85 | 1.00, 1.00, 1.00, 1.00, 0.12 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.164 | 0.366 | 6.7, 3.3, 3.9, 5.5, 3.1 |
+| p50q0 | 5 | 0.00, 0.98, 1.00, 0.94, 0.98 | 1.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.161 | 0.182 | 12.8, 0.9, 0.9, 0.9, 0.9 |
+
+## B4 on the evaluation set `ledge_v1`, stage 2 (+ 150 steps at w_turn 20)
+
+Continuous at 12.5 ms matches the analog circuit (0.84-0.94, 0 falls); at 50 ms two seeds cruise at or under 0.15 m/s after stage 2 and are scored stalled.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| p12q0 | 5 | 0.94, 0.88, 0.84, 0.92, 0.90 | 0.00, 0.00, 0.00, 0.00, 0.07 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.170 | 0.137 | 1.1, 1.1, 1.2, 1.0, 1.3 |
+| p12q8 | 5 | 0.00, 0.00, nan, 0.92, 0.92 | 1.00, 1.00, nan, 0.02, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.148 | 0.187 | 3.0, 5.9, 14.7, 1.0, 1.0 |
+| p50q0 | 5 | nan, 0.00, 0.00, 0.93, 0.94 | nan, 1.00, 1.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.128 | 0.159 | 15.8, 1.1, 11.8, 0.8, 1.2 |
+
+## E4a, DAC bits: the two-stage circuit rounded to b-bit levels (evaluation set `ledge_v1`, 5 % mismatch)
+
+Stage-2 parameters of `ledge_B2/T1` rounded to a signed b-bit grid over the parameter range; evaluation only.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| b1 | 5 | 0.00, 0.02, 0.02, 0.00, 0.00 | 0.00, 0.00, 0.00, 0.00, 0.00 | 1.000, 0.984, 0.984, 1.000, 1.000 | 0.200 | 0.000 | -8.1, -7.5, -7.5, -8.1, -8.1 |
+| b2 | 5 | 0.00, 0.00, 0.02, 0.00, 0.00 | 0.97, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.984, 1.000, 1.000 | 0.200 | 0.000 | 2.9, 0.5, -4.8, -4.8, -4.8 |
+| b3 | 5 | 1.00, 1.00, 0.00, 0.87, 0.00 | 0.00, 0.00, 0.91, 0.00, 0.00 | 0.000, 0.000, 0.087, 0.000, 0.000 | 0.200 | 0.000 | 0.9, 0.9, 1.8, 0.9, 0.5 |
+| b4 | 5 | 0.88, 0.23, 0.93, 0.88, 0.59 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.200 | 0.000 | 1.0, 0.6, 1.1, 1.1, 1.0 |
+| b6 | 5 | 0.84, 0.88, 0.87, 0.92, 0.86 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.200 | 0.000 | 1.0, 1.1, 1.0, 1.1, 1.0 |
+
+## E4b, DAC bits: few-bit training with Shem's digital trainables (warm start from the stage-2 circuit, 150 steps)
+
+Couplings and biases as b-bit choices (Gumbel-softmax, straight-through for the last third), warm-started from the rounded stage-2 circuit.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| b1 | 5 | 0.00, 0.00, 0.02, 0.00, 0.00 | 0.97, 0.99, 0.00, 0.97, 0.00 | 0.000, 0.000, 0.984, 0.000, 1.000 | 0.200 | 0.000 | 3.0, 3.1, -4.7, 3.0, -4.7 |
+| b2 | 5 | 0.93, 0.98, 0.00, 0.93, 0.84 | 0.00, 0.00, 1.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.200 | 0.000 | 1.3, 1.3, 3.0, 1.3, 1.2 |
+| b3 | 5 | 0.91, 0.87, 0.85, 0.90, 0.87 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.200 | 0.000 | 1.3, 1.3, 1.0, 1.3, 0.9 |
+| b4 | 5 | 1.00, 0.97, 0.88, 0.92, 0.86 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.200 | 0.000 | 1.0, 1.3, 1.0, 1.2, 0.9 |
+
+## E4c, control: the same 150 extra steps without quantization (warm start from the stage-2 circuit)
+
+Separates the effect of few-bit training from the effect of 150 more steps at w_turn 20.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| b0 | 5 | 0.80, 0.86, 0.92, 0.95, 0.88 | 0.14, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.189 | 0.149 | 2.3, 1.1, 1.2, 1.1, 1.0 |

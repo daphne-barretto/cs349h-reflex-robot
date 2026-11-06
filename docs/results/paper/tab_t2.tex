@@ -1,0 +1,20 @@
+\setlength{\tabcolsep}{3pt}\begin{tabular}{lcc}
+\toprule
+controller & success per seed & falls (\%) \\
+\midrule
+\multicolumn{3}{l}{\textit{ideal hardware}} \\
+memoryless maps, hand and trained B3 (17 runs) & 0.00 on every run & 0.0 (15), 100.0 (2) \\
+hand circuit, 2 cells, motor self-coupling & 1.00 & 0.0 \\
+hand analog timer B1, 3 cells, latch & 1.00 & 0.0 \\
+digital timer, two states & 1.00 & 0.0 \\
+\midrule
+\multicolumn{3}{l}{\textit{5\% mismatch, held-out set}} \\
+trained, 2 cells (no hidden cell) & 0.86/0.88/0.97/0.89/0.95 & 0.0 ($\times$5) \\
+trained, 3 cells (one hidden cell) & 0.90/0.87/0.90/0.87/0.86 & 0.0 ($\times$5) \\
+trained, 4 cells & 0.96/0.89/0.00 & 0.0 ($\times$3) \\
+trained, 3 cells, from the hand design & 0.90/0.00/0.93 & 0.0 ($\times$3) \\
+trained, 6 cells & 0.00/0.94/0.84 & 0.0 ($\times$3) \\
+hand analog timer B1 & 0.90 & 0.0 \\
+digital timer & 0.96 & 0.0 \\
+\bottomrule
+\end{tabular}

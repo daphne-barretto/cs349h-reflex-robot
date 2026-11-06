@@ -1,7 +1,7 @@
 """Paper figures and tables (WR3/WR4) from the sweep results.
 
 Writes docs/results/paper/: fig_e1.pdf (T1 collision rate vs mismatch), fig_e3.pdf (T2 falls and success vs mismatch
-at three noise levels), tab_validity.tex (T2 needs memory), tab_e2.tex (T2 vs circuit size). Every number comes from
+at three noise levels), tab_validity.tex (T2 needs memory), tab_e2.tex (T2 vs circuit size), tab_e4.tex (T2 vs bits per parameter). Every number comes from
 runs.csv files written by scripts/sweep.py; the manifest (docs/results/manifest.md) lists the sweeps.
 """
 
@@ -81,7 +81,7 @@ def fig_e3():
     idl = {**cells(C4, "T1d"), **cells(C4, "T1dn")}; idl_s = {**cells(C4, "T1d", "encounter_success", False), **cells(C4, "T1dn", "encounter_success", False)}
     d1 = cells(C, "D1", "encounter_success", False)
     d1_s = next(iter(d1.values()))[0] if d1 else None
-    fig, axes = plt.subplots(2, 3, figsize=(7.2, 3.6), sharex="col", sharey="row")
+    fig, axes = plt.subplots(2, 3, figsize=(7.2, 2.5), sharex="col", sharey="row")
     for j, noise in enumerate((0.0, 0.2, 0.5)):
         for i, (data, ylabel) in enumerate([((hand, tr, idl), "fall rate (%)"), ((hand_s, tr_s, idl_s), "per-encounter success")]):
             ax = axes[i, j]
@@ -106,8 +106,12 @@ def fig_e3():
 
 
 def fmt_seeds(vals, nd=2):
-    """Per-seed values; a dash marks a run with no valid encounter (the controller never reaches the edge)."""
-    return ", ".join("--" if (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}" for v in vals)
+    """Per-seed values separated by slashes; identical values collapse to one with the seed count; a dash marks a run
+    with no valid encounter (the controller never reaches the edge)."""
+    txt = ["--" if (isinstance(v, float) and np.isnan(v)) else f"{v:.{nd}f}" for v in vals]
+    if len(txt) > 1 and len(set(txt)) == 1:
+        return f"{txt[0]} ($\\times${len(txt)})"
+    return "/".join(txt)
 
 
 def tab_validity():
@@ -121,7 +125,7 @@ def tab_validity():
                            ("D1", "digital timer", "two states")):
         b = best(fam)
         if b:
-            lines.append(f"{name} & {mem} & {b['encounter_success']:.2f} & {100 * b['failure_rate']:.1f} \\\\")
+            lines.append(f"{name} ({mem}) & {b['encounter_success']:.2f} & {100 * b['failure_rate']:.1f} \\\\")
     B3 = rows("runs/ledge_B3b")
     if B3:
         for h in sorted({int(r["mlp.hidden"]) for r in B3}):
@@ -137,7 +141,7 @@ def tab_e2():
     for var, name, n in (("T0", "trained, no hidden cell", 2), ("T1", "trained, one hidden cell", 3), ("T2", "trained, two hidden cells", 4), ("T1w", "trained from the hand design", 3)):
         sel = sorted([r for r in B2 if r["variant"] == var], key=lambda r: r["seed"])
         if sel:
-            lines.append(f"{name} & {n} & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
+            lines.append(f"{name} ({n}) & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
     sel = sorted([r for r in N6 if r["variant"] == "T3"], key=lambda r: r["seed"])
     if sel:
         lines.append(f"trained, four hidden cells & 6 & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
@@ -152,9 +156,75 @@ def tab_e2():
     (OUT / "tab_e2.tex").write_text("\n".join(lines) + "\n")
 
 
+def tab_t2():
+    """One T2 table: the memoryless controllers (hand designs on the validation set, trained maps on the held-out set,
+    ideal hardware) collapsed to one line, the timers on ideal hardware, then every controller at 5% mismatch on the
+    held-out set, per seed."""
+    A = rows("runs/ledge_A"); B3 = rows("runs/ledge_B3b"); B2 = rows("runs/ledge_B2"); N6 = rows("runs/ledge_E2n6b"); C = rows("runs/ledge_C")
+    import math
+    def best(fam, rstd=0.0):
+        sel = [r for r in A if r["variant"] == fam and r["eval_hw.mismatch_rstd"] == rstd]
+        return max(sel, key=lambda r: r["encounter_success"]) if sel else None
+    lines = ["\\setlength{\\tabcolsep}{3pt}\\begin{tabular}{lcc}", "\\toprule", "controller & success per seed & falls (\\%) \\\\", "\\midrule",
+             "\\multicolumn{3}{l}{\\textit{ideal hardware}} \\\\"]
+    memless = [best("D0"), best("A0")]
+    succ = [_num(r["encounter_success"]) for r in B3]; falls = [100 * _num(r["failure_rate"]) for r in B3]
+    n_fall = sum(1 for f in falls if f > 50)
+    hand_ok = all(b is not None and b["encounter_success"] == 0.0 for b in memless)
+    lines.append(f"memoryless maps, hand and trained B3 ({2 + len(B3)} runs) & 0.00 on every run{'' if hand_ok else ' [check]'} & 0.0 ({2 + len(B3) - n_fall}), 100.0 ({n_fall}) \\\\")
+    for fam, name in (("A0w", "hand circuit, 2 cells, motor self-coupling"), ("A1", "hand analog timer B1, 3 cells, latch"), ("D1", "digital timer, two states")):
+        b = best(fam)
+        if b:
+            lines.append(f"{name} & {b['encounter_success']:.2f} & {100 * b['failure_rate']:.1f} \\\\")
+    lines += ["\\midrule", "\\multicolumn{3}{l}{\\textit{5\\% mismatch, held-out set}} \\\\"]
+    for var, name in (("T0", "trained, 2 cells (no hidden cell)"), ("T1", "trained, 3 cells (one hidden cell)"),
+                      ("T2", "trained, 4 cells"), ("T1w", "trained, 3 cells, from the hand design")):
+        sel = sorted([r for r in B2 if r["variant"] == var], key=lambda r: r["seed"])
+        if sel:
+            lines.append(f"{name} & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
+    sel = sorted([r for r in N6 if r["variant"] == "T3"], key=lambda r: r["seed"])
+    if sel:
+        lines.append(f"trained, 6 cells & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
+    for var, name in (("A1", "hand analog timer B1"), ("D1", "digital timer")):
+        sel = [r for r in C if r["variant"] == var and r["eval_hw.mismatch_rstd"] in (0.05, 0.0) and r["eval_hw.noise_std"] == 0.0]
+        sel = sorted(sel, key=lambda r: r["eval_hw.mismatch_rstd"])
+        if sel:
+            r = sel[-1] if var == "A1" else sel[0]
+            lines.append(f"{name} & {r['encounter_success']:.2f} & {100 * r['failure_rate']:.1f} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    (OUT / "tab_t2.tex").write_text("\n".join(lines) + "\n")
+
+
+def tab_e4():
+    """E4: the stage-2 three-cell circuit (B2 T1) rounded to b bits after training, and trained with b-bit parameters
+    from the same warm start; b0 is the same extra training without quantization (control)."""
+    R = rows("runs/ledge_E4_round"); T = rows("runs/ledge_E4_train")
+    import os
+    C = rows("runs/ledge_E4_cont") if os.path.exists("runs/ledge_E4_cont/runs.csv") else []
+    B2 = rows("runs/ledge_B2")
+    lines = ["\\setlength{\\tabcolsep}{3pt}\\begin{tabular}{lcccc}", "\\toprule",
+             "bits & \\multicolumn{2}{c}{rounded after training} & \\multicolumn{2}{c}{trained at $b$ bits} \\\\",
+             "\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}",
+             " & success per seed & falls (\\%) & success per seed & falls (\\%) \\\\", "\\midrule"]
+    def cell(sel):
+        if not sel:
+            return "--", "--"
+        return fmt_seeds([r["encounter_success"] for r in sel]), fmt_seeds([100 * r["failure_rate"] for r in sel], 1)
+    sel = sorted([r for r in B2 if r["variant"] == "T1"], key=lambda r: r["seed"])
+    a, b = cell(sel)
+    c, d = cell(sorted([r for r in C if r["variant"] == "b0"], key=lambda r: r["seed"]))
+    lines.append(f"continuous & {a} & {b} & {c} & {d} \\\\")
+    for bits in (6, 4, 3, 2, 1):
+        a, b = cell(sorted([r for r in R if r["variant"] == f"b{bits}"], key=lambda r: r["seed"]))
+        c, d = cell(sorted([r for r in T if r["variant"] == f"b{bits}"], key=lambda r: r["seed"]))
+        lines.append(f"{bits} & {a} & {b} & {c} & {d} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    (OUT / "tab_e4.tex").write_text("\n".join(lines) + "\n")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fig_e1(); fig_e3(); tab_validity(); tab_e2()
+    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 

@@ -1015,6 +1015,106 @@ on five seeds) or two (0.86–0.97); the size sweep is flat from two cells
 up and the extra cells only add a seed that stays in a degenerate
 solution.
 
+**E4 on T2, results (`ledge_E4_round`, `ledge_E4_train`, `ledge_E4_cont`;
+stage-2 three-cell circuit T1 from `ledge_B2`, `ledge_v1` at 5 % mismatch,
+seeds 0–4).** Unrounded: success 0.90 / 0.87 / 0.90 / 0.87 / 0.86, 0 falls.
+*Rounded after training* to a b-bit grid over ±5: 6 bits is lossless
+(0.84 / 0.88 / 0.87 / 0.92 / 0.86, 0 falls); 4 bits keeps 0 falls but two
+seeds lose the turn (0.88 / 0.23 / 0.93 / 0.88 / 0.59, wrong heading 0.77
+and 0.41); 3 bits splits (1.00 / 1.00 / 0.00 / 0.87 / 0.00: seed 2 stalls
+with 8.7 % falls, seed 4 edge-follows); 2 bits falls on three seeds
+(98–100 %) and parks or edge-follows on the other two; 1 bit falls on
+every seed (98–100 %). *Trained at b bits* (Shem's digital trainables
+warm-started from the same circuit, 150 steps at `w_turn 20`, hard
+sampling from step 100): 4 bits 1.00 / 0.97 / 0.88 / 0.92 / 0.86 and 3 bits
+0.91 / 0.87 / 0.85 / 0.90 / 0.87, both with 0 falls on all seeds; 2 bits
+0.93 / 0.98 / 0.00 / 0.93 / 0.84 with 0 falls (seed 2 parks at 0.05 m/s);
+1 bit fails (three seeds park, two fall 98–100 %). Control
+(`ledge_E4_cont`): the same 150 extra steps without quantization give
+0.80 / 0.86 / 0.92 / 0.95 / 0.88 (mean 0.88, as before), so the 4-bit
+mean of 0.93 is within the seed spread, not an improvement. Conclusion:
+rounding needs 6 bits, few-bit training needs 3 bits (8 levels per
+parameter, 18 parameters) for the ledge reflex, against 2 bits for wall
+avoidance (Phase 4); 2 bits loses one seed in five to parking. Table:
+`docs/results/paper/tab_e4.tex`.
+
+**B4 diagnosis (validation set).** With the circuit's recipe shortened to
+150 + 150 steps (`ledge_B4v1` → `ledge_B4v2`, three cells, 8-bit
+converters and weights, periods 50 / 100 / 200 ms, 3 seeds) every run
+parks or creeps (success 0.00, stalled 0.6–1.0, speeds 0.06–0.19 m/s).
+The stage-1 loss at 150 steps (2.1–2.6) matches the analog circuit's at
+the same step (1.9), and the analog needed 300. Rerun with 300 + 150 steps
+(`ledge_B4d1` → `ledge_B4d2`, periods 50 ms, hidden 3 and 8, continuous
+and 8-bit): after stage 1 the continuous three-cell controller finds the
+reflex on two seeds of three (success 1.00 and 0.92, 0 falls; seed 0
+parks), the 8-bit one on one seed (0.75, but 37 % falls), and every
+eight-cell controller parks (stalled 1.0) as the memoryless maps did.
+After stage 2 the two working continuous seeds are scored stalled
+(success 0.00) at a lower loss (2.20 → 1.59). Their rollouts show the
+manoeuvre intact (reverse 3 cm, turn −171° on average, 0 falls) followed
+by a cruise at exactly 0.150 m/s, where stage 1 cruised at 0.155 m/s and
+the resume criterion requires ≥ 0.15 m/s for 0.5 s: the fixed criterion
+sits on the controller's cruise speed. The analog circuit cruises at
+0.196 m/s under the same loss. Whether the slower cruise is the cost of
+the 50 ms hold (the robot moves 1 cm per tick, the width of the sensor
+ramp) is being checked with periods 12.5 / 50 / 100 / 200 ms
+(`ledge_B4p1` → `ledge_B4p2`).
+
+**B4 control-period sweep (`ledge_B4p1` → `ledge_B4p2`, validation set,
+three cells, 300 + 150 steps, periods 12.5 / 50 / 100 / 200 ms, continuous
+(q0) and 8-bit converters and weights (q8), 3 seeds).** The 12.5 ms
+variant samples at the simulator step (`sim.n_save 961`), so it holds no
+command longer than the integrator does. After stage 2, q0 at 12.5 ms
+succeeds on all three seeds (1.00 / 0.92 / 1.00, 0 falls, cruise 0.16–0.18
+m/s); at 50 ms the two seeds that had the reflex after stage 1 cruise at
+0.152 and 0.134 m/s and are scored stalled, the third creeps; at 100 ms
+two seeds fall (31 %, 25 %) and one creeps; at 200 ms all three stall,
+creep or fall. After stage 1 alone, q0 finds the reflex on 2 of 3 seeds
+at 12.5 ms (1.00 at 0.197 m/s, 0.77) and at 50 ms (1.00, 0.92), and falls
+on every seed at 100 and 200 ms (50–100 %, cruising at 0.32–0.36 m/s).
+With 8-bit converters and weights no stage-1 run succeeds at any period
+(12 runs: stall, creep or fall) and 2 of 12 stage-2 runs do (50 ms seed 0
+at 1.00, 100 ms seed 2 at 0.92), against 4 of 12 and 3 of 12 continuous.
+Reading: the sampled controller can do the job when it samples as fast as
+the simulator integrates; a 50 ms hold (1 cm of travel per tick, the width
+of the sensor ramp) already costs it a quarter of its cruise speed, and
+100 ms costs it the reflex. Which of the ADC, DAC or weight quantization
+hurts training is being checked (`ledge_B4q1`, each alone at 50 ms), and
+the 12.5 ms and 50 ms arms run on the test set with 5 seeds
+(`ledge_B4t1` → `ledge_B4t2`).
+
+**B4 quantization ablation (`ledge_B4q1`, validation set, 50 ms, three
+cells, stage 1 only, 3 seeds, one quantizer at a time).** 8-bit ADC on the
+readings alone: 0 of 3 seeds recover (all stalled: they reverse and turn
+−121° to −186° but do not resume within 8 s); 8-bit DAC on the commands
+alone: 1 of 3 (0.91; one seed falls 100 %); 8-bit weights alone: 1 of 3
+(0.92). The continuous arm at the same period recovers on 2 of 3 seeds and
+all three quantizers together on 0 of 3. No single quantizer is the cause;
+with three seeds per arm the counts only say that straight-through
+fake quantization makes stage 1 less reliable for this controller. Not
+investigated further: the test-set runs use the continuous controller at
+12.5 and 50 ms and the 8-bit one at 12.5 ms.
+
+**B4 on the test set (`ledge_B4t1` → `ledge_B4t2`, `ledge_v1` at 5 %
+mismatch, three cells, 300 + 150 steps, seeds 0–4).** Continuous at 12.5
+ms (sampled at the simulator step): after stage 2 success 0.94 / 0.88 /
+0.84 / 0.92 / 0.90 with 0 falls on every seed, cruise 0.16–0.18 m/s (after
+stage 1 alone 0.00 / 1.00 / 0.98 / 0.94 / 0.98; seed 0 parks after stage 1
+and stage 2 recovers it). Continuous at 50 ms: after stage 1 four of five
+seeds have the reflex (0.98 / 1.00 / 0.94 / 0.98 at cruise 0.154–0.201
+m/s; seed 0 parks), after stage 2 two of five (0.93, 0.94): seeds 1 and 2
+still do the manoeuvre (reverse 0.6–3.8 cm, turn 136–185°, 0 falls) but
+cruise at 0.152 and 0.134 m/s and are scored stalled, and seed 0 creeps.
+8-bit converters and weights at 12.5 ms: 0.00 / 0.00 / – / 0.92 / 0.92
+(two seeds stall, one creeps). Stage 2 lowers the sampled controller's
+cruise speed on every seed that has the reflex (by 0.002–0.052 m/s at 50
+ms, 0.004–0.017 m/s at 12.5 ms), which the analog circuit does not show
+(0.196 m/s after stage 2). No B4 run falls at either period. Reading for
+the paper (E5): with the same cell equation, loss and schedule, the
+digital controller matches the analog circuit only when it samples every
+12.5 ms; at 50 ms its learned cruise sits at the resume threshold on two
+seeds of five, and 8 bits cost it three seeds of five.
+
 Results are appended as the sweeps finish.
 
 ## Plan of record (Oct 24, 2026)

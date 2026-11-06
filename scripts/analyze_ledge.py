@@ -226,6 +226,20 @@ def digital_baselines(md):
                "Three discrete-time leaky-integrator cells on a modeled microcontroller: 8-bit ADC and DAC, 8-bit weights, control period p (ms), wheel commands held between ticks.")
     _arm_table(md, "B4, sampled digital RNN, stage 2 (validation set, + 150 steps at w_turn 20)", "runs/ledge_B4v2",
                "Same runs after the second stage; the control period is the digital controller's latency knob.")
+    _arm_table(md, "B4 diagnosis, stage 1 (validation set, 300 steps at w_turn 5, 50 ms; h = cells, q = bits, 0 = continuous)", "runs/ledge_B4d1",
+               "The circuit's full stage-1 length: the 150-step runs above stopped where the analog circuit's loss was still at 1.9.")
+    _arm_table(md, "B4 diagnosis, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_B4d2",
+               "Seeds that had the reflex after stage 1 cruise at 0.150 m/s after stage 2, on the resume threshold, and are scored stalled.")
+    _arm_table(md, "B4 control period, stage 1 (validation set, 300 steps; p = period in ms, q = bits)", "runs/ledge_B4p1",
+               "12.5 ms samples at the simulator step (`sim.n_save 961`); 50 ms holds each command for 1 cm of travel, the width of the sensor ramp.")
+    _arm_table(md, "B4 control period, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_B4p2",
+               "At 12.5 ms the continuous controller succeeds on all three seeds; at 100 ms and above it falls or stalls.")
+    _arm_table(md, "B4 quantization ablation, stage 1 (validation set, 50 ms, one 8-bit quantizer at a time)", "runs/ledge_B4q1",
+               "No single quantizer explains the 8-bit arm's lower reliability (continuous: 2 of 3 seeds; all three quantizers: 0 of 3).")
+    _arm_table(md, "B4 on the evaluation set `ledge_v1`, stage 1 (300 steps at w_turn 5, 5 seeds)", "runs/ledge_B4t1",
+               "The paper's E5 arms: continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.")
+    _arm_table(md, "B4 on the evaluation set `ledge_v1`, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_B4t2",
+               "Continuous at 12.5 ms matches the analog circuit (0.84-0.94, 0 falls); at 50 ms two seeds cruise at or under 0.15 m/s after stage 2 and are scored stalled.")
 
 
 def bits_tables(md):
@@ -234,6 +248,8 @@ def bits_tables(md):
                "Stage-2 parameters of `ledge_B2/T1` rounded to a signed b-bit grid over the parameter range; evaluation only.")
     _arm_table(md, "E4b, DAC bits: few-bit training with Shem's digital trainables (warm start from the stage-2 circuit, 150 steps)", "runs/ledge_E4_train",
                "Couplings and biases as b-bit choices (Gumbel-softmax, straight-through for the last third), warm-started from the rounded stage-2 circuit.")
+    _arm_table(md, "E4c, control: the same 150 extra steps without quantization (warm start from the stage-2 circuit)", "runs/ledge_E4_cont",
+               "Separates the effect of few-bit training from the effect of 150 more steps at w_turn 20.")
 
 
 def stage_c(md):
