@@ -986,6 +986,28 @@ penetration), cruise 0.134 m/s mean over the rollout. Hand analog A1
 (g0 10, ledge latch constants): success 1.00, 0 crashes, min mu 0.030 m
 (1 cm penetration).
 
+**Stage A, hand designs on `bump_val_v1` (`bump_A`, Nov 7; full grids in
+`docs/results/bump_results.md`).** H1 holds for the bump task: the
+memoryless digital map D0 parks at the wall (k_t = 0, success 0.00,
+stalled 1.00) or crashes on 81–88 % of rollouts (k_t > 0); the analog map
+A0 parks, crashes, or at best (g0 4, kt0 4) recovers 0.69 with 0.31 wrong
+heading. The digital timer D1 recovers every encounter with T_turn 1.6
+or 2.0 s (T_rev 0.6 or 1.0; 0.46 at T_turn 1.2, wrong heading), 0
+crashes, 0.5–0.7 cm penetration; the ledge constants (1.0, 1.6) are kept.
+The motor-self-coupling latch A0w reaches 1.00 at w_RR 0.95 (ideal) but
+penetrates 2.5–2.8 cm and drops to 0.62–0.66 at 5 % mismatch (stalled
+0.3); w_RR 0.9 gives 0.92 ideal and 0.84–0.85 at 5 %. The hidden-cell
+latch A1 reaches 1.00 on six grid points on ideal hardware (0 crashes,
+heading change 158–214°); by the rule fixed for the ledge (highest
+success, fewest falls, heading change within 145–215°) six tie, so the tie
+is broken on the 5 % mismatch cell of the same validation set: **A1 = g0
+10, w_hh 0.85, G 8, A 5, B 1.3** (ideal 1.00, 5 %: 0.84 success, 0.4 %
+crashes, 3.4 cm min mu, i.e. 0.6 cm penetration, 6.7 cm reversal). At 5 %
+mismatch every A1 point is at 0.62–0.84 with 0–6 % crashes, against 0.90
+and 0 falls for the ledge's A1: the contact pulse is a harder stimulus
+for the hand timer than the cliff reading. Selected timers on `bump_v1`
+at 0 / 5 / 10 / 20 / 30 % mismatch: `bump_H`.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
