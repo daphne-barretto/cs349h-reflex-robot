@@ -1098,6 +1098,22 @@ weight produced on the ledge. Curriculum check: the 2 cm arm warm-started
 from the 4 cm stage-2 circuits (`bump_D3`: T0 and T1 from `bump_B2`,
 150 steps at w_turn 20, 5 seeds).
 
+**2 cm tolerance, warm start from the 4 cm stage-2 circuits (`bump_D3`,
+T0 and T1, 5 seeds, 150 steps at w_turn 20, Nov 7).** Eight of ten runs
+stall or creep (success 0.00–0.03, stalled 0.78–1.00) with 2–19 %
+crashes; T1 seed 4 recovers 0.92 but crashes on 14.4 % of rollouts
+(penetrating 1.7 cm against the 2 cm budget), T1 seed 3 recovers 0.29 with
+47.5 % crashes. Reading: the pressed pivot learned under the 4 cm
+tolerance does not shrink into 2 cm by gradient; the loss has no term
+that rewards backing off before turning, which the hand design gets from
+its fast stop (g0 = 10) and the digital timer from its reverse state. On
+the ledge the cliff sensors' 4 cm of warning made the reversal emerge on
+its own. Last cheap check: train from the hand A1 under the 2 cm
+tolerance (`bump_D4` → `bump_D5`, 5 seeds, two-stage), as T1w on the
+ledge; if the back-off survives training, the trained-from-hand arm is the
+2 cm result, else the bump task's trained result stands with the 4 cm
+tolerance and the pressed pivot, flagged as a task-design decision.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

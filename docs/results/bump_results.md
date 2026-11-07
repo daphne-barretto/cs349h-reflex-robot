@@ -152,6 +152,15 @@ After the second stage.
 | T0 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 0.98 | 0.005, 0.003, 0.004 | 0.058 | 0.054 | 12.4, 10.9, 8.1 |
 | T1 | 3 | 0.00, 0.00, 0.00 | 0.88, 0.89, 0.98 | 0.010, 0.005, 0.034 | 0.058 | 0.190 | 23.6, 24.4, 5.6 |
 
+## Crash tolerance 2 cm, warm start from the 4 cm stage-2 circuits (`runs/bump_D3`, 150 steps at w_turn 20)
+
+Curriculum check: is the 2 cm failure an optimization problem (then the warm start learns) or an infeasibility?
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0 | 5 | 0.00, 0.00, 0.00, 0.03, 0.00 | 0.78, 0.90, 1.00, 0.90, 0.81 | 0.190, 0.086, 0.000, 0.077, 0.160 | 0.122 | 0.221 | 4.8, 4.8, 22.8, 0.6, 2.5 |
+| T1 | 5 | 0.00, 0.00, 0.00, 0.29, 0.92 | 0.85, 0.80, 0.88, 0.02, 0.00 | 0.102, 0.161, 0.020, 0.475, 0.144 | 0.137 | 0.220 | 8.5, 5.4, 12.4, 0.4, 0.3 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.

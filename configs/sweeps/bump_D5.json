@@ -1,0 +1,45 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/bump_D5",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "bump",
+    "robot.sensor_angles": "",
+    "ctrl.clip_params": true,
+    "ctrl.w_range": "-5,5",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "bump_v1",
+    "train.finetune": true,
+    "train.batch_offset": 300,
+    "robot.bump_sensors": "(0.0752,0.0274),(0.0752,-0.0274)",
+    "bump.w_turn": 20.0,
+    "bump.crash_depth": 0.02
+  },
+  "variants": {
+    "T1w": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "hand.g0": 10,
+        "hand.w_hh": 0.85,
+        "hand.G": 8,
+        "hand.A": 5,
+        "hand.B": 1.3
+      },
+      "params_from": "runs/bump_D4/T1w__s{seed}/params.npz"
+    }
+  }
+}
