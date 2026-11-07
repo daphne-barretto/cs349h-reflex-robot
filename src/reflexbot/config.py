@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Optional
 
-from .tasks import LedgeTask, WallAvoidTask
+from .tasks import BumpTask, LedgeTask, WallAvoidTask
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,8 @@ class RobotCfg:
     sensor_angles: tuple = (0.5, -0.5)   # proximity sensors (rad); () for the table
     cliff_sensors: tuple = ()            # downward cliff sensors, body-frame (forward, lateral) spots (m)
     cliff_len: float = 0.01
+    bump_sensors: tuple = ()             # bumpers, body-frame (forward, lateral) rim points (m); reflex 3
+    bump_len: float = 0.01
 
 
 @dataclass(frozen=True)
@@ -111,7 +113,7 @@ class SampledCfg:
 class RunConfig:
     name: str = ""
     method: str = "analog"               # analog | mlp (trained memoryless map) | sampled (digital RNN) | digital_turn_away | digital_cliff_memoryless | digital_cliff_timer
-    task_name: str = "wall_avoid"        # "wall_avoid" (reflex 1, task section) or "ledge" (reflex 2, ledge section)
+    task_name: str = "wall_avoid"        # "wall_avoid" (reflex 1), "ledge" (reflex 2) or "bump" (reflex 3, bump section)
     seed: int = 0                        # initial parameters, training batches, training hardware draws
     hand_gain: float = 2.0               # gain of the digital turn-away policy (method digital_turn_away)
     ctrl: CtrlCfg = CtrlCfg()
@@ -123,6 +125,7 @@ class RunConfig:
     eval_hw: HardwareCfg = HardwareCfg()
     task: WallAvoidTask = WallAvoidTask()
     ledge: LedgeTask = LedgeTask()
+    bump: BumpTask = BumpTask()
     train: TrainCfg = TrainCfg()
     sim: SimCfg = SimCfg()
     eval: EvalCfg = EvalCfg()

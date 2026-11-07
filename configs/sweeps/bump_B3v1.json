@@ -1,0 +1,40 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/bump_B3v1",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "common": {
+    "task_name": "bump",
+    "robot.sensor_angles": "",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "bump_val_v1",
+    "method": "mlp",
+    "robot.bump_sensors": "(0.0752,0.0274),(0.0752,-0.0274)"
+  },
+  "variants": {
+    "h8": {
+      "set": {
+        "mlp.hidden": 8
+      }
+    },
+    "h32": {
+      "set": {
+        "mlp.hidden": 32
+      }
+    },
+    "h128": {
+      "set": {
+        "mlp.hidden": 128
+      }
+    }
+  }
+}

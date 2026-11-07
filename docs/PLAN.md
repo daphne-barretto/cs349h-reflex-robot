@@ -941,6 +941,51 @@ of four converter channels and a clock, the analog timer needs none and
 pays with the Stage C failure curves, and the Shem-trained circuit sits
 in between (0 falls through 20 % mismatch, noise filtered at 0.2).
 
+## Reflex 3: bump escape (design, Nov 7)
+
+T3 in the Nov 5 plan (stretch task). The point of the task: the stimulus
+is a contact pulse that ends as soon as the robot backs off a few
+millimetres, so the action (reverse, pivot, resume) must outlast its
+stimulus by a factor of 10 or more, where a cliff reading lasts until the
+sensor spots are back over the floor (about 0.4 s of reversing).
+
+**Design.** The arena is the 2 m box with walls (`Arena.wall_distance`).
+Two bumpers sit on the body rim at ±20° from the heading, body-frame
+points (0.0752, ±0.0274) m for the 0.08 m radius (the front-most point of
+the body meets a head-on wall only 0.5 cm before the bumpers do; at ±45°
+it would be 2.3 cm). A bumper reads the same smoothstep as a cliff sensor
+of its signed distance inside the arena: 0 clear, 0.5 at contact, 1 once
+pressed 5 mm in (`robot.bump_readings`, ramp `bump_len` 0.01 m). The wall
+is penetrable in the simulator (no contact model, as the ledge has no
+fall model); the robot *crashes* when its body penetrates the wall by
+more than `crash_depth` = 0.04 m (a bumper's travel). With the margin
+signal mu = body margin + 0.04 m the ledge loss and per-encounter metrics
+apply unchanged (`BumpTask(LedgeTask)` with `margin="body"`; the metric
+names keep `fell` = crashed and `min_wheel_clearance` = min mu): the
+free-turn gate opens when mu < 0.10 m (body within 6 cm of the wall), the
+hinge charges when mu < 0.02 m (penetration beyond 2 cm), the barrier is
+the same exponential in mu, the latch prices a crash, the encounter is
+recovered on the same resume / heading / re-onset criteria. Stopping
+distance from 0.2 m/s with an instant full reverse and τ = 0.2 s is 1.8
+cm, so the 4 cm tolerance leaves ~2 cm for the reflex's own delay. Start
+poses: the ledge sampler (75 % approaches a side within ±45° of its
+normal at 0.3–0.6 m, 25 % random interior). Evaluation sets `bump_v1`
+(32 instances × 64 poses) and `bump_val_v1` (16 × 16), committed, with
+their own seed families (`seeds.py`). Hand designs: the ledge timers on
+the two bump readings (`digital_cliff_memoryless`, `digital_cliff_timer`,
+hand analog A0 / A0w / A1 with sensor names `bumpL`/`bumpR`); their
+constants are re-selected on `bump_val_v1` (Stage A, `bump_A`). Trained:
+T0 (2 cells), T1 (3 cells), T1r (3 cells, trainable τ), two-stage 300 +
+150 steps as for the ledge, 5 seeds, `bump_v1` at 5 % mismatch (`bump_B`
+→ `bump_B2`). Tests: `tests/test_bump.py` (bumper geometry, margin, the
+loss ranks escape < stuck < crash, metrics score a synthetic escape).
+
+**Smoke (Nov 7, ideal hardware, `bump_val_v1`).** Digital timer with the
+ledge constants: success 1.00, 0 crashes, min mu 0.035 m (0.5 cm
+penetration), cruise 0.134 m/s mean over the rollout. Hand analog A1
+(g0 10, ledge latch constants): success 1.00, 0 crashes, min mu 0.030 m
+(1 cm penetration).
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

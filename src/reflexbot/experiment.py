@@ -293,7 +293,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     (out / "DONE").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
     r = results["trained"]
     extra = (f", encounter success {r.get('encounter_success', float('nan')):.3f}, min wheel clearance "
-             f"{r.get('min_wheel_clearance_mean', float('nan')):.3f} m" if cfg.task_name == "ledge" else
+             f"{r.get('min_wheel_clearance_mean', float('nan')):.3f} m" if cfg.task_name in ("ledge", "bump") else
              f", min clearance {r.get('min_clearance_mean', float('nan')):.3f} m, quiet |omega| "
              f"{r.get('quiet_turn_rate_mean', float('nan')):.3f} rad/s")
     log(f"  [{timing['total']:6.1f}s] {out.name}: {failure} {r['n_failed']}/{r['n_rollouts']} "

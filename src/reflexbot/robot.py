@@ -27,11 +27,13 @@ class RobotParams:
     sensor_range: float = 0.1     # decay length of the proximity signal (m)
     cliff_sensors: tuple = ()     # downward cliff sensors: body-frame (forward, lateral) floor spots (m); reflex 2
     cliff_len: float = 0.01       # width of a cliff sensor's floor/void transition (smoothstep ramp, m)
+    bump_sensors: tuple = ()      # contact (bumper) sensors: body-frame (forward, lateral) rim points (m); reflex 3
+    bump_len: float = 0.01        # width of a bumper's free/pressed transition (smoothstep ramp, m)
 
     @property
     def n_sensors(self) -> int:
-        """Inputs the controller sees: proximity readings followed by cliff readings."""
-        return len(self.sensor_angles) + len(self.cliff_sensors)
+        """Inputs the controller sees: proximity readings, then cliff readings, then bump readings."""
+        return len(self.sensor_angles) + len(self.cliff_sensors) + len(self.bump_sensors)
 
 
 def body_points(state, points):
@@ -69,9 +71,26 @@ def cliff_readings(state, arena: Arena, p: RobotParams):
     return u * u * (3.0 - 2.0 * u)
 
 
+def bump_readings(state, arena: Arena, p: RobotParams):
+    """Bumper readings in [0, 1], one per rim point: 0 clear of the wall, 0.5 at contact, 1 pressed bump_len / 2 in.
+
+    The same smoothstep as a cliff sensor, of the rim point's signed distance
+    inside the arena: a contact pulse that starts when the point reaches the
+    wall and ends as soon as the robot has backed off by bump_len / 2 (reflex 3,
+    bump escape: the stimulus is over long before the manoeuvre is).
+    """
+    if len(p.bump_sensors) == 0:
+        return jnp.zeros((0,))
+    pts = body_points(state, p.bump_sensors)
+    d = arena.wall_distance(pts[:, 0], pts[:, 1])
+    u = jnp.clip(0.5 - d / p.bump_len, 0.0, 1.0)
+    return u * u * (3.0 - 2.0 * u)
+
+
 def sensor_readings(state, arena: Arena, p: RobotParams):
-    """All controller inputs: proximity readings, then cliff readings (unchanged for robots without cliff sensors)."""
-    return jnp.concatenate([proximity_readings(state, arena, p), cliff_readings(state, arena, p)])
+    """All controller inputs: proximity, then cliff, then bump readings (unchanged for robots without the latter)."""
+    return jnp.concatenate([proximity_readings(state, arena, p), cliff_readings(state, arena, p),
+                            bump_readings(state, arena, p)])
 
 
 def wheel_points(state, p: RobotParams):
@@ -83,6 +102,11 @@ def wheel_margin(state, arena: Arena, p: RobotParams):
     """Signed distance of the nearer wheel inside the floor (m); the robot falls when it is negative."""
     w = wheel_points(state, p)
     return jnp.min(arena.ledge_distance(w[:, 0], w[:, 1]))
+
+
+def body_margin(state, arena: Arena, p: RobotParams):
+    """Signed gap between the body rim and the nearest wall (m); negative = the body penetrates the wall."""
+    return arena.wall_distance(state[0], state[1]) - p.radius
 
 
 def wheel_speeds(motor_cmd, p: RobotParams):

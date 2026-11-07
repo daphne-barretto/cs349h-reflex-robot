@@ -170,7 +170,7 @@ def wall_avoid_metrics(traj, arena: Arena = Arena(), robot: RobotParams = RobotP
 # Design and rationale: docs/PLAN.md, "Reflex 2: ledge avoidance (design, Oct 24)".
 # ======================================================================================
 
-from .robot import wheel_margin  # noqa: E402
+from .robot import body_margin, wheel_margin  # noqa: E402
 
 LEDGE_METRIC_NAMES = (
     "fell", "t_fall", "min_wheel_clearance", "has_encounter", "encounter_valid", "recovered", "fell_first",
@@ -217,6 +217,26 @@ class LedgeTask:
     onset_rearm: float = 0.15      # a new onset needs the wheel margin above this first (hysteresis, design 4.3)
     quiet_margin: float = 0.25
     edge_follow_margin: float = 0.02
+    # margin signal: "wheel" (ledge: the nearer wheel's distance inside the floor) or "body" (bump: the body rim's
+    # gap to the wall plus crash_depth, so that mu < 0 means a crash exactly as it means a fall on the ledge)
+    margin: str = "wheel"
+    crash_depth: float = 0.0
+
+
+@dataclass(frozen=True)
+class BumpTask(LedgeTask):
+    """Reflex 3, bump escape: the square's boundary is a wall, two bumpers on the body rim read contact, and the
+    robot "crashes" when its body penetrates the wall by more than crash_depth (a bumper's travel). The loss and
+    the per-encounter metrics are the ledge task's with mu = body margin + crash_depth."""
+    margin: str = "body"
+    crash_depth: float = 0.04
+
+
+def task_margin(state, arena: Arena, robot: RobotParams, task: LedgeTask):
+    """The task's safety margin mu at one state: a fall (ledge) or a crash (bump) is mu < 0."""
+    if task.margin == "body":
+        return body_margin(state, arena, robot) + task.crash_depth
+    return wheel_margin(state, arena, robot)
 
 
 def sample_poses_ledge(key, n, arena: Arena = Arena(), task: LedgeTask = LedgeTask()):
@@ -244,10 +264,10 @@ def sample_poses_ledge(key, n, arena: Arena = Arena(), task: LedgeTask = LedgeTa
 def ledge_signals(traj, arena: Arena = Arena(), robot: RobotParams = RobotParams(), task: LedgeTask = LedgeTask()):
     """Per step: wheel margin mu_w, forward speed v, turn rate omega, cliff activity c (sum of cliff readings),
     and the free-turn gate q (peak-hold of an onset indicator; the same window for every encounter)."""
-    mu = jax.vmap(lambda r: wheel_margin(r, arena, robot))(traj["robot"])
+    mu = jax.vmap(lambda r: task_margin(r, arena, robot, task))(traj["robot"])
     v, omega = jax.vmap(lambda m: body_velocity(m, robot))(traj["motor"])
     n_prox = len(robot.sensor_angles)
-    c = jnp.sum(traj["sensors"][:, n_prox:], axis=1)
+    c = jnp.sum(traj["sensors"][:, n_prox:], axis=1)      # cliff or bump activity (every non-proximity reading)
     g = jax.nn.sigmoid((task.gate_onset - mu) / task.gate_width)
     dt = traj["t"][1] - traj["t"][0]
     decay = jnp.exp(-dt / task.gate_T)

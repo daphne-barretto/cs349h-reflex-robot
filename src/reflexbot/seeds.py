@@ -5,6 +5,8 @@ can be reproduced or resumed exactly.
   training hardware / noise seeds : [0, 900_000)           drawn per batch from fold_in(PRNGKey(seed), step)
   evaluation set wall_avoid_v1    : chips 1_000_000+i, noise 2_000_000+1000 i + j, poses from PRNGKey(20261113)
   validation set wall_avoid_val_v1: chips 3_000_000+i, noise 4_000_000+1000 i + j, poses from PRNGKey(20261030)
+  ledge_v1 / ledge_val_v1         : chips 5M / 7M, noise 6M / 8M, poses from PRNGKey(20261210 / 20261120)
+  bump_v1 / bump_val_v1           : chips 9M / 11M, noise 10M / 12M, poses from PRNGKey(20261207 / 20261125)
 
 The pose keys are read only by evalset.make_eval_set; never use them in
 pilots or scratch scripts (the evaluation set must stay untouched).
@@ -21,6 +23,8 @@ EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY = 1_000_000, 2_000_000, 20261113
 VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY = 3_000_000, 4_000_000, 20261030
 LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE, LEDGE_EVAL_POSE_KEY = 5_000_000, 6_000_000, 20261210
 LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY = 7_000_000, 8_000_000, 20261120
+BUMP_EVAL_CHIP_BASE, BUMP_EVAL_NOISE_BASE, BUMP_EVAL_POSE_KEY = 9_000_000, 10_000_000, 20261207
+BUMP_VAL_CHIP_BASE, BUMP_VAL_NOISE_BASE, BUMP_VAL_POSE_KEY = 11_000_000, 12_000_000, 20261125
 
 
 def train_key(seed: int):

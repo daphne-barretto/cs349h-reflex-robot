@@ -16,7 +16,7 @@ import jax
 import numpy as np
 
 from .arena import Arena
-from .tasks import LedgeTask, WallAvoidTask
+from .tasks import BumpTask, LedgeTask, WallAvoidTask
 
 EVALSET_DIR = Path(__file__).parent / "evalsets"
 
@@ -68,7 +68,8 @@ def make_eval_set(name, n_inst, n_pose, pose_key, chip_base, noise_base,
     poses = np.asarray(sample_poses(jax.random.PRNGKey(pose_key), n_pose, arena, task), dtype=float)
     chips = chip_base + np.arange(n_inst)
     noises = noise_base + 1000 * np.arange(n_inst)[:, None] + np.arange(n_pose)[None, :]
-    return EvalSet(name, poses, chips, noises, "ledge" if isinstance(task, LedgeTask) else "wall_avoid")
+    kind = "bump" if isinstance(task, BumpTask) else "ledge" if isinstance(task, LedgeTask) else "wall_avoid"
+    return EvalSet(name, poses, chips, noises, kind)
 
 
 def save(es: EvalSet, directory=EVALSET_DIR) -> Path:
@@ -84,15 +85,20 @@ def load(name: str, directory=EVALSET_DIR) -> EvalSet:
 
 
 def standard_sets():
-    from .seeds import (EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY, LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE,
-                        LEDGE_EVAL_POSE_KEY, LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY,
-                        VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY)
+    from .seeds import (BUMP_EVAL_CHIP_BASE, BUMP_EVAL_NOISE_BASE, BUMP_EVAL_POSE_KEY, BUMP_VAL_CHIP_BASE,
+                        BUMP_VAL_NOISE_BASE, BUMP_VAL_POSE_KEY, EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY,
+                        LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE, LEDGE_EVAL_POSE_KEY, LEDGE_VAL_CHIP_BASE,
+                        LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY)
     return [make_eval_set("wall_avoid_v1", 64, 32, EVAL_POSE_KEY, EVAL_CHIP_BASE, EVAL_NOISE_BASE),
             make_eval_set("wall_avoid_val_v1", 16, 16, VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE),
             make_eval_set("ledge_v1", 32, 64, LEDGE_EVAL_POSE_KEY, LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE,
                           task=LedgeTask()),
             make_eval_set("ledge_val_v1", 16, 16, LEDGE_VAL_POSE_KEY, LEDGE_VAL_CHIP_BASE, LEDGE_VAL_NOISE_BASE,
-                          task=LedgeTask())]
+                          task=LedgeTask()),
+            make_eval_set("bump_v1", 32, 64, BUMP_EVAL_POSE_KEY, BUMP_EVAL_CHIP_BASE, BUMP_EVAL_NOISE_BASE,
+                          task=BumpTask()),
+            make_eval_set("bump_val_v1", 16, 16, BUMP_VAL_POSE_KEY, BUMP_VAL_CHIP_BASE, BUMP_VAL_NOISE_BASE,
+                          task=BumpTask())]
 
 
 def main():
