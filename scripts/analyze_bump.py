@@ -51,6 +51,13 @@ def main():
     _arm_table(md, "B3, trained memoryless map, stage 1 (`runs/bump_B3v1`, validation set)", "runs/bump_B3v1",
                "A two-layer MLP from the two bump readings to the wheels (h = hidden units); the gate for the memory claim.")
     _arm_table(md, "B3, trained memoryless map, stage 2 (`runs/bump_B3v2`)", "runs/bump_B3v2", "After the second stage.")
+    _arm_table(md, "Stage C, stage 1 in the 10 / 20 / 30 % mismatch cells (`runs/bump_C1`)", "runs/bump_C1",
+               "T1 (three cells) and T1r (trainable tau) trained and evaluated at the mismatch in the variant name.")
+    _arm_table(md, "Stage C, stage 2 (`runs/bump_C2`)", "runs/bump_C2",
+               "Compare with the hand timers at the same mismatch in the `bump_H` table.")
+    _arm_table(md, "Crash tolerance 2 cm, stage 1 (`runs/bump_D1`, `bump.crash_depth` 0.02)", "runs/bump_D1",
+               "The pressed pivot is priced from 0 cm of penetration here; min mu is the body margin + 2 cm.")
+    _arm_table(md, "Crash tolerance 2 cm, stage 2 (`runs/bump_D2`)", "runs/bump_D2", "After the second stage.")
     _arm_table(md, "Hand timers on `bump_v1` (`runs/bump_H`)", "runs/bump_H",
                "The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.")
     OUT.write_text("\n".join(md) + "\n")

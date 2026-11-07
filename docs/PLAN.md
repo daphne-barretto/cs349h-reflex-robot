@@ -1067,6 +1067,24 @@ stage 2 six park, three never reach the wall (one drives backwards at
 contact pulse as it did for the cliff reading: once the bumper is
 released the reading is zero and the map cannot keep turning.
 
+**Stage C, robustness on the bump task (`bump_C1` → `bump_C2`, trained
+and evaluated in the 10 / 20 / 30 % mismatch cells, noise 0, 3 seeds,
+two-stage, Nov 7).** After stage 2, fixed-τ T1: 10 %: 0.89 / 0.85 / 0.94
+(crashes 0 / 2.1 / 0 %); 20 %: 0.97 / 0.94 / 0.38 (seed 2 stalls; 1.2 / 0 /
+1.1 %); 30 %: 0.84 / 0.90 / 0.83 (0 / 2.5 / 2.7 %). Trainable-τ T1r: 10 %:
+0.93 / 0.97 / 0.97 (0.3–0.6 %); 20 %: 0.93 / 0.01 / 0.91 (seed 1 stalls;
+≤ 0.7 %); 30 %: 0.75 / 0.89 / 0.90 (4.4 / 0.5 / 1.6 %). The selected hand
+analog timer on the same set: 0.49 / 0.32 / 0.19 with 5.2 / 14.3 / 24.6 %
+crashes (`bump_H`). So on the bump task training under mismatch separates
+from the hand design far more than on the ledge: at 30 % the trained
+circuits keep 0.83–0.90 success on five of six runs and crash on at most
+4.4 % of rollouts where the hand timer recovers 0.19 and crashes on a
+quarter. One seed per arm ends stage 2 in the parked solution at 20 %
+(the same seed-fragility as on the ledge). After stage 1 alone the cells
+look worse (T1: 0.00–0.96 with two parked seeds; T1r: 0.13–0.95), so the
+second stage matters at higher mismatch even though it was not needed at
+5 %.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
