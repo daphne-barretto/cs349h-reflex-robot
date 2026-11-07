@@ -88,6 +88,26 @@ The same runs after the second stage; compare with the ledge results in `ledge_r
 | T1 | 5 | 0.94, 0.92, 0.97, 0.92, 0.85 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.002, 0.000, 0.000, 0.001 | 0.198 | 0.035 | 1.9, 1.6, 1.7, 1.7, 1.5 |
 | T1r | 5 | 0.94, 0.97, 0.95, 0.98, 0.94 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.006, 0.000, 0.000, 0.003, 0.004 | 0.191 | 0.042 | 1.9, 1.8, 1.8, 2.0, 1.9 |
 
+## B3, trained memoryless map, stage 1 (`runs/bump_B3v1`, validation set)
+
+A two-layer MLP from the two bump readings to the wheels (h = hidden units); the gate for the memory claim.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h8 | 3 | 0.00, 0.00, nan | 0.29, 1.00, nan | 0.375, 0.000, 0.000 | 0.082 | 0.282 | 13.5, 28.4, 18.5 |
+| h32 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.122 | 0.415 | 12.6, 13.8, 8.6 |
+| h128 | 3 | 0.00, nan, nan | 1.00, nan, nan | 0.000, 0.000, 0.000 | 0.122 | 1.418 | 4.0, 29.6, 40.7 |
+
+## B3, trained memoryless map, stage 2 (`runs/bump_B3v2`)
+
+After the second stage.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| h8 | 3 | 0.00, 0.00, 0.00 | 1.00, 0.00, 1.00 | 0.000, 0.125, 0.000 | 0.059 | 0.103 | 9.7, 7.9, 9.3 |
+| h32 | 3 | nan, 0.00, 0.00 | nan, 1.00, 1.00 | 0.000, 0.000, 0.000 | 0.050 | 0.086 | 15.4, 9.1, 4.4 |
+| h128 | 3 | 0.00, nan, nan | 1.00, nan, nan | 0.000, 0.000, 0.188 | -0.004 | 0.044 | 9.7, 22.2, 17.3 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.

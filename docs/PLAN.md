@@ -1057,6 +1057,16 @@ manoeuvre stays the pressed pivot (min mu 1.5–2.0 cm, reversal 0.1–0.7
 cm; the hand timer reverses 7 cm); the 2 cm tolerance arm (`bump_D`)
 tests whether the circuits still learn when pressing is priced.
 
+**B3 gate on the bump task (`bump_B3v1` → `bump_B3v2`, validation set,
+MLP widths 8 / 32 / 128, 3 seeds, two-stage, Nov 7).** Per-encounter
+success 0.00 on all 18 runs. After stage 1 the maps park at the wall
+(stalled 1.0, five runs), creep at 0.04–0.07 m/s without reaching it
+(three runs with no valid encounter) or crash (h8 seed 0: 37.5 %); after
+stage 2 six park, three never reach the wall (one drives backwards at
+0.10 m/s), and two crash on 12.5–18.8 % of rollouts. H1 holds for the
+contact pulse as it did for the cliff reading: once the bumper is
+released the reading is zero and the map cannot keep turning.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
