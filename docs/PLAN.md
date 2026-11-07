@@ -1130,6 +1130,21 @@ of six runs), and the loss needs a back-off term or a tolerance
 curriculum before a 2 cm claim can be made. Both are WR4 items; the
 tolerance is a design decision.
 
+**E6 in the noise cells (`ledge_E6n1` → `ledge_E6n2`, trainable τ, three
+cells, trained and evaluated at mismatch 5 / 20 % × noise 0.2 / 0.5, 3
+seeds, two-stage, Nov 7).** Stage-2 success per seed: 5 % / 0.2: 0.89 /
+0.94 / 0.94; 5 % / 0.5: 0.72 / 0.78 / 0.74; 20 % / 0.2: 0.84 / 0.82 / 0.84;
+20 % / 0.5: 0.67 / 0.75 / 0.73; falls 0 on 11 of 12 runs (0.4 % on one at
+20 % / 0.5). The fixed-τ circuit trained in the same cells (`ledge_C2`
+T1n): 5 % / 0.2: 0.92 / 0.81 / 0.79 (mean 0.84); 5 % / 0.5: 0.57 / 0.48 /
+0.48 (mean 0.51, stalled 0.27–0.45), 0 falls; the 20 % noise cells were
+not run for fixed τ. So trainable time constants lift success under
+transient noise from 0.84 to 0.92 at noise 0.2 and from 0.51 to 0.75 at
+noise 0.5, with the stalled fraction at 0.5 dropping from 0.27–0.45 to
+0.07–0.17; the hand timer sits at 0.27 at noise 0.2. After stage 1 alone
+the noise cells mostly stall (success 0.00–0.86), so the second stage is
+needed here as in every other cell.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

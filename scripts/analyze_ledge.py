@@ -258,6 +258,10 @@ def bits_tables(md):
                "m = training and evaluation mismatch in percent.")
     _arm_table(md, "E6, trainable time constant trained in the 10 / 20 / 30 % mismatch cells, stage 2", "runs/ledge_E6c2",
                "Compare with the fixed-tau circuit trained in the same cells (`ledge_C2`, T1).")
+    _arm_table(md, "E6, trainable time constant trained in the noise cells (mismatch 5 / 20 %, noise 0.2 / 0.5), stage 1", "runs/ledge_E6n1",
+               "Variant names: m = mismatch in percent, n = noise std x 10.")
+    _arm_table(md, "E6, trainable time constant trained in the noise cells, stage 2", "runs/ledge_E6n2",
+               "Compare with `ledge_C2` T1n at 5 % mismatch: 0.84 at noise 0.2 and 0.51 at noise 0.5.")
 
 
 def stage_c(md):
