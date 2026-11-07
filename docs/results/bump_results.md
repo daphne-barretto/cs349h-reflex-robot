@@ -161,6 +161,22 @@ Curriculum check: is the 2 cm failure an optimization problem (then the warm sta
 | T0 | 5 | 0.00, 0.00, 0.00, 0.03, 0.00 | 0.78, 0.90, 1.00, 0.90, 0.81 | 0.190, 0.086, 0.000, 0.077, 0.160 | 0.122 | 0.221 | 4.8, 4.8, 22.8, 0.6, 2.5 |
 | T1 | 5 | 0.00, 0.00, 0.00, 0.29, 0.92 | 0.85, 0.80, 0.88, 0.02, 0.00 | 0.102, 0.161, 0.020, 0.475, 0.144 | 0.137 | 0.220 | 8.5, 5.4, 12.4, 0.4, 0.3 |
 
+## Crash tolerance 2 cm, trained from the hand A1, stage 1 (`runs/bump_D4`)
+
+T1w: the selected hand analog timer as the start of the two-stage training under the 2 cm tolerance.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1w | 5 | 0.22, 0.00, 0.00, 0.00, 0.00 | 0.00, 1.00, 0.85, 0.94, 0.34 | 0.646, 0.005, 0.016, 0.034, 0.360 | 0.119 | 0.221 | 0.2, 1.8, 22.9, 7.0, 8.5 |
+
+## Crash tolerance 2 cm, trained from the hand A1, stage 2 (`runs/bump_D5`)
+
+After the second stage.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T1w | 5 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.57, 0.93, 0.89, 0.83, 0.98 | 0.029, 0.032, 0.034, 0.032, 0.027 | 0.058 | 0.136 | 17.5, 12.2, 16.0, 19.5, 11.2 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.

@@ -1114,6 +1114,22 @@ ledge; if the back-off survives training, the trained-from-hand arm is the
 2 cm result, else the bump task's trained result stands with the 4 cm
 tolerance and the pressed pivot, flagged as a task-design decision.
 
+**2 cm tolerance, trained from the hand A1 (`bump_D4` → `bump_D5`, 5
+seeds, two-stage, Nov 7).** Training destroys the hand reflex: after
+stage 1 one seed keeps a 7 cm reversal but crashes on 65 % of rollouts,
+the others park or creep (crashes 0.5–36 %); after stage 2 all five creep
+at 0.05–0.07 m/s far from the wall (success 0.00, stalled 0.57–0.98, 3 %
+crashes). Conclusion for T3: with the loss as designed, a tight
+penetration budget (2 cm) is not learnable from any start tried (random,
+the 4 cm solution, the hand design); every run falls into the creeping
+minimum, because pricing penetration from 0 cm charges the approach
+itself and nothing rewards backing off. The trained bump-escape result
+therefore stands with the 4 cm tolerance and the pressed pivot
+(0.85–0.98 success, ≤ 0.6 % crashes at 5 %; 0.83–0.97 through 30 % on five
+of six runs), and the loss needs a back-off term or a tolerance
+curriculum before a 2 cm claim can be made. Both are WR4 items; the
+tolerance is a design decision.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
