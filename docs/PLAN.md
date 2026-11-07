@@ -1023,6 +1023,25 @@ at 10 %), the hand timers degrade 3–5× faster under mismatch on the bump
 task: the contact pulse is 5–10× shorter than a cliff reading, so the
 latch's pump and release constants have less slack.
 
+**Stage B, stage 1 on `bump_v1` at 5 % mismatch (`bump_B`, 300 steps at
+w_turn 5, random init, 5 seeds, Nov 7).** Unlike the ledge, the first
+stage alone produces the reflex on 13 of 15 runs: T0 (2 cells) success
+0.93 / 0.94 / 0.95 / 0.95 / 0.94 with crashes 0 / 0 / 0.9 / 0.9 / 0 %; T1 (3
+cells) 0.93 / 0.96 / 0.94 / 0.96 / 0.13 (seed 4 stalls) with crashes 1.1 /
+0 / 3.3 / 1.5 / 0.5 %; T1r (trainable τ) 0.95 / 0.00 / 0.95 / 0.96 / 0.92
+(seed 1 stalls) with crashes 0.5 / 0 / 0.5 / 3.5 / 0 %. No run circles
+(quiet turning 0.01–0.08 rad/s for T0; 0.06–0.32 for the three-cell
+circuits) and cruise speeds are 0.19–0.21 m/s. The trained manoeuvre is
+not the hand timer's: the circuits reverse only 0.1–0.4 cm (hand A1: 6.6
+cm) and pivot while pressed 2.1–2.7 cm into the penetrable wall (min mu
+1.3–1.9 cm against the 4 cm tolerance; A1 penetrates 0.3 cm), turning
+120–150°. The loss allows this: the hinge charges only below 2 cm of
+penetration and the barrier is weak there. Whether this is a loophole of
+the contact model or an acceptable bumper-pressed pivot is a task-design
+question; a sensitivity arm with `bump.crash_depth 0.02` (2 cm
+tolerance, hinge from 0 cm) runs as `bump_D1` → `bump_D2` on T0 and T1,
+3 seeds. Stage 2 (`bump_B2`, w_turn 20) follows.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
