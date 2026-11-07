@@ -68,3 +68,14 @@ The ledge hand designs on the two bump readings: D0 memoryless digital map, D1 d
 | D1 | 4.0 | 1.0 | 1.0 | 1.6 | 10.0 | 0.0 | 0.0 | 0.0 | 0.85 | 4.0 | 5.0 | 1.3 | 0.0 | 1.00 | 0.00 | 0.00 | 0.000 | 3.5 | 25 | 7.3 |
 | D1 | 4.0 | 1.0 | 1.0 | 2.0 | 10.0 | 0.0 | 0.0 | 0.0 | 0.85 | 4.0 | 5.0 | 1.3 | 0.0 | 1.00 | 0.00 | 0.00 | 0.000 | 3.5 | 36 | 6.5 |
 
+## Hand timers on `bump_v1` (`runs/bump_H`)
+
+The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| A1 | 5 | 0.67, 1.00, 0.49, 0.32, 0.19 | 0.16, 0.00, 0.22, 0.28, 0.32 | 0.018, 0.000, 0.052, 0.143, 0.246 | 0.192 | 0.015 | 3.3, 3.7, 3.0, 1.5, 0.9 |
+| D0 | 1 | 0.00 | 0.02 | 0.969 | 0.200 | 0.000 | -0.7 |
+| D1 | 1 | 0.93 | 0.00 | 0.000 | 0.200 | 0.000 | 3.4 |
+| A0w | 5 | 0.83, 0.96, 0.55, 0.34, 0.24 | 0.13, 0.00, 0.27, 0.44, 0.49 | 0.003, 0.000, 0.003, 0.178, 0.200 | 0.198 | 0.019 | 1.0, 0.9, 1.0, 1.4, 1.4 |
+

@@ -1008,6 +1008,21 @@ and 0 falls for the ledge's A1: the contact pulse is a harder stimulus
 for the hand timer than the cliff reading. Selected timers on `bump_v1`
 at 0 / 5 / 10 / 20 / 30 % mismatch: `bump_H`.
 
+**Selected hand designs on `bump_v1` (`bump_H`, Nov 7; 32 instances × 64
+poses).** Digital map D0 (k_r 4, k_t 1): success 0.00, crashes 96.9 %.
+Digital timer D1 (T_rev 1.0, T_turn 1.6): success 0.93, 0 crashes, 0.6 cm
+penetration (wrong heading 0.07). Hand analog timer A1 (selected above):
+ideal 1.00 with 0 crashes and 0.3 cm penetration; at 5 / 10 / 20 / 30 %
+mismatch success 0.67 / 0.49 / 0.32 / 0.19, crashes 1.8 / 5.2 / 14.3 / 24.6
+%, with the reversal growing from 6.6 to 18 cm and the stalled fraction
+to 0.32: the drifted latch either releases too late (stall, long
+reversal) or too early (re-approach, crash). Motor-latch A0w (w_RR 0.9,
+w_LL 0.3): 0.96 ideal, 0.83 / 0.55 / 0.34 / 0.24 at 5–30 %, crashes 0.3 /
+0.3 / 17.8 / 20.0 %. Compared with the ledge (A1: 0.90 at 5 %, first falls
+at 10 %), the hand timers degrade 3–5× faster under mismatch on the bump
+task: the contact pulse is 5–10× shorter than a cliff reading, so the
+latch's pump and release constants have less slack.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
