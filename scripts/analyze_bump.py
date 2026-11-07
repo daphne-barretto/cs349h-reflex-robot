@@ -58,6 +58,8 @@ def main():
     _arm_table(md, "Crash tolerance 2 cm, stage 1 (`runs/bump_D1`, `bump.crash_depth` 0.02)", "runs/bump_D1",
                "The pressed pivot is priced from 0 cm of penetration here; min mu is the body margin + 2 cm.")
     _arm_table(md, "Crash tolerance 2 cm, stage 2 (`runs/bump_D2`)", "runs/bump_D2", "After the second stage.")
+    _arm_table(md, "Crash tolerance 2 cm, warm start from the 4 cm stage-2 circuits (`runs/bump_D3`, 150 steps at w_turn 20)", "runs/bump_D3",
+               "Curriculum check: is the 2 cm failure an optimization problem (then the warm start learns) or an infeasibility?")
     _arm_table(md, "Hand timers on `bump_v1` (`runs/bump_H`)", "runs/bump_H",
                "The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.")
     OUT.write_text("\n".join(md) + "\n")

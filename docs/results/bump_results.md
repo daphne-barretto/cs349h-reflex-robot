@@ -134,6 +134,24 @@ Compare with the hand timers at the same mismatch in the `bump_H` table.
 | T1r_m20 | 3 | 0.93, 0.01, 0.91 | 0.00, 0.98, 0.01 | 0.002, 0.006, 0.007 | 0.197 | 0.163 | 2.1, 5.3, 1.9 |
 | T1r_m30 | 3 | 0.75, 0.89, 0.90 | 0.06, 0.00, 0.00 | 0.044, 0.005, 0.016 | 0.195 | 0.084 | 1.9, 2.1, 1.9 |
 
+## Crash tolerance 2 cm, stage 1 (`runs/bump_D1`, `bump.crash_depth` 0.02)
+
+The pressed pivot is priced from 0 cm of penetration here; min mu is the body margin + 2 cm.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0 | 3 | 0.00, 0.00, 0.00 | 0.69, 0.79, 0.80 | 0.076, 0.021, 0.019 | 0.075 | 0.472 | 19.1, 23.2, 23.3 |
+| T1 | 3 | 0.00, 0.00, 0.00 | 1.00, 0.46, 0.84 | 0.000, 0.194, 0.019 | 0.086 | 0.492 | 26.6, 11.8, 22.1 |
+
+## Crash tolerance 2 cm, stage 2 (`runs/bump_D2`)
+
+After the second stage.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0 | 3 | 0.00, 0.00, 0.00 | 1.00, 1.00, 0.98 | 0.005, 0.003, 0.004 | 0.058 | 0.054 | 12.4, 10.9, 8.1 |
+| T1 | 3 | 0.00, 0.00, 0.00 | 0.88, 0.89, 0.98 | 0.010, 0.005, 0.034 | 0.058 | 0.190 | 23.6, 24.4, 5.6 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.

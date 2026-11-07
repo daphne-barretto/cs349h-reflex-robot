@@ -1085,6 +1085,19 @@ look worse (T1: 0.00–0.96 with two parked seeds; T1r: 0.13–0.95), so the
 second stage matters at higher mismatch even though it was not needed at
 5 %.
 
+**Crash tolerance 2 cm (`bump_D1` → `bump_D2`, `bump.crash_depth 0.02`,
+T0 and T1, 3 seeds, random init, two-stage, Nov 7).** Training fails on
+all six runs at both stages: after stage 1 the circuits creep at
+0.07–0.10 m/s and spin (quiet turning 0.3–0.7 rad/s), parked or stalled
+0.46–1.00 with 2–19 % crashes; after stage 2 they creep at 0.05–0.08 m/s
+and never reach the wall (min mu 6–24 cm above the tolerance), success
+0.00, crashes 0.3–3.4 %. The hand timers penetrate 0.3–0.6 cm, so a 2 cm
+tolerance is physically feasible; pricing penetration from 0 cm pushes
+random-init training into the creeping minimum that the strong turn
+weight produced on the ledge. Curriculum check: the 2 cm arm warm-started
+from the 4 cm stage-2 circuits (`bump_D3`: T0 and T1 from `bump_B2`,
+150 steps at w_turn 20, 5 seeds).
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
