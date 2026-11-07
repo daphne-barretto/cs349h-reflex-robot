@@ -1042,6 +1042,21 @@ question; a sensitivity arm with `bump.crash_depth 0.02` (2 cm
 tolerance, hinge from 0 cm) runs as `bump_D1` → `bump_D2` on T0 and T1,
 3 seeds. Stage 2 (`bump_B2`, w_turn 20) follows.
 
+**Stage B, stage 2 on `bump_v1` at 5 % mismatch (`bump_B2`, + 150 steps
+at w_turn 20, Nov 7).** All 15 runs recover: T0 0.96 / 0.96 / 0.92 / 0.85 /
+0.90 (crashes 0.5 / 0 / 0 / 0 / 0.5 %), T1 0.94 / 0.92 / 0.97 / 0.92 / 0.85
+(0 / 0.2 / 0 / 0 / 0.1 %), T1r 0.94 / 0.97 / 0.95 / 0.98 / 0.94 (0.6 / 0 / 0 /
+0.3 / 0.4 %); the second stage recovers the two seeds that stalled after
+stage 1 (T1 seed 4, T1r seed 1) and brings quiet turning to 0.00–0.13
+rad/s; cruise 0.17–0.21 m/s. Against the hand designs on the same set:
+A1 0.67 (1.8 % crashes), A0w 0.83, digital timer 0.93 (ideal hardware).
+So on the bump task the trained circuits beat the hand analog timer by
+0.2–0.3 in success at 5 % mismatch and match or beat the digital timer,
+where on the ledge they matched the hand timer (0.86–0.90 vs 0.90). The
+manoeuvre stays the pressed pivot (min mu 1.5–2.0 cm, reversal 0.1–0.7
+cm; the hand timer reverses 7 cm); the 2 cm tolerance arm (`bump_D`)
+tests whether the circuits still learn when pressing is priced.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

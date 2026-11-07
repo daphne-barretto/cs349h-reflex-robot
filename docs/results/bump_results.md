@@ -68,6 +68,26 @@ The ledge hand designs on the two bump readings: D0 memoryless digital map, D1 d
 | D1 | 4.0 | 1.0 | 1.0 | 1.6 | 10.0 | 0.0 | 0.0 | 0.0 | 0.85 | 4.0 | 5.0 | 1.3 | 0.0 | 1.00 | 0.00 | 0.00 | 0.000 | 3.5 | 25 | 7.3 |
 | D1 | 4.0 | 1.0 | 1.0 | 2.0 | 10.0 | 0.0 | 0.0 | 0.0 | 0.85 | 4.0 | 5.0 | 1.3 | 0.0 | 1.00 | 0.00 | 0.00 | 0.000 | 3.5 | 36 | 6.5 |
 
+## Stage B, stage 1 on `bump_v1` at 5 % mismatch (`runs/bump_B`, 300 steps at w_turn 5)
+
+T0 = two cells, T1 = three cells, T1r = three cells with trainable time constants; random init.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0 | 5 | 0.93, 0.94, 0.95, 0.95, 0.94 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.009, 0.009, 0.000 | 0.202 | 0.039 | 1.7, 1.6, 1.6, 1.3, 1.6 |
+| T1 | 5 | 0.93, 0.96, 0.94, 0.96, 0.13 | 0.01, 0.00, 0.00, 0.00, 0.87 | 0.011, 0.000, 0.033, 0.015, 0.005 | 0.193 | 0.179 | 1.9, 1.6, 1.4, 1.6, 3.1 |
+| T1r | 5 | 0.95, 0.00, 0.95, 0.96, 0.92 | 0.00, 1.00, 0.00, 0.00, 0.00 | 0.005, 0.000, 0.005, 0.035, 0.000 | 0.194 | 0.157 | 1.9, 8.4, 1.7, 1.4, 1.7 |
+
+## Stage B, stage 2 (`runs/bump_B2`, + 150 steps at w_turn 20)
+
+The same runs after the second stage; compare with the ledge results in `ledge_results.md`.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0 | 5 | 0.96, 0.96, 0.92, 0.85, 0.90 | 0.00, 0.00, 0.00, 0.00, 0.01 | 0.005, 0.000, 0.000, 0.000, 0.005 | 0.197 | 0.058 | 1.7, 1.8, 1.6, 2.0, 2.0 |
+| T1 | 5 | 0.94, 0.92, 0.97, 0.92, 0.85 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.002, 0.000, 0.000, 0.001 | 0.198 | 0.035 | 1.9, 1.6, 1.7, 1.7, 1.5 |
+| T1r | 5 | 0.94, 0.97, 0.95, 0.98, 0.94 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.006, 0.000, 0.000, 0.003, 0.004 | 0.191 | 0.042 | 1.9, 1.8, 1.8, 2.0, 1.9 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.
