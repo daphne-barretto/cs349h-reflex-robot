@@ -210,7 +210,10 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         # The task's digital reference policy on the same poses, for the trajectory plot.
         _, trajs_d = make_digital_eval_fn(cfg, arena, robot)(jnp.asarray(es.poses[:k_save]))
         trajs_to_plot.append((digital_title(cfg), np.asarray(trajs_d["robot"])))
-        np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names))
+        # "analog" is the optimiser's raw vector (what a later stage resumes from); with clip_params the rollout uses
+        # the clipped values, stored as "effective": quote those, not the raw ones.
+        effective = np.asarray(ev["ctrl"].clip(jnp.asarray(trained_params, dtype=float)))
+        np.savez(out / "params.npz", analog=trained_params, initial=init_params, names=np.array(names), effective=effective)
         np.savez(out / "trajectories.npz", **saved_trajs)
     elif cfg.method in TRAINABLE_DIGITAL:
         import equinox as eqx

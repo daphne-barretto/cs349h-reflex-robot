@@ -344,3 +344,16 @@ def test_bias_range_zero_gives_a_bias_free_circuit():
     assert jnp.allclose(clipped[jnp.array(gi)], p[jnp.array(gi)])
     d = build_controller(ControllerConfig(mismatch_rstd=0.0, seed=1, n_hidden=1, clip_params=True))
     assert jnp.allclose(d.clip(p)[jnp.array(zi)], p[jnp.array(zi)])
+
+
+def test_effective_params_clips_stored_raw_values(tmp_path):
+    """effective_params returns what the rollout uses: raw values clipped to their ranges when clip_params is on."""
+    import json
+    from reflexbot.controller import effective_params
+    names = np.array(["z[motorL]", "g[cliffL->motorL]", "w[motorL->motorL]", "r[motorL]"])
+    np.savez(tmp_path / "params.npz", analog=np.array([0.3, -18.9, 7.0, -4.9]), initial=np.zeros(4), names=names)
+    (tmp_path / "config.json").write_text(json.dumps({"ctrl": {"clip_params": True, "w_range": [-5, 5], "z_range": [0, 0]}}))
+    eff = effective_params(tmp_path)
+    assert eff == {"z[motorL]": 0.0, "g[cliffL->motorL]": -10.0, "w[motorL->motorL]": 5.0, "r[motorL]": 0.25}
+    (tmp_path / "config.json").write_text(json.dumps({"ctrl": {"clip_params": False}}))
+    assert effective_params(tmp_path)["g[cliffL->motorL]"] == -18.9

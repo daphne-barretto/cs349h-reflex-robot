@@ -1194,7 +1194,9 @@ the held-out sets, five seeds, per-seed reporting.
    relative to the point where the bumper first fires, so the loss
    charges the approach itself; anchoring those thresholds at the same
    physical distances as in the 4 cm task and tightening only the crash
-   latch should be learnable from the 4 cm circuits.
+   latch should be learnable from the 4 cm circuits. (Refuted the same
+   day as stated: the hinge is irrelevant and anchoring alone does not
+   help; see "Bump escape at 2 cm: diagnosis" below.)
 7. **E5 proper** (first in the cut order): fastest safe cruise speed
    against the control period of the sampled digital controller.
 
@@ -1290,6 +1292,74 @@ seed −6.2 to −3.3). The intervals are wide because the hand timer's
 falls sit on a few instances, which is why the 30 % difference is not
 separated from zero and the 20 % one is. Regenerated when the five-seed
 cells finish.
+
+**Bump escape at 2 cm: diagnosis (Nov 14; from the code and the run
+data, numbers checked against the pilots; nothing tuned on the held-out
+set).** Corrections to the Nov 7 reading first. (1) The
+hinge does not "charge the approach": it contributes at most 0.004 loss
+units to any saved trajectory at either tolerance. The term that changes
+is the latched crash price, 20·sigmoid(−mu / 3 mm) held to the end of the
+rollout (0.1 per step already at mu = 1.6 cm). The fifteen 4 cm circuits
+cost 0.60–1.05 under their own loss and 7.6–12.3 when priced at 2 cm
+(6.3–11.6 of it latch), against 3.3–4.3 for creeping, 4.7 for parking at
+the wall and 1.5–2.6 for the hand timer: everything between creeping and
+a finished reflex is dearer than creeping, so 2 cm is a path problem,
+not a mispriced optimum. (2) Anchoring `fall_margin` and the gate alone
+does not help: random init with the anchored thresholds creeps on 6 of 6
+(`bump_G1` → `bump_G2`, quiet speed 0.05–0.09 m/s). (3) The creeping
+basin lives in the biases: the creeping circuits have motor biases of
+−0.2 to −0.9 and zero gradient on every bumper coupling (they never
+touch the wall), the working circuits have |z| ≤ 0.31. (4) The
+hand-start failure (`bump_D4`, `bump_D5`) was a step-size artefact, not
+evidence that the loss rejects backing off: the loss goes from 1.9–2.9
+at step 0 to 8.4–9.1 at step 1 on all five seeds, because one Adam step
+of 0.05 on the hidden cell's bias moves the latch's rest state and the
+robot spins. (5) The 4 cm manoeuvre is not a pivot held against the
+wall: the bumper releases at 1.3 cm and 56° on average, and the deepest
+point (2.0 cm median) comes 1.0 s after contact, at 90° to the wall
+normal, at 0.16 m/s forward with both bumpers silent on 98 % of
+encounters. The depth is a forward arc flown blind after release.
+(6) When `crash_depth` changes, the metric thresholds, which are in mu,
+move physically with it (onset, re-arm, resume, quiet zone), and
+`quiet_speed` is biased low (a rollout with no quiet sample counts as 0:
+the digital timer at exactly 0.200 m/s scores 0.1875). The in-run tables
+of the 2 cm arms are therefore not comparable with the 4 cm tables;
+everything at 2 cm is now scored by evaluation only under one fixed,
+physically anchored criterion (`scripts/bump2cm_score.py`,
+`docs/results/bump_2cm.md`). (7) Stored parameters: `params.npz` holds
+the optimiser's raw vector while the rollout clips it (for example a
+stored g of −18.96 acts as −10, a stored rate of −2.94 as 0.25). Results
+are unaffected; quoted parameter values must be the clipped ones. New
+runs store them as `effective`, and `controller.effective_params` returns
+them for old runs. Affected labels: the three hand A0 grid points with
+g0 10 and kt0 > 0 in `ledge_A` and `bump_A` (one coupling, −10 − kt0, is
+clipped to −10).
+
+**Bump escape at 2 cm: tolerance curriculum, pilot on `bump_val_v1`
+(`bump_F1` … `bump_F4`, Nov 14).** The smallest change the diagnosis
+points to, with no change to the loss: fine-tune the 4 cm circuits
+while the crash line moves in 0.5 cm stages (3.5, 3.0, 2.5, 2.0 cm; 150
+steps each at w_turn 20 and learning rate 0.02 instead of 0.05;
+`fall_margin` = `crash_depth` − 0.02 so that only the latch moves). T0,
+T1, T1r, seeds 0–2. In-run numbers at the 2 cm stage: all nine circuits
+keep the reflex (success 0.74–1.00, no creeping), mean maximum
+penetration falls from 1.8–2.1 cm to 0.7–1.3 cm, whole-rollout crashes
+are 3.5–15.6 %. The remaining crashes are later contacts at steep
+incidence (49° or more, where a ±20° bumper fires late), not the judged
+first encounter. Next, fixed before running: two alternative final
+stages from the stage-3 circuits, a sharper latch (`bump_F4s`, latch
+length 1.5 mm) and a longer, slower stage (`bump_F4l`, 300 steps at
+learning rate 0.01), plus 150 and 300 more steps after stage 4
+(`bump_F5`, `bump_F6`); a bias-free curriculum as a separate arm
+(`bump_Fz1` … `bump_Fz4`). PASS per circuit on the validation set at 5 %
+mismatch under the fixed criterion: success ≥ 0.85, first-encounter
+crashes ≤ 2 %, whole-rollout crashes ≤ 5 % and not above the re-selected
+hand analog timer's, stalled ≤ 0.05, quiet speed ≥ 0.17 m/s and quiet
+turn rate ≤ 0.13 rad/s. The final stage is the candidate with the most
+PASS circuits of nine (ties in the order F4, stage 3, F4l, F5, F6, F4s:
+fewest departures from the 4 cm recipe first); it is then extended to
+five seeds (confirmed with ≥ 3 of 5 PASS in an arm) and evaluated once on
+`bump_v1` beside the re-selected hand designs.
 
 ## WR3 work (Nov 6)
 

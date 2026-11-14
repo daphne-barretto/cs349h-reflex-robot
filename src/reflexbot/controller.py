@@ -275,6 +275,32 @@ def load_params(path):
     return d["analog"], [str(n) for n in d["names"]]
 
 
+def effective_params(run_dir):
+    """{name: value the rollout actually uses} for a finished analog run.
+
+    params.npz stores the optimiser's raw vector; with ctrl.clip_params the
+    rollout clips every parameter to its range first (couplings and biases to
+    their ranges, recurrent couplings to ctrl.w_range, rates to RATE_RANGE).
+    Runs written before the "effective" key existed are clipped here from
+    their config.
+    """
+    import json
+    from pathlib import Path
+    run_dir = Path(run_dir)
+    d = np.load(run_dir / "params.npz", allow_pickle=True)
+    names = [str(n) for n in d["names"]]
+    if "effective" in d.files:
+        return dict(zip(names, map(float, d["effective"])))
+    ctrl = json.loads((run_dir / "config.json").read_text())["ctrl"]
+    raw = np.asarray(d["analog"], dtype=float)
+    if not ctrl.get("clip_params", False):
+        return dict(zip(names, map(float, raw)))
+    def rng_of(n):
+        return (tuple(ctrl.get("w_range", PARAM_RANGE)) if n.startswith("w[") else RATE_RANGE if n.startswith("r[")
+                else tuple(ctrl.get("z_range", PARAM_RANGE)) if n.startswith("z[") else PARAM_RANGE)
+    return {n: float(np.clip(v, *rng_of(n))) for n, v in zip(names, raw)}
+
+
 def quantize_params(params, bits: int, lo: float = PARAM_RANGE[0], hi: float = PARAM_RANGE[1]):
     """Round analog parameters to the grid of a b-bit signed (two's-complement) DAC over [lo, hi].
 
