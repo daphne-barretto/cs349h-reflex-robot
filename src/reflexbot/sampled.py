@@ -5,10 +5,14 @@ modeled microcontroller: the sensor readings pass through an ADC of
 `adc_bits`, the wheel commands through a DAC of `dac_bits`, and the weights
 are stored with `weight_bits` (all fake-quantized with a straight-through
 gradient; 0 bits = continuous). Between ticks the wheel commands are held
-constant (zero-order hold) while the robot's ODE is integrated. It is the
-digital counterpart of the analog circuit: the same cell dynamics, sampled
-and quantized, and it needs converters and a clock where the circuit needs
-none. Trained with the same loss and batches as the circuit.
+constant (zero-order hold) while the robot's ODE is integrated. It is a
+digital counterpart of the analog circuit, not the circuit's equation
+sampled: leaky cells h <- h + (T/tau)(-h + tanh(W_in s + W_rec h + b)) with
+a separate readout m = tanh(W_out h + b_out) and weights clipped to
++-weight_range, where the circuit applies tanh to each state before the
+couplings and reads its motor cells directly. It has no mismatch model, and
+it needs converters and a clock where the circuit needs none. Trained with
+the same loss and batches as the circuit.
 """
 
 import diffrax

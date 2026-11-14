@@ -337,7 +337,8 @@ def fig_warmstart():
 def fig_e5():
     """E5: every seed's held-out success when the controller's time scale is stretched by k (a robot k times faster):
     trained from a random start at that k (circles) and with the time-scale warm start k = 1 -> 2 -> 3 -> 4 (squares).
-    A run without a valid encounter (the robot never reaches the edge) is drawn at 0."""
+    A run without a judged encounter is drawn at 0 (the robot creeps and reaches the edge too late for the 8 s
+    episode window to fit in the 12 s rollout)."""
     K = (2, 3, 4)
     A, D, W = rows("runs/ledge_E5a2"), rows("runs/ledge_E5d2"), rows("runs/ledge_E5w_test")
     def cell(R, variant):

@@ -38,8 +38,12 @@ results are in `docs/PLAN.md`.
    (from scratch one seed of five is lost per cell) and removes the
    lost three-cell seed at 20 %, but at 30 % the three-cell circuits
    trained from scratch are better (0.83–0.94 on five seeds against two
-   dropped seeds with the warm start): the warm start is the more
-   reliable recipe through 20 %, not everywhere.
+   dropped seeds with the warm start). Runs below 0.5 over the three
+   families, warm start against random start: at 20 % none of 30
+   against 6 of 30 over both tasks; ledge at 30 % 1 of 15 against 5; at
+   10 % level (ledge 2 against 1, bump 0 against 1); bump at 30 % 2
+   against 1. The warm start is the more reliable recipe at 20 % on
+   both tasks and at 30 % on the ledge, not everywhere.
 3. **What carries the memory.** Not the recurrence and not the biases: two
    feed-forward leaky cells learn both reflexes, and with the biases
    deleted after training the ledge reflex still works (four couplings,
@@ -68,7 +72,10 @@ results are in `docs/PLAN.md`.
    20 %), but its largest losses are circling stalls, so the gain limit
    as the cause is a hypothesis, not a result.
 4. **Trainable time constants help.** Ledge success 0.93–0.99 on five
-   seeds, 0 falls through 30 % mismatch, 0.92 at noise 0.2. Like for
+   seeds at 5 %; 0 falls through 30 % mismatch when trained in each cell
+   (success 0.83–0.97 on 12 of the 15 runs; one seed stalls at 20 % and
+   two at 30 %, so their 0 falls come without a working reflex); 0.92
+   (five-seed mean) at noise 0.2 and 5 % mismatch. Like for
    like under noise (both stages trained in the cell, five seeds): at
    5 % mismatch and noise 0.2, 0.88–0.94 on all five seeds against
    0.78–0.86 on four for fixed τ (the fifth stalls); at 20 % and noise
@@ -84,19 +91,25 @@ results are in `docs/PLAN.md`.
    start is better (0.67–0.75 against 0.38–0.70).
 5. **Cost.** Bits: rounding needs 6 bits, training at b bits needs 3
    (ledge) against 2 (wall avoidance). Size: flat from two cells; larger
-   circuits only add a failing seed. A sampled digital controller with
-   the same cell equation matches the circuit at a 12.5 ms control period
-   and loses seeds at 50 ms and with 8-bit converters. Speed (E5, a
-   robot k times faster = cells k times slower): with a time-scale warm
-   start (k = 1 → 2 → 3 → 4) the three-cell circuit holds 0.91–1.00 with
-   0 falls on all five seeds at every k and the two-cell circuit
-   0.90–1.00 on 14 of 15 runs; the sampled controller with its period
-   scaled to the speed keeps four, three and two seeds of five at k = 2,
-   3, 4 (one k = 4 seed falls on 42 % of rollouts), although its
-   validation-selected seed still reaches 0.83–1.00. Trained from a
-   random start at each k every controller loses seeds to creeping and
-   the table is not interpretable as a speed limit; the warm-start
-   table is the one to read. No limit speed was found for the analog circuit up to k = 4.
+   circuits only add a failing seed. A sampled digital recurrent
+   controller (three leaky cells, tanh on the summed drive, a separate
+   tanh readout, 26 weights clipped at ±4, no mismatch; not the
+   circuit's equation sampled) matches the circuit at a 12.5 ms control
+   period and loses seeds at 50 ms and with 8-bit converters. Speed (E5,
+   a robot k times faster = cells k times slower): with a time-scale
+   warm start (k = 1 → 2 → 3 → 4) the three-cell circuit holds 0.91–1.00
+   with at most one fallen rollout in 2048 on all five seeds at every k
+   and the two-cell circuit 0.90–1.00 on 14 of 15 runs; the sampled
+   controller with its period scaled to the speed keeps four, three and
+   two seeds of five above 0.5 at k = 2, 3, 4 (one k = 4 seed falls from
+   27 of its 64 start poses), although its validation-selected seed
+   still reaches 0.83–1.00. Its numbers rest on 64 distinct rollouts
+   (no mismatch) against 2048 for the circuits. Trained from a random
+   start, every controller loses seeds (the two-cell circuit and the
+   sampled controller at every k, the three-cell circuit at k = 3 and
+   4), the analog ones to creeping, and the table is not interpretable
+   as a speed limit; the warm-start table is the one to read. No limit speed was
+   found for the analog circuit up to k = 4.
 6. **The seed fragility is a training cost, not a deployment risk.**
    One seed in five ends in a degenerate solution in several arms; the
    validation set rejects all of them, and the validation-selected
@@ -128,7 +141,8 @@ results are in `docs/PLAN.md`.
    item 7), mismatch (5 % → the cell), noise (noise-free → the cell) and
    time scale (k = 1 → 2 → 3 → 4). In each, training from a random start
    in the hard condition loses seeds to parking, creeping or circling,
-   and 150 steps per level from the easier circuit mostly do not: ledge
+   and 150 steps per level from the easier circuit mostly do not (at
+   10 % mismatch the two recipes are level): ledge
    at 20 % mismatch, all ten T0 and T1 runs at 0.84–0.93 with 0 falls;
    noise, no run of 40 lost; time scale, 29 of 30 analog runs above
    0.89. The price: in the hardest cells the adapted circuit can be
@@ -183,7 +197,10 @@ results are in `docs/PLAN.md`.
   that the 2 cm diagnosis read per-rollout results of the 4 cm circuits
   on the held-out bump set (no candidate was scored there before the
   final run).
-* Training collapses at 50 % mismatch on the ledge.
+* The usable range ends between 30 % and 50 % mismatch on the ledge:
+  from a random start training collapses at 50 % (0.00–0.09 success,
+  18–41 % falls), and the curriculum 5 → 30 → 50 % reaches 0.16–0.70
+  with 9–24 % falls (hand analog timer 0.28 with 18.9 %).
 * Quoted parameter values are the clipped ones
   (`controller.effective_params`).
 
@@ -203,6 +220,24 @@ results are in `docs/PLAN.md`.
   edge only, so it cannot correct a plant veer during cruise; training
   could only lower its own drift (not run).
 
+## Figures and tables generated for the write-up
+
+All under `docs/results/paper/`, written by `scripts/paper_figures.py`
+from the runs (sources per item in `manifest.md`).
+
+| File | Shows | Supports claim |
+|---|---|---|
+| `fig_e3.pdf` | Ledge: falls and success against mismatch at three noise levels, hand timer, trained in cell, trained ideally | 2 |
+| `fig_selected.pdf` | Validation-selected circuits against the hand timer over mismatch, ledge and bump | 2, 6 |
+| `fig_warmstart.pdf` | Ledge, per seed: random start against 5 % circuit adapted in the cell, four circuit families | 3, 8 |
+| `fig_e5.pdf` | Per seed: random start against time-scale warm start for k = 2, 3, 4; two analog circuits and the sampled controller | 5, 8 |
+| `tab_t2.tex`, `tab_t2_full.tex` | Ledge at 5 %: all controllers | 1 |
+| `tab_selected.tex` | Validation-selected circuit per family and cell for both recipes, ledge and bump, against the hand timer | 2, 6, 8 |
+| `tab_e2.tex`, `tab_e4.tex`, `tab_validity.tex` | Circuit size, bits per parameter, static maps | 1, 5 |
+
+Videos of single runs are made with `scripts/make_video.py` and are not
+in the repository.
+
 ## Corrections to the WR3 draft text (Nov 14)
 
 * Wall avoidance: the trained circuit keeps 0.11 m from the walls (not
@@ -211,3 +246,10 @@ results are in `docs/PLAN.md`.
   timer 164° on the held-out set (154° was its validation value).
 * The size arms and the noise panels now have five seeds each; the
   four-cell and six-cell circuits each lose one seed of five.
+* The sampled digital controller (B4) is described in the draft as having
+  "the same cell equation" as the circuit. It does not: its cells apply
+  tanh to the summed drive and it has a separate tanh readout (26
+  weights clipped at ±4, no mismatch). It is a sampled digital
+  recurrent controller of leaky cells.
+* "lifts success at noise 0.5 from 0.51 to 0.75" (trainable time
+  constants) does not hold like for like; see item 4.
