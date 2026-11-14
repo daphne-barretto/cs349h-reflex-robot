@@ -1474,6 +1474,17 @@ weights. Ledge task, held-out set, 5 % mismatch, two-stage, five seeds;
 k = 1 is `ledge_B2` and `ledge_B4t2`. The equivalence is exact for the
 noise-free loop; mismatch is unchanged by it.
 
+**Five seeds in the bump mismatch cells (`bump_C1` → `bump_C2`, seeds 3
+and 4 added Nov 14; 4 cm tolerance).** Three cells, fixed τ (T1), success
+per seed at 10 %: 0.89 / 0.85 / 0.94 / 0.94 / 0.97; 20 %: 0.97 / 0.94 / 0.38
+/ 0.95 / 0.96; 30 %: 0.84 / 0.90 / 0.83 / 0.94 / 0.91; crashes at most
+2.7 %. Trainable τ (T1r): 10 %: 0.93 / 0.97 / 0.97 / 0.94 / 0.92; 20 %:
+0.93 / 0.01 / 0.91 / 0.97 / 0.95; 30 %: 0.75 / 0.89 / 0.90 / 0.79 / 0.91;
+crashes at most 4.4 %. One seed in five stalls at 20 % in each arm; no
+other run is below 0.75. Hand analog timer on the same set: 0.49 / 0.32 /
+0.19 with 5.2 / 14.3 / 24.6 % crashes. The three-seed conclusion of Nov 7
+stands.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

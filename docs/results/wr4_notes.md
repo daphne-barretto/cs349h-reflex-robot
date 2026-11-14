@@ -18,9 +18,10 @@ results are in `docs/PLAN.md`.
 2. **Training under mismatch removes the falls a hand-tuned timer makes.**
    Ledge: 0 falls through 20 % mismatch and about 1.4 % at 30 %, against
    1.7 / 8.2 / 6.2 % for the hand analog timer at 10 / 20 / 30 % and
-   2–5 % for the same circuit trained ideally. Bump (4 cm): success
-   0.83–0.97 through 30 % on most seeds against 0.49 / 0.32 / 0.19 for
-   the hand timer. Paired intervals: `paired_stats.md` (the 20 % ledge
+   2–5 % for the same circuit trained ideally. Bump (4 cm): the three-cell
+   circuit trained in the 10 / 20 / 30 % cells recovers 0.83–0.97 on 14 of
+   15 runs (one seed stalls at 20 %) with at most 2.7 % crashes, against
+   0.49 / 0.32 / 0.19 and 5.2 / 14.3 / 24.6 % crashes for the hand timer. Paired intervals: `paired_stats.md` (the 20 % ledge
    difference is separated from zero, the 30 % one is not).
 3. **What carries the memory.** Not the recurrence and not the biases: two
    feed-forward leaky cells learn both reflexes, and with the biases
