@@ -30,30 +30,48 @@ Digital timer grid (ideal hardware): T_rev 0.6, T_turn 1.2: 0.46 / 6.2 %; T_rev 
 | stage 1, line 3.5 cm | T0 | 0 | 0.93 | 7.4 | 21.5 | 0.00 | 0.186 | 0.08 | 2.03 | a--de |  |
 | stage 1, line 3.5 cm | T0 | 1 | 0.98 | 0.0 | 14.4 | 0.00 | 0.198 | 0.06 | 1.89 | ab-de |  |
 | stage 1, line 3.5 cm | T0 | 2 | 0.92 | 0.0 | 44.9 | 0.00 | 0.198 | 0.03 | 1.99 | ab-de |  |
+| stage 1, line 3.5 cm | T0 | 3 | 0.92 | 0.0 | 11.3 | 0.00 | 0.197 | 0.03 | 1.90 | ab-de |  |
+| stage 1, line 3.5 cm | T0 | 4 | 0.92 | 1.9 | 68.0 | 0.00 | 0.199 | 0.01 | 2.17 | ab-de |  |
 | stage 1, line 3.5 cm | T1 | 0 | 0.92 | 6.2 | 69.1 | 0.00 | 0.199 | 0.00 | 2.13 | a--de |  |
 | stage 1, line 3.5 cm | T1 | 1 | 0.79 | 0.0 | 6.2 | 0.00 | 0.186 | 0.01 | 1.81 | -b-de |  |
 | stage 1, line 3.5 cm | T1 | 2 | 0.87 | 1.9 | 44.9 | 0.00 | 0.195 | 0.01 | 2.03 | ab-de |  |
+| stage 1, line 3.5 cm | T1 | 3 | 1.00 | 0.0 | 16.8 | 0.00 | 0.187 | 0.01 | 1.99 | ab-de |  |
+| stage 1, line 3.5 cm | T1 | 4 | 0.92 | 1.0 | 62.5 | 0.00 | 0.197 | 0.01 | 2.18 | ab-de |  |
 | stage 1, line 3.5 cm | T1r | 0 | 0.92 | 0.0 | 22.7 | 0.00 | 0.195 | 0.03 | 2.03 | ab-de |  |
 | stage 1, line 3.5 cm | T1r | 1 | 0.90 | 0.0 | 20.7 | 0.00 | 0.193 | 0.03 | 1.93 | ab-de |  |
 | stage 1, line 3.5 cm | T1r | 2 | 0.86 | 0.0 | 19.5 | 0.00 | 0.192 | 0.04 | 1.97 | ab-de |  |
+| stage 1, line 3.5 cm | T1r | 3 | 0.92 | 0.0 | 25.4 | 0.00 | 0.192 | 0.05 | 2.04 | ab-de |  |
+| stage 1, line 3.5 cm | T1r | 4 | 0.92 | 0.0 | 24.6 | 0.00 | 0.201 | 0.06 | 2.03 | ab-de |  |
 | stage 2, 3.0 cm | T0 | 0 | 0.92 | 0.0 | 1.2 | 0.00 | 0.199 | 0.02 | 1.72 | abcde | PASS |
 | stage 2, 3.0 cm | T0 | 1 | 1.00 | 0.0 | 28.5 | 0.00 | 0.176 | 0.07 | 1.79 | ab-de |  |
 | stage 2, 3.0 cm | T0 | 2 | 0.96 | 0.0 | 3.1 | 0.00 | 0.198 | 0.05 | 1.67 | abcde | PASS |
+| stage 2, 3.0 cm | T0 | 3 | 0.41 | 14.6 | 13.7 | 0.42 | 0.183 | 0.18 | 1.60 | ----- |  |
+| stage 2, 3.0 cm | T0 | 4 | 0.92 | 0.0 | 40.2 | 0.00 | 0.199 | 0.02 | 1.96 | ab-de |  |
 | stage 2, 3.0 cm | T1 | 0 | 0.99 | 0.0 | 39.8 | 0.00 | 0.190 | 0.03 | 1.88 | ab-de |  |
 | stage 2, 3.0 cm | T1 | 1 | 0.85 | 0.0 | 14.8 | 0.00 | 0.188 | 0.03 | 1.68 | -b-de |  |
 | stage 2, 3.0 cm | T1 | 2 | 0.84 | 0.0 | 19.1 | 0.00 | 0.194 | 0.02 | 1.79 | -b-de |  |
+| stage 2, 3.0 cm | T1 | 3 | 0.92 | 0.0 | 45.7 | 0.00 | 0.190 | 0.03 | 1.96 | ab-de |  |
+| stage 2, 3.0 cm | T1 | 4 | 0.92 | 0.0 | 0.0 | 0.00 | 0.204 | 0.06 | 1.59 | abcde | PASS |
 | stage 2, 3.0 cm | T1r | 0 | 0.97 | 0.0 | 18.8 | 0.00 | 0.192 | 0.04 | 1.68 | ab-de |  |
 | stage 2, 3.0 cm | T1r | 1 | 0.86 | 1.0 | 13.3 | 0.00 | 0.183 | 0.06 | 1.60 | ab-de |  |
 | stage 2, 3.0 cm | T1r | 2 | 0.85 | 5.8 | 17.2 | 0.00 | 0.179 | 0.04 | 1.79 | a--de |  |
+| stage 2, 3.0 cm | T1r | 3 | 0.94 | 0.0 | 19.1 | 0.00 | 0.191 | 0.02 | 1.62 | ab-de |  |
+| stage 2, 3.0 cm | T1r | 4 | 0.92 | 0.0 | 20.7 | 0.00 | 0.193 | 0.02 | 1.81 | ab-de |  |
 | stage 3, 2.5 cm | T0 | 0 | 1.00 | 0.0 | 0.0 | 0.00 | 0.192 | 0.07 | 1.38 | abcde | PASS |
 | stage 3, 2.5 cm | T0 | 1 | 1.00 | 0.0 | 7.0 | 0.00 | 0.186 | 0.06 | 1.45 | ab-de |  |
 | stage 3, 2.5 cm | T0 | 2 | 0.85 | 8.1 | 7.0 | 0.00 | 0.200 | 0.11 | 1.40 | a--de |  |
+| stage 3, 2.5 cm | T0 | 3 | 0.96 | 0.0 | 0.0 | 0.00 | 0.194 | 0.04 | 1.45 | abcde | PASS |
+| stage 3, 2.5 cm | T0 | 4 | 0.97 | 0.0 | 0.0 | 0.00 | 0.195 | 0.04 | 1.38 | abcde | PASS |
 | stage 3, 2.5 cm | T1 | 0 | 1.00 | 0.0 | 31.2 | 0.00 | 0.177 | 0.06 | 1.78 | ab-de |  |
 | stage 3, 2.5 cm | T1 | 1 | 0.89 | 4.3 | 21.5 | 0.00 | 0.188 | 0.08 | 1.23 | a--de |  |
 | stage 3, 2.5 cm | T1 | 2 | 0.85 | 0.0 | 0.4 | 0.00 | 0.196 | 0.01 | 1.29 | -bcde |  |
+| stage 3, 2.5 cm | T1 | 3 | 1.00 | 0.0 | 7.0 | 0.00 | 0.184 | 0.03 | 1.33 | ab-de |  |
+| stage 3, 2.5 cm | T1 | 4 | 0.96 | 0.0 | 0.0 | 0.00 | 0.193 | 0.04 | 1.28 | abcde | PASS |
 | stage 3, 2.5 cm | T1r | 0 | 0.93 | 0.0 | 2.0 | 0.00 | 0.189 | 0.03 | 1.19 | abcde | PASS |
 | stage 3, 2.5 cm | T1r | 1 | 0.94 | 0.0 | 2.7 | 0.00 | 0.184 | 0.06 | 0.96 | abcde | PASS |
 | stage 3, 2.5 cm | T1r | 2 | 0.69 | 7.5 | 7.0 | 0.00 | 0.194 | 0.16 | 1.40 | ---d- |  |
+| stage 3, 2.5 cm | T1r | 3 | 0.84 | 0.0 | 3.9 | 0.00 | 0.185 | 0.04 | 1.16 | -bcde |  |
+| stage 3, 2.5 cm | T1r | 4 | 0.94 | 0.0 | 0.0 | 0.00 | 0.184 | 0.03 | 1.12 | abcde | PASS |
 | stage 4, 2.0 cm | T0 | 0 | 1.00 | 0.0 | 3.5 | 0.00 | 0.181 | 0.07 | 1.15 | abcde | PASS |
 | stage 4, 2.0 cm | T0 | 1 | 0.75 | 1.9 | 9.8 | 0.23 | 0.167 | 0.11 | 1.06 | -b--- |  |
 | stage 4, 2.0 cm | T0 | 2 | 1.00 | 0.0 | 5.1 | 0.00 | 0.189 | 0.03 | 1.34 | ab-de |  |
@@ -75,12 +93,18 @@ Digital timer grid (ideal hardware): T_rev 0.6, T_turn 1.2: 0.46 / 6.2 %; T_rev 
 | stage 4 sharp latch (1.5 mm) | T0 | 0 | 1.00 | 0.0 | 0.0 | 0.00 | 0.189 | 0.05 | 1.38 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T0 | 1 | 0.92 | 0.0 | 1.6 | 0.00 | 0.203 | 0.01 | 1.59 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T0 | 2 | 1.00 | 0.0 | 2.0 | 0.00 | 0.187 | 0.05 | 1.47 | abcde | PASS |
+| stage 4 sharp latch (1.5 mm) | T0 | 3 | 0.95 | 0.0 | 0.0 | 0.00 | 0.196 | 0.05 | 1.30 | abcde | PASS |
+| stage 4 sharp latch (1.5 mm) | T0 | 4 | 0.95 | 0.0 | 0.0 | 0.00 | 0.194 | 0.05 | 1.28 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T1 | 0 | 0.85 | 14.9 | 23.4 | 0.00 | 0.198 | 0.16 | 1.55 | a--d- |  |
 | stage 4 sharp latch (1.5 mm) | T1 | 1 | 0.87 | 0.0 | 2.7 | 0.00 | 0.179 | 0.03 | 1.15 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T1 | 2 | 0.96 | 0.0 | 0.0 | 0.00 | 0.184 | 0.11 | 1.19 | abcde | PASS |
+| stage 4 sharp latch (1.5 mm) | T1 | 3 | 0.92 | 0.0 | 0.0 | 0.00 | 0.189 | 0.01 | 1.23 | abcde | PASS |
+| stage 4 sharp latch (1.5 mm) | T1 | 4 | 0.93 | 0.0 | 0.0 | 0.00 | 0.197 | 0.04 | 1.17 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T1r | 0 | 0.97 | 0.0 | 8.6 | 0.00 | 0.181 | 0.02 | 1.27 | ab-de |  |
 | stage 4 sharp latch (1.5 mm) | T1r | 1 | 1.00 | 0.0 | 0.0 | 0.00 | 0.172 | 0.10 | 1.12 | abcde | PASS |
 | stage 4 sharp latch (1.5 mm) | T1r | 2 | 0.96 | 0.0 | 8.2 | 0.00 | 0.173 | 0.05 | 1.43 | ab-de |  |
+| stage 4 sharp latch (1.5 mm) | T1r | 3 | 0.94 | 0.0 | 3.5 | 0.00 | 0.187 | 0.03 | 1.37 | abcde | PASS |
+| stage 4 sharp latch (1.5 mm) | T1r | 4 | 0.88 | 0.0 | 0.0 | 0.00 | 0.183 | 0.03 | 1.13 | abcde | PASS |
 | stage 4 + 150 steps | T0 | 0 | 1.00 | 0.0 | 0.4 | 0.00 | 0.195 | 0.07 | 1.08 | abcde | PASS |
 | stage 4 + 150 steps | T0 | 1 | 0.90 | 10.1 | 8.2 | 0.00 | 0.188 | 0.14 | 1.09 | a--d- |  |
 | stage 4 + 150 steps | T0 | 2 | 1.00 | 0.0 | 9.0 | 0.00 | 0.177 | 0.06 | 1.26 | ab-de |  |
@@ -99,6 +123,24 @@ Digital timer grid (ideal hardware): T_rev 0.6, T_turn 1.2: 0.46 / 6.2 %; T_rev 
 | stage 4 + 300 steps | T1r | 0 | 1.00 | 0.0 | 9.4 | 0.00 | 0.177 | 0.05 | 0.94 | ab-de |  |
 | stage 4 + 300 steps | T1r | 1 | 0.79 | 0.0 | 6.2 | 0.00 | 0.180 | 0.05 | 0.86 | -b-de |  |
 | stage 4 + 300 steps | T1r | 2 | 1.00 | 0.0 | 6.6 | 0.00 | 0.183 | 0.06 | 0.97 | ab-de |  |
+| bias-free curriculum, stage 4 | T0 | 0 | 0.00 | 0.0 | 0.0 | 1.00 | 0.200 | 0.00 | 0.83 | -bc-e |  |
+| bias-free curriculum, stage 4 | T0 | 1 | 1.00 | 0.0 | 13.7 | 0.00 | 0.200 | 0.00 | 1.30 | ab-de |  |
+| bias-free curriculum, stage 4 | T0 | 2 | 0.97 | 0.0 | 9.4 | 0.00 | 0.200 | 0.00 | 1.24 | ab-de |  |
+| bias-free curriculum, stage 4 | T1 | 0 | 0.00 | 12.0 | 10.5 | 0.88 | 0.200 | 0.00 | 1.54 | ----e |  |
+| bias-free curriculum, stage 4 | T1 | 1 | 0.00 | 0.0 | 0.0 | 1.00 | 0.200 | 0.00 | 0.98 | -bc-e |  |
+| bias-free curriculum, stage 4 | T1 | 2 | 0.00 | 0.0 | 0.0 | 1.00 | 0.200 | 0.00 | 0.82 | -bc-e |  |
+| bias-free curriculum, stage 4 | T1r | 0 | 0.99 | 0.0 | 0.0 | 0.00 | 0.200 | 0.00 | 0.68 | abcde | PASS |
+| bias-free curriculum, stage 4 | T1r | 1 | 0.84 | 0.0 | 0.0 | 0.00 | 0.200 | 0.00 | 0.72 | -bcde |  |
+| bias-free curriculum, stage 4 | T1r | 2 | 1.00 | 0.0 | 4.7 | 0.00 | 0.200 | 0.00 | 0.71 | abcde | PASS |
+| bias-free curriculum, stage 3 | T0 | 0 | 0.75 | 0.0 | 4.7 | 0.00 | 0.200 | 0.00 | 1.47 | -bcde |  |
+| bias-free curriculum, stage 3 | T0 | 1 | 0.58 | 0.5 | 4.7 | 0.31 | 0.200 | 0.01 | 1.38 | -bc-e |  |
+| bias-free curriculum, stage 3 | T0 | 2 | 1.00 | 0.0 | 9.8 | 0.00 | 0.200 | 0.00 | 1.35 | ab-de |  |
+| bias-free curriculum, stage 3 | T1 | 0 | 1.00 | 0.0 | 16.4 | 0.00 | 0.200 | 0.00 | 1.55 | ab-de |  |
+| bias-free curriculum, stage 3 | T1 | 1 | 0.87 | 0.0 | 0.4 | 0.00 | 0.200 | 0.00 | 1.18 | abcde | PASS |
+| bias-free curriculum, stage 3 | T1 | 2 | 0.00 | 0.0 | 0.0 | 1.00 | 0.200 | 0.00 | 0.95 | -bc-e |  |
+| bias-free curriculum, stage 3 | T1r | 0 | 0.97 | 0.0 | 1.2 | 0.00 | 0.200 | 0.00 | 1.13 | abcde | PASS |
+| bias-free curriculum, stage 3 | T1r | 1 | 0.81 | 0.0 | 0.0 | 0.00 | 0.200 | 0.00 | 1.06 | -bcde |  |
+| bias-free curriculum, stage 3 | T1r | 2 | 1.00 | 0.0 | 0.4 | 0.00 | 0.200 | 0.00 | 0.95 | abcde | PASS |
 | random init, two-stage | T0 | 0 | 0.00 | 0.0 | 0.4 | 1.00 | 0.062 | 0.04 | -7.69 | -bc-- |  |
 | random init, two-stage | T0 | 1 | 0.00 | 50.0 | 2.7 | 0.50 | 0.052 | 0.19 | -17.53 | --c-- |  |
 | random init, two-stage | T0 | 2 | 0.00 | 0.0 | 1.6 | 1.00 | 0.059 | 0.08 | -12.64 | -bc-- |  |
@@ -111,32 +153,113 @@ PASS counts (circuits passing / circuits):
 * 4 cm circuits (start), T0: 0 of 5
 * 4 cm circuits (start), T1: 0 of 5
 * 4 cm circuits (start), T1r: 0 of 5
-* stage 1, line 3.5 cm, T0: 0 of 3
-* stage 1, line 3.5 cm, T1: 0 of 3
-* stage 1, line 3.5 cm, T1r: 0 of 3
-* stage 2, 3.0 cm, T0: 2 of 3
-* stage 2, 3.0 cm, T1: 0 of 3
-* stage 2, 3.0 cm, T1r: 0 of 3
-* stage 3, 2.5 cm, T0: 1 of 3
-* stage 3, 2.5 cm, T1: 0 of 3
-* stage 3, 2.5 cm, T1r: 2 of 3
+* stage 1, line 3.5 cm, T0: 0 of 5
+* stage 1, line 3.5 cm, T1: 0 of 5
+* stage 1, line 3.5 cm, T1r: 0 of 5
+* stage 2, 3.0 cm, T0: 2 of 5
+* stage 2, 3.0 cm, T1: 1 of 5
+* stage 2, 3.0 cm, T1r: 0 of 5
+* stage 3, 2.5 cm, T0: 3 of 5
+* stage 3, 2.5 cm, T1: 1 of 5
+* stage 3, 2.5 cm, T1r: 3 of 5
 * stage 4, 2.0 cm, T0: 1 of 3
 * stage 4, 2.0 cm, T1: 1 of 3
 * stage 4, 2.0 cm, T1r: 0 of 3
 * stage 4 long (300 steps, lr 0.01), T0: 2 of 3
 * stage 4 long (300 steps, lr 0.01), T1: 0 of 3
 * stage 4 long (300 steps, lr 0.01), T1r: 1 of 3
-* stage 4 sharp latch (1.5 mm), T0: 3 of 3
-* stage 4 sharp latch (1.5 mm), T1: 2 of 3
-* stage 4 sharp latch (1.5 mm), T1r: 1 of 3
+* stage 4 sharp latch (1.5 mm), T0: 5 of 5
+* stage 4 sharp latch (1.5 mm), T1: 4 of 5
+* stage 4 sharp latch (1.5 mm), T1r: 3 of 5
 * stage 4 + 150 steps, T0: 1 of 3
 * stage 4 + 150 steps, T1: 1 of 3
 * stage 4 + 150 steps, T1r: 1 of 3
 * stage 4 + 300 steps, T0: 2 of 3
 * stage 4 + 300 steps, T1: 1 of 3
 * stage 4 + 300 steps, T1r: 0 of 3
+* bias-free curriculum, stage 4, T0: 0 of 3
+* bias-free curriculum, stage 4, T1: 0 of 3
+* bias-free curriculum, stage 4, T1r: 2 of 3
+* bias-free curriculum, stage 3, T0: 0 of 3
+* bias-free curriculum, stage 3, T1: 1 of 3
+* bias-free curriculum, stage 3, T1r: 2 of 3
 * random init, two-stage, T0: 0 of 3
 * random init, two-stage, T1: 0 of 3
 
-Per stage, all arms: 4 cm circuits (start): 0 of 15; stage 1, line 3.5 cm: 0 of 9; stage 2, 3.0 cm: 2 of 9; stage 3, 2.5 cm: 3 of 9; stage 4, 2.0 cm: 2 of 9; stage 4 long (300 steps, lr 0.01): 3 of 9; stage 4 sharp latch (1.5 mm): 6 of 9; stage 4 + 150 steps: 3 of 9; stage 4 + 300 steps: 3 of 9; random init, two-stage: 0 of 6
+Per stage, all arms: 4 cm circuits (start): 0 of 15; stage 1, line 3.5 cm: 0 of 15; stage 2, 3.0 cm: 3 of 15; stage 3, 2.5 cm: 7 of 15; stage 4, 2.0 cm: 2 of 9; stage 4 long (300 steps, lr 0.01): 3 of 9; stage 4 sharp latch (1.5 mm): 12 of 15; stage 4 + 150 steps: 3 of 9; stage 4 + 300 steps: 3 of 9; bias-free curriculum, stage 4: 2 of 9; bias-free curriculum, stage 3: 3 of 9; random init, two-stage: 0 of 6
+
+## Held-out set (`runs/bump_test_2cm`), 5 % mismatch
+
+| stage | arm | seed | success | first-encounter crashes % | crashes % | stalled | quiet speed | quiet turn | mean max penetration (cm) | criteria met | PASS |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| bump_B2 | T0 | 0 | 0.09 | 89.7 | 91.4 | 0.00 | 0.200 | 0.06 | 2.35 | ---de |  |
+| bump_B2 | T0 | 1 | 0.41 | 55.1 | 71.8 | 0.00 | 0.196 | 0.02 | 2.23 | ---de |  |
+| bump_B2 | T0 | 2 | 0.05 | 93.9 | 95.9 | 0.00 | 0.208 | 0.05 | 2.36 | ---de |  |
+| bump_B2 | T0 | 3 | 0.54 | 43.2 | 45.2 | 0.00 | 0.200 | 0.00 | 2.01 | ---de |  |
+| bump_B2 | T0 | 4 | 0.63 | 30.3 | 37.3 | 0.00 | 0.179 | 0.13 | 2.02 | ---de |  |
+| bump_B2 | T1 | 0 | 0.80 | 13.7 | 62.5 | 0.00 | 0.199 | 0.02 | 2.07 | ---de |  |
+| bump_B2 | T1 | 1 | 0.19 | 78.5 | 94.5 | 0.00 | 0.200 | 0.05 | 2.44 | ---de |  |
+| bump_B2 | T1 | 2 | 0.34 | 63.5 | 82.6 | 0.00 | 0.196 | 0.03 | 2.26 | ---de |  |
+| bump_B2 | T1 | 3 | 0.16 | 81.7 | 91.2 | 0.00 | 0.198 | 0.03 | 2.30 | ---de |  |
+| bump_B2 | T1 | 4 | 0.11 | 87.9 | 96.7 | 0.00 | 0.197 | 0.05 | 2.50 | ---de |  |
+| bump_B2 | T1r | 0 | 0.75 | 21.5 | 30.1 | 0.00 | 0.192 | 0.01 | 2.08 | ---de |  |
+| bump_B2 | T1r | 1 | 0.44 | 53.6 | 71.7 | 0.00 | 0.200 | 0.01 | 2.19 | ---de |  |
+| bump_B2 | T1r | 2 | 0.00 | 100.0 | 100.0 | 0.00 | 0.198 | 0.03 | 2.23 | ---de |  |
+| bump_B2 | T1r | 3 | 0.77 | 20.8 | 26.6 | 0.00 | 0.171 | 0.13 | 2.00 | ---de |  |
+| bump_B2 | T1r | 4 | 0.71 | 23.9 | 51.4 | 0.00 | 0.196 | 0.02 | 2.10 | ---de |  |
+| bump_F4s | T0 | 0 | 0.90 | 0.7 | 5.2 | 0.00 | 0.190 | 0.05 | 1.37 | ab-de |  |
+| bump_F4s | T0 | 1 | 0.91 | 0.0 | 2.2 | 0.00 | 0.202 | 0.01 | 1.59 | abcde | PASS |
+| bump_F4s | T0 | 2 | 0.90 | 0.6 | 4.9 | 0.00 | 0.188 | 0.05 | 1.45 | abcde | PASS |
+| bump_F4s | T0 | 3 | 0.88 | 1.7 | 4.2 | 0.00 | 0.196 | 0.05 | 1.32 | abcde | PASS |
+| bump_F4s | T0 | 4 | 0.89 | 1.4 | 3.2 | 0.00 | 0.195 | 0.05 | 1.30 | abcde | PASS |
+| bump_F4s | T1 | 0 | 0.85 | 3.5 | 15.3 | 0.00 | 0.198 | 0.15 | 1.35 | ---d- |  |
+| bump_F4s | T1 | 1 | 0.91 | 0.6 | 0.8 | 0.00 | 0.179 | 0.04 | 1.13 | abcde | PASS |
+| bump_F4s | T1 | 2 | 0.94 | 2.4 | 3.3 | 0.00 | 0.184 | 0.11 | 1.18 | a-cde |  |
+| bump_F4s | T1 | 3 | 0.88 | 0.1 | 1.6 | 0.00 | 0.189 | 0.01 | 1.26 | abcde | PASS |
+| bump_F4s | T1 | 4 | 0.87 | 1.3 | 2.7 | 0.00 | 0.197 | 0.04 | 1.15 | abcde | PASS |
+| bump_F4s | T1r | 0 | 0.89 | 0.1 | 2.7 | 0.00 | 0.181 | 0.02 | 1.11 | abcde | PASS |
+| bump_F4s | T1r | 1 | 0.96 | 3.0 | 4.5 | 0.00 | 0.172 | 0.10 | 1.27 | a-cde |  |
+| bump_F4s | T1r | 2 | 0.93 | 1.0 | 6.0 | 0.00 | 0.174 | 0.05 | 1.36 | ab-de |  |
+| bump_F4s | T1r | 3 | 0.88 | 1.3 | 4.3 | 0.00 | 0.187 | 0.03 | 1.27 | abcde | PASS |
+| bump_F4s | T1r | 4 | 0.85 | 0.8 | 1.6 | 0.00 | 0.183 | 0.03 | 1.17 | abcde | PASS |
+| bump_H | A0w | 0 | 0.00 | 98.6 | 97.0 | 0.01 | 0.200 | 0.00 | 3.04 | ---de |  |
+| bump_H | A1 | 0 | 0.65 | 4.9 | 8.4 | 0.16 | 0.196 | 0.03 | 0.66 | ----e |  |
+
+PASS counts (circuits passing / circuits):
+
+* bump_B2, T0: 0 of 5
+* bump_B2, T1: 0 of 5
+* bump_B2, T1r: 0 of 5
+* bump_F4s, T0: 4 of 5
+* bump_F4s, T1: 3 of 5
+* bump_F4s, T1r: 3 of 5
+* bump_H, A0w: 0 of 1
+* bump_H, A1: 0 of 1
+
+Per stage, all arms: bump_B2: 0 of 15; bump_F4s: 10 of 15; bump_H: 0 of 2
+
+## Validation-selected circuit per arm (final stage), held-out result
+
+| stage | arm | validation success per seed | selected seed | held-out success | held-out first-encounter crashes % | held-out crashes % | PASS on held-out |
+|---|---|---|---|---|---|---|---|
+| bump_F4s | T0 | 1.00 / 0.92 / 1.00 / 0.95 / 0.95 | 0 | 0.90 | 0.7 | 5.2 |  |
+| bump_F4s | T1 | 0.85 / 0.87 / 0.96 / 0.92 / 0.93 | 2 | 0.94 | 2.4 | 3.3 |  |
+| bump_F4s | T1r | 0.97 / 1.00 / 0.96 / 0.94 / 0.88 | 1 | 0.96 | 3.0 | 4.5 |  |
+
+Hand designs on the held-out set under the same criterion:
+
+| design | mismatch | success | first-encounter crashes % | crashes % | stalled |
+|---|---|---|---|---|---|
+| A0w | 0 | 0.00 | 100.0 | 98.4 | 0.00 |
+| A0w | 0.05 | 0.00 | 98.6 | 97.0 | 0.01 |
+| A0w | 0.1 | 0.01 | 95.0 | 93.6 | 0.04 |
+| A0w | 0.2 | 0.01 | 74.1 | 73.7 | 0.25 |
+| A0w | 0.3 | 0.03 | 68.4 | 66.8 | 0.28 |
+| A1 | 0 | 1.00 | 0.0 | 0.0 | 0.00 |
+| A1 | 0.05 | 0.65 | 4.9 | 8.4 | 0.16 |
+| A1 | 0.1 | 0.44 | 11.1 | 18.7 | 0.21 |
+| A1 | 0.2 | 0.22 | 31.8 | 43.1 | 0.26 |
+| A1 | 0.3 | 0.09 | 50.4 | 58.1 | 0.26 |
+| D0 | 0 | 0.00 | 100.0 | 98.4 | 0.00 |
+| D1 | 0 | 0.93 | 0.0 | 3.1 | 0.00 |
 

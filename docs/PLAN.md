@@ -1389,6 +1389,46 @@ bias-free curriculum (`bump_Fz1` … `bump_Fz4`, validation pilot) keeps
 the reflex on 5 of 9 circuits and parks the other four at the wall, as
 predicted (no bias, no creeping, but parking instead).
 
+**Bump escape at 2 cm: result (`bump_F1` → `bump_F2` → `bump_F3` →
+`bump_F4s`; scored in `docs/results/bump_2cm.md`; Nov 14).** *Choice of
+the final stage on the validation set* (PASS circuits of nine, seeds
+0–2, fixed criterion): sharp latch 6, long-and-slow 3, stage 4 + 150
+steps 3, + 300 steps 3, stage 3 3, plain stage 4 2, random init 0 of 6,
+the 4 cm circuits 0 of 15; bias-free curriculum 2 of 9. By the rule
+fixed beforehand the final stage is the sharp latch (crash-latch length
+1.5 mm instead of 3 mm at the 2 cm stage only). *Five seeds on the
+validation set:* T0 5 of 5 PASS (success 0.92–1.00, crashes 0–2.0 %), T1
+4 of 5, T1r 3 of 5: confirmed (≥ 3 of 5 in an arm). The re-selected hand
+analog timer is the same design as at 4 cm (w_hh 0.85, G 8, A 5, B 1.3:
+validation 1.00 ideal, 0.81 with 9.0 % crashes at 5 %). *Held-out set
+`bump_v1`, evaluated once (`runs/bump_test_2cm`), 5 % mismatch, success /
+whole-rollout crashes per seed:* T0 0.90 / 0.91 / 0.90 / 0.88 / 0.89 with
+5.2 / 2.2 / 4.9 / 4.2 / 3.2 %; T1 0.85 / 0.91 / 0.94 / 0.88 / 0.87 with
+15.3 / 0.8 / 3.3 / 1.6 / 2.7 %; T1r 0.89 / 0.96 / 0.93 / 0.88 / 0.85 with
+2.7 / 4.5 / 6.0 / 4.3 / 1.6 %; first-encounter crashes 0–3.5 %, cruise
+0.17–0.20 m/s, mean maximum penetration 1.1–1.6 cm. PASS on the held-out
+set: 10 of 15 (T0 4, T1 3, T1r 3); the five misses are one circuit with
+15 % crashes (T1 seed 0, already failing on validation) and four within
+1.2 points of a threshold. The validation-selected circuit of each arm
+scores 0.90 (5.2 %), 0.94 (3.3 %) and 0.96 (4.5 %). Same set and
+criterion: hand analog timer 1.00 with 0 crashes on ideal hardware, 0.65
+with 8.4 % at 5 % mismatch, 0.44 / 18.7 %, 0.22 / 43.1 % and 0.09 / 58.1 %
+at 10 / 20 / 30 %; digital timer (ideal) 0.93 with 3.1 %; the fifteen
+4 cm circuits 0 of 15 PASS. **Reading.** A 2 cm crash tolerance is
+learnable with the unchanged loss by moving the crash line in 0.5 cm
+stages from the 4 cm circuits and sharpening the crash latch at the last
+stage; at 5 % mismatch the trained circuits then beat the hand analog
+timer by 0.2–0.3 in success with about half its crashes and match the
+digital timer. What the tolerance costs: crashes of 1–6 % against ≤ 0.6 %
+at 4 cm, mostly later contacts at steep incidence where a ±20° bumper
+fires late (the digital timer has the same 3.1 %), and one bad seed in
+fifteen. Not yet run at 2 cm: the mismatch cells and the no-recurrence
+arm. *Protocol note.* The recipe was chosen on `bump_val_v1` only. The
+diagnosis that led to the candidates did read saved rollouts and
+per-rollout results of the 4 cm circuits on `bump_v1` (to price them at
+other tolerances); no candidate was scored on `bump_v1` before the single
+run above.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
