@@ -106,6 +106,20 @@ def main():
     rob("trained in cell, trainable τ (T1r)", lambda m: sel(E6t, "T1r") if m == 0.05 else sel(E6c, f"T1r_m{int(round(m * 100))}"))
     rob("trained in cell, no recurrence (T0nr)", lambda m: sel(E6r, "T0nr") if m == 0.05 else sel(E6rc, f"T0nr_m{int(round(m * 100))}"))
     rob("trained in cell, no recurrence, trainable τ (T0nr_r)", lambda m: sel(E6r, "T0nr_r") if m == 0.05 else sel(E6rc, f"T0nr_r_m{int(round(m * 100))}"))
+    C5b, E6rc3 = rows("ledge_C5b"), rows("ledge_E6rc3")
+    rob("trained in cell, 2 cells with recurrence (T0)", lambda m: sel(C5b, "T0", m, 0.0))
+    for v, lab in (("T0nr", "no recurrence (T0nr)"), ("T0nr_r", "no recurrence, trainable τ (T0nr_r)")):
+        rob(f"5 % circuit adapted in cell, {lab}", lambda m, v=v: sel(E6r, v) if m == 0.05 else sel(E6rc3, f"{v}_w_m{int(round(m * 100))}"))
+    md.append("")
+
+    md += ["## T2 robustness: circuits trained at 5 % mismatch and only evaluated at the cell's mismatch (held-out)", "",
+           "| circuit | metric | 5 % | 10 % | 20 % | 30 % |", "|---|---|---|---|---|---|"]
+    TR = {m: rows(f"ledge_transfer_mm{m}") for m in (0.1, 0.2, 0.3)}
+    for v, src5, lab in (("T0", B2, "2 cells (T0)"), ("T1", B2, "3 cells (T1)"), ("T1r", E6t, "3 cells, trainable τ (T1r)"),
+                         ("T0nr", E6r, "2 cells, no recurrence (T0nr)"), ("T0nr_r", E6r, "2 cells, no recurrence, trainable τ (T0nr_r)")):
+        for col, name, sc, nd in (("encounter_success", "success, per seed", 1.0, 2), ("failure_rate", "falls %, per seed", 100.0, 1)):
+            md.append(f"| {lab} | {name} | {per_seed(sel(src5, v), col, sc, nd)} | "
+                      + " | ".join(per_seed(sel(TR[m], v), col, sc, nd) for m in (0.1, 0.2, 0.3)) + " |")
     md.append("")
 
     # ---------------------------------------------------------------- ledge noise

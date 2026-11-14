@@ -61,7 +61,8 @@ def main(argv=None):
                "|---|---|---|---|---|---|---|---|---|---|---|"]
         for (src, variant, rstd, noise), items in sorted(groups.items()):
             if src not in test_cache:
-                test_cache[src] = {r["run"]: r for r in read(Path("runs") / src / "runs.csv")}
+                tp = Path("runs") / src / "runs.csv"     # a source sweep that is still running has no runs.csv yet: skipped
+                test_cache[src] = {r["run"]: r for r in read(tp)} if tp.exists() else {}
             cands = []
             for run, vr in items:
                 tr = test_cache[src].get(run)

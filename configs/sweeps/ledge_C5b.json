@@ -42,7 +42,14 @@
         "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
         "train_hw.noise_std": "eval_hw.noise_std"
       },
-      "params_from": "runs/ledge_C5/T0{grid}__s{seed}/params.npz"
+      "params_from": "runs/ledge_C5/T0{grid}__s{seed}/params.npz",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
     },
     "T0n": {
       "set": {
@@ -63,7 +70,12 @@
         "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd",
         "train_hw.noise_std": "eval_hw.noise_std"
       },
-      "params_from": "runs/ledge_C5/T0__rstd{rstd}__noise0.0__s{seed}/params.npz"
+      "params_from": "runs/ledge_C5/T0__rstd{rstd}__noise0.0__s{seed}/params.npz",
+      "seeds": [
+        0,
+        1,
+        2
+      ]
     }
   }
 }
