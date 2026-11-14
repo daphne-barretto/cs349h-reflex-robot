@@ -226,9 +226,69 @@ def tab_e4():
     (OUT / "tab_e4.tex").write_text("\n".join(lines) + "\n")
 
 
+def _selected(val_dir, src, variant, rstd=None):
+    """Held-out rows of one cell and the seed selected on the validation set (rule of scripts/val_select.py)."""
+    import csv as _csv
+    vp = Path(val_dir) / "runs.csv"
+    if not vp.exists():
+        return [], None
+    val = [r for r in _csv.DictReader(open(vp)) if r["run"].startswith(src + "__") and r["variant"] == variant
+           and (rstd is None or abs(float(r["eval_hw.mismatch_rstd"]) - rstd) < 1e-9) and abs(float(r["eval_hw.noise_std"])) < 1e-9]
+    test = {r["run"]: r for r in _csv.DictReader(open(Path("runs") / src / "runs.csv"))}
+    cands = []
+    for r in val:
+        t = test.get(r["run"].split("__", 1)[1])
+        if t is not None:
+            vs = _num(r["encounter_success"]); vs = 0.0 if np.isnan(vs) else vs
+            cands.append((-round(vs / 0.005), _num(r["failure_rate"]), int(r["seed"]), t))
+    if not cands:
+        return [], None
+    return [c[3] for c in cands], sorted(cands, key=lambda c: c[:3])[0][3]
+
+
+def fig_selected():
+    """Validation-selected circuits against the hand analog timer over mismatch: ledge (left) and bump (right);
+    success (top) and falls or crashes (bottom). Small markers are the individual seeds."""
+    M = (0.05, 0.1, 0.2, 0.3)
+    arms = {"ledge": [("trained, fixed $\\tau$ (selected)", "C0", lambda m: _selected("runs/ledge_val_cells", "ledge_C2", "T1", m)),
+                      ("trained, trainable $\\tau$ (selected)", "C1",
+                       lambda m: _selected("runs/ledge_val_5pct", "ledge_E6tau2", "T1r") if m == 0.05 else _selected("runs/ledge_val_cells", "ledge_E6c2", f"T1r_m{int(round(m * 100))}"))],
+            "bump": [("trained, fixed $\\tau$ (selected)", "C0",
+                      lambda m: _selected("runs/bump_val_5pct", "bump_B2", "T1") if m == 0.05 else _selected("runs/bump_val_cells", "bump_C2", f"T1_m{int(round(m * 100))}")),
+                     ("trained, trainable $\\tau$ (selected)", "C1",
+                      lambda m: _selected("runs/bump_val_5pct", "bump_B2", "T1r") if m == 0.05 else _selected("runs/bump_val_cells", "bump_C2", f"T1r_m{int(round(m * 100))}"))]}
+    hand = {"ledge": [r for r in rows("runs/ledge_C") if r["variant"] == "A1" and r["eval_hw.noise_std"] == 0.0],
+            "bump": [r for r in rows("runs/bump_H") if r["variant"] == "A1"]}
+    fig, axes = plt.subplots(2, 2, figsize=(6.4, 3.6), sharex=True)
+    for j, task in enumerate(("ledge", "bump")):
+        for i, (col, sc, ylabel) in enumerate((("encounter_success", 1.0, "per-encounter success"), ("failure_rate", 100.0, "falls (%)" if task == "ledge" else "crashes (%)"))):
+            ax = axes[i, j]
+            hx = [m for m in M if any(abs(r["eval_hw.mismatch_rstd"] - m) < 1e-9 for r in hand[task])]
+            hy = [sc * next(r[col] for r in hand[task] if abs(r["eval_hw.mismatch_rstd"] - m) < 1e-9) for m in hx]
+            ax.plot(hx, hy, "s--", color="0.25", label="hand analog timer", ms=4, lw=1.2)
+            for label, color, get in arms[task]:
+                xs, ys = [], []
+                for m in M:
+                    allr, pick = get(m)
+                    if pick is None:
+                        continue
+                    for r in allr:
+                        v = _num(r[col]); v = 0.0 if np.isnan(v) else v
+                        ax.plot([m], [sc * v], ".", color=color, alpha=0.35, ms=5)
+                    v = _num(pick[col]); xs.append(m); ys.append(sc * (0.0 if np.isnan(v) else v))
+                ax.plot(xs, ys, "o-", color=color, label=label, ms=4, lw=1.4)
+            ax.set_ylabel(ylabel, fontsize=8); ax.tick_params(labelsize=7); ax.grid(alpha=0.25)
+            if i == 0:
+                ax.set_title("ledge escape" if task == "ledge" else "bump escape (4 cm tolerance)", fontsize=9); ax.set_ylim(-0.03, 1.03)
+            else:
+                ax.set_xlabel("mismatch $\\sigma_m$", fontsize=8)
+    axes[0, 0].legend(fontsize=6, frameon=False, loc="lower left")
+    fig.tight_layout(); fig.savefig(OUT / "fig_selected.pdf"); fig.savefig(OUT / "fig_selected.png", dpi=200); plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4()
+    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 
