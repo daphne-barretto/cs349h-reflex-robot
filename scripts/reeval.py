@@ -93,7 +93,7 @@ def main(argv=None):
             gpath = Path(td) / f"group{i}.json"
             gpath.write_text(json.dumps([{k: v for k, v in j.items() if k != "cell"} for j in grp]))
             logf = open(out / f"worker{i}.log", "w")
-            core = i % (os.cpu_count() or 1)
+            core = (i + int(os.environ.get("REFLEXBOT_CORE_OFFSET", 0))) % (os.cpu_count() or 1)
             pre = (lambda c=core: os.sched_setaffinity(0, {c})) if hasattr(os, "sched_setaffinity") else None
             procs.append((subprocess.Popen([sys.executable, "-m", "reflexbot.experiment", "--group", str(gpath)],
                                            stdout=logf, stderr=subprocess.STDOUT, preexec_fn=pre), logf))

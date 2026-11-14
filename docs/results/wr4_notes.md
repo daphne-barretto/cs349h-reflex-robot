@@ -101,8 +101,9 @@ results are in `docs/PLAN.md`.
   then veers at 0.25 rad/s and circuits with their own steady drift
   exceed the criterion's 0.3 rad/s cruise threshold and count as stalled
   while completing the manoeuvre. This is a limit of both the
-  criterion and the circuits' slow cruise drift; training with plant
-  asymmetry in the loop was not run.
+  criterion and the circuits' slow cruise drift. The circuit senses the
+  edge only, so it cannot correct a plant veer during cruise; training
+  could only lower its own drift (not run).
 
 ## Corrections to the WR3 draft text (Nov 14)
 

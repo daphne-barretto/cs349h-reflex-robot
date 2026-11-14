@@ -1532,7 +1532,12 @@ timer (0.98–1.00), which drift least, are least affected; the hand
 analog timer drops to 0.72–0.80. What this exposes: the trained circuits
 cruise with a small steady turn (0.1–0.2 rad/s) that the gated turn
 penalty tolerates, and it costs them margin against plant asymmetry.
-Training with wheel asymmetry in the loop would be the remedy; not run.
+(Corrected the same day: training with wheel asymmetry in the loop is not
+a remedy for the veer itself. The circuit senses the edge only, so a
+plant veer of unknown sign is invisible to it during cruise; what
+training can change is the circuit's own drift, e.g. with a stronger
+quiet-turn weight, which is the trade-off against creeping found on Oct
+24. Not run.)
 
 ## WR3 work (Nov 6)
 

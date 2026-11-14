@@ -181,6 +181,23 @@ def main():
             S = sel(src(T2, "bump_H"), v, m)
             if S: md.append(f"| {lab} | {m:g} | {len(S)} | {per_seed(S)} | {per_seed(S, 'encounter_fell_first', 100, 1)} | {per_seed(S, 'failure_rate', 100, 1)} |")
     md.append("")
+
+    # ---------------------------------------------------------------- E5: controller time scale (equivalent robot speed)
+    md += ["## E5: controller time scale stretched by k (equivalent to a robot k times faster), ledge, 5 % mismatch (held-out)", "",
+           "k = 1 is the standard robot (0.2 m/s); k = 2, 3, 4 correspond to 0.4, 0.6, 0.8 m/s. Analog: cell time constant 0.2 k s. "
+           "Sampled digital controller: cell time constant 0.2 k s and control period 12.5 k ms, continuous weights.", "",
+           "| controller | k | seeds | success per seed | mean ± sd | falls % per seed | stalled per seed |", "|---|---|---|---|---|---|---|"]
+    E5a, E5d, B4 = rows("ledge_E5a2"), rows("ledge_E5d2"), rows("ledge_B4t2")
+    for lab, k1, tag in (("analog, 2 cells (T0)", sel(B2, "T0"), "T0"), ("analog, 3 cells (T1)", sel(B2, "T1"), "T1"),
+                         ("sampled digital RNN (B4)", sel(B4, "p12q0"), "p12q0")):
+        for k in (1, 2, 3, 4):
+            S = k1 if k == 1 else sel(E5d if tag == "p12q0" else E5a, f"{tag}_k{k}")
+            if not S:
+                md.append(f"| {lab} | {k} | not run | | | | |")
+                continue
+            md.append(f"| {lab} | {k} | {len(S)} | {per_seed(S)} | {mean_sd(S)} | {per_seed(S, 'failure_rate', 100, 1)} | "
+                      f"{per_seed(S, 'encounter_stalled', 1, 2)} |")
+    md.append("")
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT, f"({len(md)} lines)")
 

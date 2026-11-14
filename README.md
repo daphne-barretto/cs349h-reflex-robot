@@ -85,7 +85,9 @@ python scripts/sweep.py summarize runs/phase2_tier1                      # runs.
 
 A sweep file lists variants (overrides), optional grids and tied fields,
 and seeds; runs are skipped when their `DONE` marker exists, so a sweep can
-be resumed. Workers are pinned to cores on Linux. The evaluation sets live
+be resumed. Workers are pinned to cores on Linux, starting at core 0; to
+run two sweeps side by side, start the second with
+`REFLEXBOT_CORE_OFFSET=<n>` so its workers start at core n. The evaluation sets live
 in `src/reflexbot/evalsets/` and are read only through `evalset.load`.
 
 Loss variants (`task.loss`): `barrier` (primary: cruise-speed penalty, turn

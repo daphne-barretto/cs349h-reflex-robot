@@ -124,7 +124,7 @@ def run_sweep(sweep_path, jobs=None, dry_run=False, log=print):
             logf = open(out_dir / f"worker{i}.log", "w")
             pre = None
             if hasattr(os, "sched_setaffinity"):
-                core = i % (os.cpu_count() or 1)
+                core = (i + int(os.environ.get("REFLEXBOT_CORE_OFFSET", 0))) % (os.cpu_count() or 1)   # offset: share a machine between sweeps
                 pre = (lambda c=core: os.sched_setaffinity(0, {c}))
             procs.append((subprocess.Popen([sys.executable, "-m", "reflexbot.experiment", "--group", str(gpath)],
                                            stdout=logf, stderr=subprocess.STDOUT, preexec_fn=pre), logf))
