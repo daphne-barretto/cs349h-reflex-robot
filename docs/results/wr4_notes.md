@@ -42,7 +42,11 @@ results are in `docs/PLAN.md`.
    One seed in five ends in a degenerate solution in several arms; the
    validation set rejects all of them, and the validation-selected
    circuit is at or above 0.85 on the held-out set in every 5 % arm, also
-   with a budget of three restarts (`val_selection.md`).
+   with a budget of three restarts. In the mismatch cells the selected
+   three-cell circuit holds 0.86–0.96 with at most 0.3 % falls through
+   30 % on the ledge and 0.94–0.96 with at most 1.1 % crashes on the bump
+   task (`val_selection.md`). The per-seed tables show the spread; the
+   validation-selected circuit is the deployed result.
 7. **A tighter crash tolerance on the bump task is learnable with a
    tolerance curriculum** (unchanged loss; crash line moved in 0.5 cm
    stages from the 4 cm circuits; sharper crash latch at the last stage):
