@@ -1757,7 +1757,13 @@ longer the manoeuvre the analog circuits learn: reverse distance
 164–196°, which is why success at k = 3 and 4 (0.90–1.00) is above k = 1
 (0.86–0.97); the residual failures at k = 1 were mostly re-approaches
 soon after resuming (Oct 31), which a longer reversal and a wider turn
-plausibly avoid (not tested). Limits of the comparison: one period per k for the
+plausibly avoid (not tested). Check on the scoring: the sampled runs are
+saved at their control period (481, 321, 241 points for k = 2, 3, 4)
+and the analog runs at 241 points; re-scoring the thirty analog
+warm-start runs on 961 saved points (`runs/ledge_E5w_test_ns961`)
+changes no fall rate and no success value by more than 0.005, so the
+difference between the controllers is not the save interval. Limits of
+the comparison: one period per k for the
 sampled controller (12.5 k ms, the period that matches the circuit at
 k = 1), continuous weights, and k up to 4 only; no limit speed was found
 for the analog circuit.

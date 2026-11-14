@@ -141,7 +141,7 @@ def tab_e2():
     for var, name, n in (("T0", "trained, no hidden cell", 2), ("T1", "trained, one hidden cell", 3), ("T2", "trained, two hidden cells", 4), ("T1w", "trained from the hand design", 3)):
         sel = sorted([r for r in B2 if r["variant"] == var], key=lambda r: r["seed"])
         if sel:
-            lines.append(f"{name} ({n}) & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
+            lines.append(f"{name} & {n} & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
     sel = sorted([r for r in N6 if r["variant"] == "T3"], key=lambda r: r["seed"])
     if sel:
         lines.append(f"trained, four hidden cells & 6 & {fmt_seeds([r['encounter_success'] for r in sel])} & {fmt_seeds([100 * r['failure_rate'] for r in sel], 1)} \\\\")
@@ -370,9 +370,43 @@ def fig_e5():
     fig.tight_layout(rect=(0, 0.04, 1, 0.93)); fig.savefig(OUT / "fig_e5.pdf"); fig.savefig(OUT / "fig_e5.png", dpi=200); plt.close(fig)
 
 
+def tab_selected():
+    """Validation-selected circuit per family and mismatch cell, held-out success (falls or crashes in %), for the
+    two recipes (random start in the cell; 5 % circuit adapted in the cell), against the hand analog timer."""
+    M = (0.1, 0.2, 0.3)
+    tag = lambda m: f"m{int(round(m * 100))}"
+    def cell(pick):
+        if pick is None:
+            return "--"
+        v = _num(pick["encounter_success"]); v = 0.0 if np.isnan(v) else v
+        return f"{v:.2f} ({100 * _num(pick['failure_rate']):.1f})"
+    fams = [("two cells", "T0",
+             lambda m: _selected("runs/ledge_val_cells", "ledge_C5b", "T0", m), lambda m: _selected("runs/ledge_val_cells", "ledge_E6rc4", f"T0_w_{tag(m)}"),
+             lambda m: _selected("runs/bump_val_cells", "bump_Cm2", f"T0_{tag(m)}"), lambda m: _selected("runs/bump_val_cells", "bump_Cw", f"T0_w_{tag(m)}")),
+            ("three cells", "T1",
+             lambda m: _selected("runs/ledge_val_cells", "ledge_C2", "T1", m), lambda m: _selected("runs/ledge_val_cells", "ledge_E6rc4", f"T1_w_{tag(m)}"),
+             lambda m: _selected("runs/bump_val_cells", "bump_C2", f"T1_{tag(m)}"), lambda m: _selected("runs/bump_val_cells", "bump_Cw", f"T1_w_{tag(m)}")),
+            ("three cells, trainable $\\tau$", "T1r",
+             lambda m: _selected("runs/ledge_val_cells", "ledge_E6c2", f"T1r_{tag(m)}"), lambda m: _selected("runs/ledge_val_cells", "ledge_E6rc4", f"T1r_w_{tag(m)}"),
+             lambda m: _selected("runs/bump_val_cells", "bump_C2", f"T1r_{tag(m)}"), lambda m: _selected("runs/bump_val_cells", "bump_Cw", f"T1r_w_{tag(m)}"))]
+    lines = ["\\begin{tabular}{llcccccc}", "\\toprule",
+             " & & \\multicolumn{3}{c}{ledge escape} & \\multicolumn{3}{c}{bump escape (4 cm)} \\\\",
+             "circuit & start of training in the cell & 10\\% & 20\\% & 30\\% & 10\\% & 20\\% & 30\\% \\\\", "\\midrule"]
+    for name, _, ls, lw, bs, bw in fams:
+        lines.append(f"{name} & random & " + " & ".join(cell(ls(m)[1]) for m in M) + " & " + " & ".join(cell(bs(m)[1]) for m in M) + " \\\\")
+        lines.append(f" & 5\\% circuit & " + " & ".join(cell(lw(m)[1]) for m in M) + " & " + " & ".join(cell(bw(m)[1]) for m in M) + " \\\\")
+    hl = [r for r in rows("runs/ledge_C") if r["variant"] == "A1" and r["eval_hw.noise_std"] == 0.0]
+    hb = [r for r in rows("runs/bump_H") if r["variant"] == "A1"]
+    at = lambda R, m: next((r for r in R if abs(r["eval_hw.mismatch_rstd"] - m) < 1e-9), None)
+    lines.append("\\midrule")
+    lines.append("hand analog timer & -- & " + " & ".join(cell(at(hl, m)) for m in M) + " & " + " & ".join(cell(at(hb, m)) for m in M) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    (OUT / "tab_selected.tex").write_text("\n".join(lines) + "\n")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected(); fig_warmstart(); fig_e5()
+    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected(); fig_warmstart(); fig_e5(); tab_selected()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 
