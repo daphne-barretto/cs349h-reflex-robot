@@ -89,6 +89,19 @@ results are in `docs/PLAN.md`.
 * Quoted parameter values are the clipped ones
   (`controller.effective_params`).
 
+## Derisking (evaluation only, `derisk.md`)
+
+* No trained circuit falls under any of ten perturbations (halved solver
+  step, 36 s rollouts, sensor ramp and position, wheel asymmetry up to
+  ±10 %). The halved step reproduces every success value to two
+  decimals.
+* Success as defined is sensitive to wheel asymmetry at ±10 %: the robot
+  then veers at 0.25 rad/s and circuits with their own steady drift
+  exceed the criterion's 0.3 rad/s cruise threshold and count as stalled
+  while completing the manoeuvre. This is a limit of both the
+  criterion and the circuits' slow cruise drift; training with plant
+  asymmetry in the loop was not run.
+
 ## Corrections to the WR3 draft text (Nov 14)
 
 * Wall avoidance: the trained circuit keeps 0.11 m from the walls (not

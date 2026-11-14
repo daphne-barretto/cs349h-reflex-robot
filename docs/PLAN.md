@@ -1506,6 +1506,31 @@ reported in this form: per-seed tables
 for transparency, the validation-selected circuit as the deployed
 result.
 
+**Derisking the final ledge circuits (`runs/ledge_derisk_*`, evaluation
+only, `docs/results/derisk.md`; Nov 14).** The final circuits at 5 %
+mismatch (T0, T1, T1r, no-recurrence T0nr_r; five seeds each), the hand
+analog timer and the digital timer, re-evaluated on `ledge_v1` with one
+setting changed. **No circuit falls in any setting** (220 evaluations of
+2048 rollouts, 0 falls). Solver step halved: every success value is
+unchanged to two decimals, so the 0.0125 s step is converged for the
+final circuits. Rollouts three times longer (36 s, several encounters):
+0 falls, success within 0.02. Cliff-sensor ramp halved or doubled, and
+sensors 1 cm closer to or farther from the wheels: success within 0.03.
+Wheel-gain asymmetry, which the training never saw: at ±5 % success is
+unchanged except for one seed each of T0 and T1 in one direction; at
+±10 % it collapses for the circuits whose own slow drift adds to the
+plant's (T0 0.02, T1 0.25 with the right wheel slow) and holds when the
+two oppose (T0 0.94). The collapse is the criterion, not the reflex: a
+10 % asymmetry alone makes the robot veer at 0.25 rad/s, the circuits add
+0.1–0.2 rad/s of their own, and the per-encounter criterion only counts
+"cruising" below 0.3 rad/s; those runs are scored stalled although they
+reverse, turn 230–280° and never fall. T1r (0.75–0.93) and the digital
+timer (0.98–1.00), which drift least, are least affected; the hand
+analog timer drops to 0.72–0.80. What this exposes: the trained circuits
+cruise with a small steady turn (0.1–0.2 rad/s) that the gated turn
+penalty tolerates, and it costs them margin against plant asymmetry.
+Training with wheel asymmetry in the loop would be the remedy; not run.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
