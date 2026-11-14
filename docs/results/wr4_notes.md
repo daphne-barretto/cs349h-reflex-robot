@@ -74,6 +74,14 @@ results are in `docs/PLAN.md`.
    0.78–0.86 on four for fixed τ (the fifth stalls); at 20 % and noise
    0.5, 0.67–0.75 against 0.00–0.63. At 5 % and noise 0.5 the five-seed
    means are equal (0.60), each arm losing or nearly losing one seed.
+   The cleanest comparison is under the noise warm start (5 % noise-free
+   circuit adapted in the noise cell), where neither arm loses a seed:
+   trainable τ is ahead on the five-seed mean in all four cells, 0.90 /
+   0.69 / 0.87 / 0.58 against 0.81 / 0.66 / 0.83 / 0.51 (5 % / 0.2, 5 % /
+   0.5, 20 % / 0.2, 20 % / 0.5). That warm start removes every lost seed
+   under noise (lowest of 40 runs 0.38) but in the hardest cell (20 %,
+   noise 0.5) the trainable-τ circuit trained in the cell from a random
+   start is better (0.67–0.75 against 0.38–0.70).
 5. **Cost.** Bits: rounding needs 6 bits, training at b bits needs 3
    (ledge) against 2 (wall avoidance). Size: flat from two cells; larger
    circuits only add a failing seed. A sampled digital controller with
@@ -114,6 +122,23 @@ results are in `docs/PLAN.md`.
    meet the crash criterion at 10 % and none at 20 %: the 2 cm
    result holds at 5 % mismatch, and 4 cm is the tolerance that holds through
    30 %.
+
+8. **Training in the easy condition and adapting in the hard one is the
+   reliable recipe.** Four cases share it: crash tolerance (4 → 2 cm,
+   item 7), mismatch (5 % → the cell), noise (noise-free → the cell) and
+   time scale (k = 1 → 2 → 3 → 4). In each, training from a random start
+   in the hard condition loses seeds to parking, creeping or circling,
+   and 150 steps per level from the easier circuit mostly do not: ledge
+   at 20 % mismatch, all ten T0 and T1 runs at 0.84–0.93 with 0 falls;
+   noise, no run of 40 lost; time scale, 29 of 30 analog runs above
+   0.89. The price: in the hardest cells the adapted circuit can be
+   worse than one that trained there and survived (three-cell circuits
+   on the bump task at 30 %; trainable τ at 20 % mismatch with noise
+   0.5), and the extra stage occasionally breaks a working circuit (T0
+   seed 2 at 10 % mismatch, T1r seed 1 in three cells). With validation
+   selection both recipes give a selected circuit of similar quality
+   (`docs/results/paper/tab_selected.tex`); the warm start needs fewer
+   seeds and 150 instead of 450 steps per cell.
 
 ## What the runs do not support
 

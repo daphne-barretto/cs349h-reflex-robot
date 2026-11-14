@@ -1674,6 +1674,32 @@ trainable τ 0.94 / 0.78 / 0.82 / 0.73. With selection the lost seeds drop
 out of both arms and trainable τ is ahead by 0.10–0.13 in three cells
 and level (−0.02) at 20 % / 0.2.
 
+**Noise warm start (`ledge_E6nw`: the 5 % noise-free stage-2 circuit,
+150 steps at turn weight 20 in the noise cell; three cells, fixed and
+trainable τ; held-out, five seeds, evaluated once; Nov 14).** The same
+fixed recipe as the mismatch warm start. Success per seed, fixed τ (T1)
+then trainable τ (T1r). 5 % mismatch, noise 0.2: 0.85 / 0.81 / 0.79 /
+0.81 / 0.78 and 0.86 / 0.90 / 0.95 / 0.92 / 0.87. 5 %, noise 0.5: 0.70 /
+0.66 / 0.69 / 0.59 / 0.65 and 0.81 / 0.49 / 0.80 / 0.68 / 0.69. 20 %, noise
+0.2: 0.86 / 0.84 / 0.78 / 0.87 / 0.81 and 0.87 / 0.84 / 0.89 / 0.86 / 0.86.
+20 %, noise 0.5: 0.53 / 0.42 / 0.39 / 0.61 / 0.58 and 0.38 / 0.55 / 0.70 /
+0.60 / 0.64. Falls: 0 on 37 of 40 runs, at most 0.7 %. Means, in the same
+cell order: fixed τ 0.81 / 0.66 / 0.83 / 0.51, trainable τ 0.90 / 0.69 /
+0.87 / 0.58. Against both stages trained in the noise cell from a random
+start (means, fixed τ 0.66 / 0.60 / 0.65 / 0.33, trainable τ 0.92 / 0.60 /
+0.85 / 0.71): (1) no adapted run is lost (lowest of the 40 is 0.38),
+where training in the cell from a random start loses four fixed-τ runs
+and one trainable-τ run of twenty each to 0.00; (2) for fixed τ the
+adapted circuit is ahead in every cell on the mean; (3) for trainable τ
+it is level at noise 0.2, has a wider spread at 5 % / 0.5 (0.49–0.81 on
+five seeds against 0.72–0.78 on the four that train), and is behind at
+20 % / 0.5 (0.38–0.70 against 0.67–0.75): in the hardest cell 150 steps of adaptation do not
+replace 450 steps of training in the noise. Fixed against trainable τ
+under this recipe, where neither arm loses a seed: trainable τ is ahead
+on the mean in all four cells, by 0.09 / 0.03 / 0.04 / 0.07.
+Validation-selected circuit on the held-out set, same cell order: fixed
+τ 0.79 / 0.69 / 0.84 / 0.58, trainable τ 0.90 / 0.80 / 0.84 / 0.70.
+
 **E5 design: speed as a time scale (Nov 14; `ledge_E5a1` → `ledge_E5a2`,
 `ledge_E5d1` → `ledge_E5d2`).** A robot k times faster (base speed and
 wheel gain × k, every task time window ÷ k) is, after rescaling time, the
