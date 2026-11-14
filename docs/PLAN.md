@@ -1250,6 +1250,47 @@ bump gate's run counts, "no run circles" in bump stage 1 (the two stalled
 seeds do), the rounding grid (±10, not ±5), which timer constants the
 bump smoke run used, and six ranges off by one unit in the last digit.
 
+**Five seeds for the size arms (`ledge_B` → `ledge_B2`, `ledge_E2n6` →
+`ledge_E2n6b`, seeds 3 and 4 added Nov 14; `ledge_v1`, 5 % mismatch).**
+Four cells (T2): 0.96 / 0.89 / 0.00 / 0.90 / 0.99; trained from the hand
+design (T1w): 0.90 / 0.00 / 0.93 / 0.95 / 0.89; six cells (T3): 0.00 / 0.94
+/ 0.84 / 0.96 / 0.82; 0 falls on all fifteen runs. Each of these arms
+loses exactly one seed in five (circling at 0.50 rad/s for T2 and T1w,
+creeping at 0.06 m/s for T3), against none for the two-cell and
+three-cell circuits: the size sweep stays flat from two cells, and the
+larger circuits only add a failing seed.
+
+**Validation-selected training, 5 % cells (`scripts/reeval.py` →
+`runs/ledge_val_5pct`, `runs/bump_val_5pct`; `scripts/val_select.py` →
+`docs/results/val_selection.md`; Nov 14).** Protocol: evaluate every
+seed's final circuit on the validation set, deploy the seed with the
+highest validation success (ties within 0.005 to the lower validation
+fall rate, then the lower seed), report its held-out result. The rule was
+fixed before any held-out number was looked at for selection. Held-out
+success (falls or crashes) of the selected circuit: ledge T0 0.97 (0),
+T1 0.87 (0), T1r 0.96 (0), no-recurrence T0nr 0.87 (0) and T0nr_r 0.96
+(0); bump T0 0.90 (0.5 %), T1 0.94 (0), T1r 0.94 (0.6 %), T0nr 0.86 (0),
+T0nr_r 0.95 (1.1 %). The validation set rejects every degenerate seed:
+the two no-recurrence arms each contain a seed at 0.00 held-out success
+(validation 0.00) and T0nr one at 0.34 (validation 0.62), and none is
+selected. With a budget of three restarts instead of five, the selected
+circuit is at or above 0.85 held-out success in all ten subsets of every
+arm. So the seed fragility of the two-stage schedule is a training-cost
+issue (three to five restarts and 256 validation rollouts each), not a
+reliability issue of the deployed circuit. The mismatch and noise cells
+follow (`ledge_val_cells`, `bump_val_cells`, `ledge_val_noise`).
+
+**Paired statistics (`scripts/paired_stats.py` →
+`docs/results/paired_stats.md`, Nov 14).** Per-seed and pooled paired
+differences on identical (instance, pose) cells with a two-way cluster
+bootstrap over instances and poses. Ledge, trained in cell (T1) minus
+hand A1, fall rate: 10 % mismatch −1.66 points (95 % interval −5.4 to
+0.0), 20 % −8.20 (−16.3 to −1.7), 30 % −4.82 pooled (−12.5 to +1.6; per
+seed −6.2 to −3.3). The intervals are wide because the hand timer's
+falls sit on a few instances, which is why the 30 % difference is not
+separated from zero and the 20 % one is. Regenerated when the five-seed
+cells finish.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
