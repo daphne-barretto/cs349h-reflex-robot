@@ -1598,7 +1598,12 @@ reliable and raise success by about 0.1 at noise 0.2 with 5 % mismatch
 and by 0.1–0.3 at noise 0.5 with 20 % mismatch; at 5 % / 0.5 the gain is
 about 0.08 on the seeds that train. Stage 1 alone leaves most fixed-τ
 runs stalled in the noise cells (`ledge_E6nf1`: 13 of 20 runs below
-0.20), as for trainable τ.
+0.20), as for trainable τ. Validation-selected circuit on the held-out
+set (`runs/ledge_val_noise`, `val_selection.md`), in the order 5 % / 0.2,
+5 % / 0.5, 20 % / 0.2, 20 % / 0.5: fixed τ 0.81 / 0.67 / 0.84 / 0.63,
+trainable τ 0.94 / 0.78 / 0.82 / 0.73. With selection the lost seeds drop
+out of both arms and trainable τ is ahead by 0.10–0.13 in three cells
+and level (−0.02) at 20 % / 0.2.
 
 **E5 design: speed as a time scale (Nov 14; `ledge_E5a1` → `ledge_E5a2`,
 `ledge_E5d1` → `ledge_E5d2`).** A robot k times faster (base speed and

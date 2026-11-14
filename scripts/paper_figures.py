@@ -286,9 +286,57 @@ def fig_selected():
     fig.tight_layout(); fig.savefig(OUT / "fig_selected.pdf"); fig.savefig(OUT / "fig_selected.png", dpi=200); plt.close(fig)
 
 
+def fig_warmstart():
+    """Ledge escape in the 10 / 20 / 30 % mismatch cells: every seed's held-out success when the circuit is trained
+    from a random start in the cell (circles) and when the 5 % circuit is adapted in the cell (squares), per circuit
+    family. One marker per seed; the dashed segments are the hand analog timer."""
+    M = (0.1, 0.2, 0.3)
+    C, C2, C5b, E6c, E6rc2, E6rc3, E6rc4 = (rows(f"runs/{n}") for n in ("ledge_C", "ledge_C2", "ledge_C5b", "ledge_E6c2", "ledge_E6rc2",
+                                                                         "ledge_E6rc3", "ledge_E6rc4"))
+    def cell(R, variant, m=None):
+        out = [r for r in R if r["variant"] == variant and (m is None or (abs(r["eval_hw.mismatch_rstd"] - m) < 1e-9 and r["eval_hw.noise_std"] == 0.0))]
+        return sorted(out, key=lambda r: r["seed"])
+    tag = lambda m: f"m{int(round(m * 100))}"
+    fams = [("2 cells", lambda m: cell(C5b, "T0", m), lambda m: cell(E6rc4, f"T0_w_{tag(m)}")),
+            ("3 cells", lambda m: cell(C2, "T1", m), lambda m: cell(E6rc4, f"T1_w_{tag(m)}")),
+            ("3 cells, trainable $\\tau$", lambda m: cell(E6c, f"T1r_{tag(m)}"), lambda m: cell(E6rc4, f"T1r_w_{tag(m)}")),
+            ("2 cells, no recurrence,\ntrainable $\\tau$", lambda m: cell(E6rc2, f"T0nr_r_{tag(m)}"), lambda m: cell(E6rc3, f"T0nr_r_w_{tag(m)}"))]
+    scratch_c, warm_c, ink, muted = "#eb6834", "#2a78d6", "#0b0b0b", "#52514e"     # colours: random start (orange), warm start (blue), text, muted grey
+    fig, axes = plt.subplots(1, 4, figsize=(7.2, 2.25), sharey=True)
+    for ax, (title, scratch, warm) in zip(axes, fams):
+        for j, m in enumerate(M):
+            h = cell(C, "A1", m)
+            if h:
+                ax.plot([j - 0.38, j + 0.38], [h[0]["encounter_success"]] * 2, color=muted, lw=1.0, ls=(0, (3, 2)), zorder=1,
+                        label="hand analog timer" if j == 0 else None)
+            for get, dx, color, marker, label in ((scratch, -0.19, scratch_c, "o", "random start in the cell"),
+                                                  (warm, 0.19, warm_c, "s", "5 % circuit adapted in the cell")):
+                S = get(m)
+                v = [0.0 if np.isnan(_num(r["encounter_success"])) else _num(r["encounter_success"]) for r in S]
+                if not v:
+                    continue
+                xs = [j + dx + 0.055 * (int(r["seed"]) - 2) for r in S]
+                ax.plot(xs, v, marker, color=color, ms=4.2, mec="white", mew=0.6, ls="none", zorder=3, label=label if j == 0 else None)
+        ax.set_title(title, fontsize=8, color=ink)
+        ax.set_xticks(range(len(M))); ax.set_xticklabels([f"{int(round(100 * m))} %" for m in M], fontsize=7)
+        ax.set_xlim(-0.55, len(M) - 0.45); ax.set_ylim(-0.04, 1.04)
+        ax.tick_params(labelsize=7, colors=muted, length=2); ax.grid(axis="y", alpha=0.25, lw=0.5)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color("0.6")
+        ax.set_xlabel("mismatch $\\sigma_m$", fontsize=8, color=ink)
+    axes[0].set_ylabel("per-encounter success", fontsize=8, color=ink)
+    handles, labels = axes[0].get_legend_handles_labels()
+    order = [labels.index(k) for k in ("random start in the cell", "5 % circuit adapted in the cell", "hand analog timer") if k in labels]
+    fig.legend([handles[i] for i in order], [labels[i] for i in order], fontsize=7, frameon=False, ncol=3, loc="upper center",
+               bbox_to_anchor=(0.5, 1.02), handletextpad=0.4, columnspacing=1.6)
+    fig.tight_layout(rect=(0, 0, 1, 0.93)); fig.savefig(OUT / "fig_warmstart.pdf"); fig.savefig(OUT / "fig_warmstart.png", dpi=200); plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected()
+    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected(); fig_warmstart()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 
