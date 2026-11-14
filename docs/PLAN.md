@@ -946,8 +946,11 @@ in between (0 falls through 20 % mismatch, noise filtered at 0.2).
 T3 in the Nov 5 plan (stretch task). The point of the task: the stimulus
 is a contact pulse that ends as soon as the robot backs off a few
 millimetres, so the action (reverse, pivot, resume) must outlast its
-stimulus by a factor of 10 or more, where a cliff reading lasts until the
-sensor spots are back over the floor (about 0.4 s of reversing).
+stimulus. (Correction, Nov 14: measured on the hand A1's rollouts on ideal
+hardware, a contact pulse lasts 0.12–0.15 s and a cliff-reading pulse
+0.11–0.23 s, so the two stimuli are about equally short; the design-time
+estimate of a 0.4 s cliff reading and a 10× shorter contact pulse was
+wrong.)
 
 **Design.** The arena is the 2 m box with walls (`Arena.wall_distance`).
 Two bumpers sit on the body rim at ±20° from the heading, body-frame
@@ -981,9 +984,11 @@ T0 (2 cells), T1 (3 cells), T1r (3 cells, trainable τ), two-stage 300 +
 loss ranks escape < stuck < crash, metrics score a synthetic escape).
 
 **Smoke (Nov 7, ideal hardware, `bump_val_v1`).** Digital timer with the
-ledge constants: success 1.00, 0 crashes, min mu 0.035 m (0.5 cm
+default constants (T_rev 1.0, T_turn 1.6; the timer selected on the ledge
+is 0.6, 1.6): success 1.00, 0 crashes, min mu 0.035 m (0.5 cm
 penetration), cruise 0.134 m/s mean over the rollout. Hand analog A1
-(g0 10, ledge latch constants): success 1.00, 0 crashes, min mu 0.030 m
+(g0 10, default latch w_hh 0.85, G 4, A 5, B 1.3; the ledge-selected latch
+is w_hh 0.8, G 8): success 1.00, 0 crashes, min mu 0.030 m
 (1 cm penetration).
 
 **Stage A, hand designs on `bump_val_v1` (`bump_A`, Nov 7; full grids in
@@ -993,7 +998,7 @@ stalled 1.00) or crashes on 81–88 % of rollouts (k_t > 0); the analog map
 A0 parks, crashes, or at best (g0 4, kt0 4) recovers 0.69 with 0.31 wrong
 heading. The digital timer D1 recovers every encounter with T_turn 1.6
 or 2.0 s (T_rev 0.6 or 1.0; 0.46 at T_turn 1.2, wrong heading), 0
-crashes, 0.5–0.7 cm penetration; the ledge constants (1.0, 1.6) are kept.
+crashes, 0.5–0.7 cm penetration; the default constants (1.0, 1.6) are kept.
 The motor-self-coupling latch A0w reaches 1.00 at w_RR 0.95 (ideal) but
 penetrates 2.5–2.8 cm and drops to 0.62–0.66 at 5 % mismatch (stalled
 0.3); w_RR 0.9 gives 0.92 ideal and 0.84–0.85 at 5 %. The hidden-cell
@@ -1019,9 +1024,16 @@ to 0.32: the drifted latch either releases too late (stall, long
 reversal) or too early (re-approach, crash). Motor-latch A0w (w_RR 0.9,
 w_LL 0.3): 0.96 ideal, 0.83 / 0.55 / 0.34 / 0.24 at 5–30 %, crashes 0.3 /
 0.3 / 17.8 / 20.0 %. Compared with the ledge (A1: 0.90 at 5 %, first falls
-at 10 %), the hand timers degrade 3–5× faster under mismatch on the bump
-task: the contact pulse is 5–10× shorter than a cliff reading, so the
-latch's pump and release constants have less slack.
+at 10 %), the hand analog timer loses more on the bump task: its success
+shortfall is 3.3× the ledge's at 5 % (0.33 vs 0.10) and 1.9 / 1.7 / 1.4× at
+10 / 20 / 30 %, and its crash rate is 3.1 / 1.7 / 4.0× its ledge fall rate
+at 10 / 20 / 30 %. A0w is not worse in success than on the ledge (ledge
+0.53 / 0.47 / 0.34 / 0.29 at 5–30 %) but crashes on 17.8–20.0 % at 20–30 %
+where it never falls on the ledge. The cause is not established: for A1
+the contact pulse and the cliff reading last about equally long
+(0.12–0.15 s vs 0.11–0.23 s per pulse), so the pulse length does not
+explain it (corrected Nov 14; the Nov 7 note said "3–5× faster" and
+"5–10× shorter").
 
 **Stage B, stage 1 on `bump_v1` at 5 % mismatch (`bump_B`, 300 steps at
 w_turn 5, random init, 5 seeds, Nov 7).** Unlike the ledge, the first
@@ -1029,9 +1041,11 @@ stage alone produces the reflex on 13 of 15 runs: T0 (2 cells) success
 0.93 / 0.94 / 0.95 / 0.95 / 0.94 with crashes 0 / 0 / 0.9 / 0.9 / 0 %; T1 (3
 cells) 0.93 / 0.96 / 0.94 / 0.96 / 0.13 (seed 4 stalls) with crashes 1.1 /
 0 / 3.3 / 1.5 / 0.5 %; T1r (trainable τ) 0.95 / 0.00 / 0.95 / 0.96 / 0.92
-(seed 1 stalls) with crashes 0.5 / 0 / 0.5 / 3.5 / 0 %. No run circles
-(quiet turning 0.01–0.08 rad/s for T0; 0.06–0.32 for the three-cell
-circuits) and cruise speeds are 0.19–0.21 m/s. The trained manoeuvre is
+(seed 1 stalls) with crashes 0.5 / 0 / 0.5 / 3.5 / 0 %. The 13
+recovering runs do not circle (quiet turning 0.01–0.07 rad/s for T0,
+0.03–0.24 for the three-cell circuits); the two stalled seeds do (T1 seed
+4 at 0.32 rad/s, T1r seed 1 at 0.52 rad/s). Cruise speeds are 0.19–0.21
+m/s. The trained manoeuvre is
 not the hand timer's: the circuits reverse only 0.1–0.4 cm (hand A1: 6.6
 cm) and pivot while pressed 2.1–2.7 cm into the penetrable wall (min mu
 1.3–1.9 cm against the 4 cm tolerance; A1 penetrates 0.3 cm), turning
@@ -1058,12 +1072,15 @@ cm; the hand timer reverses 7 cm); the 2 cm tolerance arm (`bump_D`)
 tests whether the circuits still learn when pressing is priced.
 
 **B3 gate on the bump task (`bump_B3v1` → `bump_B3v2`, validation set,
-MLP widths 8 / 32 / 128, 3 seeds, two-stage, Nov 7).** Per-encounter
-success 0.00 on all 18 runs. After stage 1 the maps park at the wall
-(stalled 1.0, five runs), creep at 0.04–0.07 m/s without reaching it
-(three runs with no valid encounter) or crash (h8 seed 0: 37.5 %); after
-stage 2 six park, three never reach the wall (one drives backwards at
-0.10 m/s), and two crash on 12.5–18.8 % of rollouts. H1 holds for the
+MLP widths 8 / 32 / 128, 3 seeds, two-stage, Nov 7).** No run
+recovers any encounter: per-encounter success is 0.00 on the 12 runs with
+a valid encounter (6 of 9 at each stage) and undefined on the 6 with
+none. After stage 1 the maps park at the wall (stalled 1.0, five runs),
+do not reach it (three runs with no valid encounter: two creep at
+0.04–0.06 m/s, h128 seed 2 circles at 0.20 m/s and 3.75 rad/s) or crash
+(h8 seed 0: 37.5 %); after stage 2 five park, three have no valid
+encounter (one of them, h128 seed 2, drives backwards at 0.10 m/s and
+crashes on 18.8 % of rollouts), and h8 seed 1 crashes on 12.5 %. H1 holds for the
 contact pulse as it did for the cliff reading: once the bumper is
 released the reading is zero and the map cannot keep turning.
 
@@ -1088,8 +1105,8 @@ second stage matters at higher mismatch even though it was not needed at
 **Crash tolerance 2 cm (`bump_D1` → `bump_D2`, `bump.crash_depth 0.02`,
 T0 and T1, 3 seeds, random init, two-stage, Nov 7).** Training fails on
 all six runs at both stages: after stage 1 the circuits creep at
-0.07–0.10 m/s and spin (quiet turning 0.3–0.7 rad/s), parked or stalled
-0.46–1.00 with 2–19 % crashes; after stage 2 they creep at 0.05–0.08 m/s
+0.07–0.09 m/s and spin (quiet turning 0.3–0.7 rad/s), parked or stalled
+0.46–1.00 with 0–19 % crashes; after stage 2 they creep at 0.05–0.08 m/s
 and never reach the wall (min mu 6–24 cm above the tolerance), success
 0.00, crashes 0.3–3.4 %. The hand timers penetrate 0.3–0.6 cm, so a 2 cm
 tolerance is physically feasible; pricing penetration from 0 cm pushes
@@ -1100,7 +1117,7 @@ from the 4 cm stage-2 circuits (`bump_D3`: T0 and T1 from `bump_B2`,
 
 **2 cm tolerance, warm start from the 4 cm stage-2 circuits (`bump_D3`,
 T0 and T1, 5 seeds, 150 steps at w_turn 20, Nov 7).** Eight of ten runs
-stall or creep (success 0.00–0.03, stalled 0.78–1.00) with 2–19 %
+stall or creep (success 0.00–0.03, stalled 0.78–1.00) with 0–19 %
 crashes; T1 seed 4 recovers 0.92 but crashes on 14.4 % of rollouts
 (penetrating 1.7 cm against the 2 cm budget), T1 seed 3 recovers 0.29 with
 47.5 % crashes. Reading: the pressed pivot learned under the 4 cm
@@ -1118,7 +1135,7 @@ tolerance and the pressed pivot, flagged as a task-design decision.
 seeds, two-stage, Nov 7).** Training destroys the hand reflex: after
 stage 1 one seed keeps a 7 cm reversal but crashes on 65 % of rollouts,
 the others park or creep (crashes 0.5–36 %); after stage 2 all five creep
-at 0.05–0.07 m/s far from the wall (success 0.00, stalled 0.57–0.98, 3 %
+at 0.05–0.06 m/s far from the wall (success 0.00, stalled 0.57–0.98, 3 %
 crashes). Conclusion for T3: with the loss as designed, a tight
 penetration budget (2 cm) is not learnable from any start tried (random,
 the 4 cm solution, the hand design); every run falls into the creeping
@@ -1215,6 +1232,24 @@ recurrent one; tested next in the 10 / 20 / 30 % cells (`ledge_E6rc1` →
 `ledge_E6rc2`). The stored `w[...]` values of these runs are not zero
 (the straight-through clip lets them drift); the rollout uses 0.
 
+**Corrections to the reported numbers (Nov 14).** Every quantitative
+claim in the WR3 draft and in the bump-escape section of this file was
+recomputed from the run data: 19 of 261 were wrong beyond rounding, all
+corrected the same day. **Three were in the WR3 draft text**:
+the trained wall-avoidance circuit keeps 0.11 m
+from the walls, not 0.07 m (the hand circuit's 0.18 m is right; 0.07
+entered with the first draft and matches no statistic of the runs); the
+trained ledge circuits turn 102–160°, not 110–140°, and the hand timer
+turns 164° on the held-out set, not 154° (154° is its validation-set
+value); and the Figure 2 caption said five seeds for every panel where
+the noise panels had three (now five, see below). The other 16 were in
+this file: the T3 design premise that a contact pulse is 5–10× shorter
+than a cliff reading (measured: about equal), "3–5× faster" degradation
+of the hand timers on the bump task (holds only for A1 at 5 %), the B3
+bump gate's run counts, "no run circles" in bump stage 1 (the two stalled
+seeds do), the rounding grid (±10, not ±5), which timer constants the
+bump smoke run used, and six ranges off by one unit in the last digit.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
@@ -1294,7 +1329,8 @@ solution.
 **E4 on T2, results (`ledge_E4_round`, `ledge_E4_train`, `ledge_E4_cont`;
 stage-2 three-cell circuit T1 from `ledge_B2`, `ledge_v1` at 5 % mismatch,
 seeds 0–4).** Unrounded: success 0.90 / 0.87 / 0.90 / 0.87 / 0.86, 0 falls.
-*Rounded after training* to a b-bit grid over ±5: 6 bits is lossless
+*Rounded after training* to a b-bit grid over ±10 (the parameter range,
+step 20 / 2^b): 6 bits is lossless
 (0.84 / 0.88 / 0.87 / 0.92 / 0.86, 0 falls); 4 bits keeps 0 falls but two
 seeds lose the turn (0.88 / 0.23 / 0.93 / 0.88 / 0.59, wrong heading 0.77
 and 0.41); 3 bits splits (1.00 / 1.00 / 0.00 / 0.87 / 0.00: seed 2 stalls
@@ -1375,16 +1411,18 @@ investigated further: the test-set runs use the continuous controller at
 mismatch, three cells, 300 + 150 steps, seeds 0–4).** Continuous at 12.5
 ms (sampled at the simulator step): after stage 2 success 0.94 / 0.88 /
 0.84 / 0.92 / 0.90 with 0 falls on every seed, cruise 0.16–0.18 m/s (after
-stage 1 alone 0.00 / 1.00 / 0.98 / 0.94 / 0.98; seed 0 parks after stage 1
-and stage 2 recovers it). Continuous at 50 ms: after stage 1 four of five
+stage 1 alone 0.00 / 1.00 / 0.98 / 0.94 / 0.98; seed 0 circles after stage 1,
+0.16 m/s at 0.59 rad/s, and stage 2 recovers it). Continuous at 50 ms: after stage 1 four of five
 seeds have the reflex (0.98 / 1.00 / 0.94 / 0.98 at cruise 0.154–0.201
 m/s; seed 0 parks), after stage 2 two of five (0.93, 0.94): seeds 1 and 2
 still do the manoeuvre (reverse 0.6–3.8 cm, turn 136–185°, 0 falls) but
 cruise at 0.152 and 0.134 m/s and are scored stalled, and seed 0 creeps.
 8-bit converters and weights at 12.5 ms: 0.00 / 0.00 / – / 0.92 / 0.92
-(two seeds stall, one creeps). Stage 2 lowers the sampled controller's
-cruise speed on every seed that has the reflex (by 0.002–0.052 m/s at 50
-ms, 0.004–0.017 m/s at 12.5 ms), which the analog circuit does not show
+(two seeds stall, one creeps). Stage 2 lowers the continuous sampled
+controller's cruise speed on every seed that has the reflex after stage 1
+(by 0.002–0.052 m/s at 50 ms, 0.004–0.016 m/s at 12.5 ms; the one 8-bit
+seed with the reflex after stage 1 speeds up, 0.169 → 0.186 m/s), which
+the analog circuit does not show
 (0.196 m/s after stage 2). No B4 run falls at either period. Reading for
 the paper (E5): with the same cell equation, loss and schedule, the
 digital controller matches the analog circuit only when it samples every
