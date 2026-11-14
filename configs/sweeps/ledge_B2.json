@@ -65,7 +65,9 @@
       "seeds": [
         0,
         1,
-        2
+        2,
+        3,
+        4
       ],
       "params_from": "runs/ledge_B/T1w__s{seed}/params.npz"
     },
@@ -76,7 +78,9 @@
       "seeds": [
         0,
         1,
-        2
+        2,
+        3,
+        4
       ],
       "params_from": "runs/ledge_B/T2__s{seed}/params.npz"
     }

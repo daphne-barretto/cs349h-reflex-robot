@@ -1145,6 +1145,42 @@ noise 0.5, with the stalled fraction at 0.5 dropping from 0.27–0.45 to
 the noise cells mostly stall (success 0.00–0.86), so the second stage is
 needed here as in every other cell.
 
+## WR4 experimental block (plan, Nov 14)
+
+WR3 is past (Nov 13); WR4 is due Thu Dec 10, 5:50 pm PT (target Dec 9).
+Experiments for the final write-up, in priority order. Every arm keeps the
+protocol: tuning and selection on the validation sets only, one run on
+the held-out sets, five seeds, per-seed reporting.
+
+1. **E6, recurrence ablation** (the one E6 ablation not yet run). Two
+   cells with every recurrent coupling clamped to zero (`ctrl.w_range
+   0,0` with `ctrl.clip_params`; the stored `w[...]` values drift but the
+   rollout clips them to 0), with fixed τ and with trainable τ, on the
+   ledge and the bump task (`ledge_E6r1` → `ledge_E6r2`, `bump_E6r1` →
+   `bump_E6r2`). Question: is the memory in the recurrence, or can a
+   saturated cell with a long time constant time the manoeuvre?
+2. **Five seeds in every reported cell.** The three-seed cells (ledge
+   sizes T2 / T1w / six cells, ledge noise cells, E6 noise cells, bump
+   mismatch cells) go to seeds 0–4.
+3. **Validation-selected training.** One seed in five ends in a
+   degenerate solution in several cells. Protocol to test: train K seeds,
+   evaluate each on the validation set, deploy the best (highest
+   validation success, then fewest falls), report its held-out result.
+4. **Paired statistics.** Paired differences on identical (instance,
+   pose) cells with cluster bootstrap intervals for trained vs hand and
+   trained-in-cell vs trained-ideally.
+5. **Derisking of the trained circuits** (evaluation only): halved solver
+   step, 36 s rollouts with repeated encounters, unmodeled plant
+   variation (wheel-gain asymmetry, sensor ramp width).
+6. **Bump escape under a 2 cm crash tolerance.** Hypothesis to test: with
+   `crash_depth` 0.02 the hinge, barrier and gate sit 2 cm deeper
+   relative to the point where the bumper first fires, so the loss
+   charges the approach itself; anchoring those thresholds at the same
+   physical distances as in the 4 cm task and tightening only the crash
+   latch should be learnable from the 4 cm circuits.
+7. **E5 proper** (first in the cut order): fastest safe cruise speed
+   against the control period of the sampled digital controller.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

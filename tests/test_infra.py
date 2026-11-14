@@ -299,3 +299,17 @@ def test_trainable_tau_matches_default_at_rate_one():
     vec2 = [2.0 if n.startswith("r[") else base_vals[n] for n in tau.param_names]
     c = make_rollout(tau, sim=sim)(with_params(tau.model, jnp.asarray(vec2)), r0, 0)
     assert not jnp.allclose(a["robot"], c["robot"], atol=1e-6)
+
+
+def test_build_cache_key_separates_every_structural_option():
+    """Two runs in one worker process must not share a compiled controller unless they build the same circuit."""
+    from reflexbot.config import RunConfig
+    from reflexbot.experiment import _cache_key
+    base = RunConfig()
+    k0 = _cache_key(base, base.train_hw, "train")
+    for ov in ("ctrl.train_tau=true", "ctrl.n_hidden=1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "task_name=ledge",
+               "task_name=bump", "sim.dt=0.0125", "train.lr=0.01"):
+        cfg = base.with_overrides([ov])
+        assert _cache_key(cfg, cfg.train_hw, "train") != k0, ov
+    bump = base.with_overrides(["task_name=bump"])
+    assert _cache_key(bump, bump.train_hw, "train") != _cache_key(bump.with_overrides(["bump.crash_depth=0.02"]), bump.train_hw, "train")

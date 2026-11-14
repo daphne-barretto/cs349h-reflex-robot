@@ -63,7 +63,7 @@ def expand(sweep: dict):
                     ovs.append("params_from=" + spec["params_from"].format(seed=seed, grid=grid_suffix,
                                                                            **{short[k]: v for k, v in zip(keys, combo)}))
                 cfg = base.with_overrides(ovs)
-                cell = (cfg.task_name, cfg.method, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.sim,
+                cell = (cfg.task_name, cfg.method, cfg.robot, cfg.train_hw, cfg.eval_hw, cfg.task, cfg.ledge, cfg.bump, cfg.sim,
                         cfg.train.lr, cfg.train.clip, cfg.ctrl.n_hidden, cfg.ctrl.train_bits, cfg.ctrl.clip_params,
                         tuple(cfg.ctrl.w_range), cfg.ctrl.train_tau, cfg.mlp, cfg.sampled)
                 runs.append({"name": name, "variant": vname, "config": cfg,
