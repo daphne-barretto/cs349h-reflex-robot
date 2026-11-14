@@ -313,3 +313,19 @@ def test_build_cache_key_separates_every_structural_option():
         assert _cache_key(cfg, cfg.train_hw, "train") != k0, ov
     bump = base.with_overrides(["task_name=bump"])
     assert _cache_key(bump, bump.train_hw, "train") != _cache_key(bump.with_overrides(["bump.crash_depth=0.02"]), bump.train_hw, "train")
+
+
+def test_wheel_gain_default_is_identity_and_asymmetry_turns_the_robot():
+    import jax.numpy as jnp
+    from reflexbot.robot import RobotParams, body_velocity, wheel_speeds
+    from reflexbot.config import RunConfig
+    from reflexbot.methods import arena_robot
+    m = jnp.array([0.3, -0.2])
+    assert jnp.allclose(wheel_speeds(m, RobotParams()), 0.2 + 0.3 * m)
+    v, w = body_velocity(jnp.zeros(2), RobotParams(wheel_gain=(0.95, 1.05)))
+    assert jnp.isclose(v, 0.2) and jnp.isclose(w, 0.2 * 0.10 / 0.16)
+    batch = jnp.zeros((2, 3, 5))                                  # wheel axis first, as the video code calls it
+    vb, wb = body_velocity(batch, RobotParams(wheel_gain=(0.95, 1.05)))
+    assert vb.shape == (3, 5) and jnp.allclose(wb, 0.2 * 0.10 / 0.16)
+    cfg = RunConfig().with_overrides(["robot.wheel_gain=0.9,1.1"])
+    assert arena_robot(cfg)[1].wheel_gain == (0.9, 1.1)

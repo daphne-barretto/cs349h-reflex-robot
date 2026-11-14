@@ -29,6 +29,7 @@ class RobotParams:
     cliff_len: float = 0.01       # width of a cliff sensor's floor/void transition (smoothstep ramp, m)
     bump_sensors: tuple = ()      # contact (bumper) sensors: body-frame (forward, lateral) rim points (m); reflex 3
     bump_len: float = 0.01        # width of a bumper's free/pressed transition (smoothstep ramp, m)
+    wheel_gain: tuple = (1.0, 1.0)  # multiplies the (left, right) wheel speed: plant asymmetry for robustness checks
 
     @property
     def n_sensors(self) -> int:
@@ -110,8 +111,16 @@ def body_margin(state, arena: Arena, p: RobotParams):
 
 
 def wheel_speeds(motor_cmd, p: RobotParams):
-    """Left and right wheel speeds (m/s) from motor commands in [-1, 1]."""
-    return p.base_speed + p.motor_gain * motor_cmd
+    """Left and right wheel speeds (m/s) from motor commands in [-1, 1]; the wheel axis is the first axis.
+
+    The per-wheel gain (default 1, 1) is a plant asymmetry used only in robustness checks; with the default the
+    result is exactly the unscaled speed.
+    """
+    speeds = p.base_speed + p.motor_gain * motor_cmd
+    if tuple(p.wheel_gain) == (1.0, 1.0):
+        return speeds
+    gain = jnp.asarray(p.wheel_gain, dtype=float).reshape((2,) + (1,) * (jnp.ndim(speeds) - 1))
+    return gain * speeds
 
 
 def body_velocity(motor_cmd, p: RobotParams):

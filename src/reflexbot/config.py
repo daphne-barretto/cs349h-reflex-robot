@@ -40,6 +40,7 @@ class RobotCfg:
     cliff_len: float = 0.01
     bump_sensors: tuple = ()             # bumpers, body-frame (forward, lateral) rim points (m); reflex 3
     bump_len: float = 0.01
+    wheel_gain: tuple = (1.0, 1.0)       # (left, right) wheel-speed multipliers: plant asymmetry for robustness checks
 
 
 @dataclass(frozen=True)

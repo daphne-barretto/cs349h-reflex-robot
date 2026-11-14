@@ -260,6 +260,13 @@ def bits_tables(md):
                "Compare with the fixed-tau circuit trained in the same cells (`ledge_C2`, T1).")
     _arm_table(md, "E6, trainable time constant trained in the noise cells (mismatch 5 / 20 %, noise 0.2 / 0.5), stage 1", "runs/ledge_E6n1",
                "Variant names: m = mismatch in percent, n = noise std x 10.")
+    _arm_table(md, "E6, recurrence ablation, stage 1 (two cells, recurrent couplings clamped to 0; `ledge_v1`, 5 % mismatch)", "runs/ledge_E6r1",
+               "T0nr = fixed time constant, T0nr_r = trainable time constants; no recurrent coupling of any kind.")
+    _arm_table(md, "E6, recurrence ablation, stage 2", "runs/ledge_E6r2",
+               "Compare with the recurrent two-cell circuit T0 in the Stage B tables (0.86-0.97).",
+               extra_cols=("heading_change_deg_mean", "reverse_dist_mean"))
+    _arm_table(md, "E6, recurrence ablation in the 10 / 20 / 30 % mismatch cells, stage 2", "runs/ledge_E6rc2",
+               "The no-recurrence circuits trained and evaluated at the mismatch in the variant name.")
     _arm_table(md, "E6, trainable time constant trained in the noise cells, stage 2", "runs/ledge_E6n2",
                "Compare with `ledge_C2` T1n at 5 % mismatch: 0.84 at noise 0.2 and 0.51 at noise 0.5.")
 

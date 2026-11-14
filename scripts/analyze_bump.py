@@ -63,6 +63,9 @@ def main():
     _arm_table(md, "Crash tolerance 2 cm, trained from the hand A1, stage 1 (`runs/bump_D4`)", "runs/bump_D4",
                "T1w: the selected hand analog timer as the start of the two-stage training under the 2 cm tolerance.")
     _arm_table(md, "Crash tolerance 2 cm, trained from the hand A1, stage 2 (`runs/bump_D5`)", "runs/bump_D5", "After the second stage.")
+    _arm_table(md, "E6, recurrence ablation on the bump task, stage 1 (`runs/bump_E6r1`)", "runs/bump_E6r1",
+               "Two cells, every recurrent coupling clamped to 0: T0nr = fixed time constant, T0nr_r = trainable.")
+    _arm_table(md, "E6, recurrence ablation on the bump task, stage 2 (`runs/bump_E6r2`)", "runs/bump_E6r2", "After the second stage.")
     _arm_table(md, "Hand timers on `bump_v1` (`runs/bump_H`)", "runs/bump_H",
                "The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.")
     OUT.write_text("\n".join(md) + "\n")

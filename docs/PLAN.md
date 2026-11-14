@@ -1181,6 +1181,40 @@ the held-out sets, five seeds, per-seed reporting.
 7. **E5 proper** (first in the cut order): fastest safe cruise speed
    against the control period of the sampled digital controller.
 
+**E6, recurrence ablation: recurrence is not needed (`ledge_E6r1` →
+`ledge_E6r2`, `bump_E6r1` → `bump_E6r2`; two cells, every recurrent
+coupling clamped to 0, 5 % mismatch, held-out sets, 5 seeds, two-stage;
+Nov 14).** Ledge, stage 2: fixed τ (T0nr) success 0.94 / 0.34 / 0.94 /
+0.87 / 0.00, trainable τ (T0nr_r) 0.95 / 0.98 / 1.00 / 0.96 / 0.00, 0 falls
+on all ten runs (seed 4 creeps at 0.05 m/s in both arms; T0nr seed 1
+stalls on 0.65). Bump, stage 2: T0nr 0.86 / 0.86 / 0.90 / 0.88 / 0.85
+(crashes ≤ 1.2 %), T0nr_r 0.96 / 0.95 / 0.68 / 0.95 / 0.93 (≤ 1.3 %). The
+recurrent two-cell circuit T0 reaches 0.86–0.97 on the ledge and
+0.85–0.96 on the bump task, so removing every recurrent coupling costs
+nothing on the seeds that train, and with trainable τ the four ledge
+seeds that train (0.95–1.00) are the best ledge circuits so far. How it
+works (parameters and traces of `ledge_E6r2`): one strong, slow path and
+one weak path, e.g. T0nr_r seed 2 has g[cliffL→motorR] = −7.7 with
+τ_R = 0.53 s against g[cliffL→motorL] = −1.4 with τ_L = 0.30 s, so the
+right motor cell is driven deep into saturation and stays there while it
+decays, long after the reading is gone; the robot reverses 4–5 cm,
+pivots, re-triggers the cliff sensor once or twice while turning (the
+edge is part of the loop), and leaves at 100–205°. The circuit always
+turns the same way, whichever sensor fires. **Consequences for the
+claims.** (1) "The task needs memory" stands in the sense of state: every
+static map (hand D0, trained MLPs) fails; but the memory can be the leaky
+cells themselves, and the Oct 24 statement that the motor-τ-only circuit
+fails holds only for the hand grid A0 (symmetric gains ≤ 10, τ 0.2 s),
+not for trained gains. (2) The hidden latch cell and the motor
+self-couplings of the hand designs are one way to time the manoeuvre,
+not a requirement; training finds a simpler one. (3) Timing by
+saturation, t ≈ τ ln(g / θ), depends on the logarithm of a mismatched
+gain where a latch depends on 1 / (1 − w), which predicts that the
+feed-forward circuit tolerates mismatch at least as well as the
+recurrent one; tested next in the 10 / 20 / 30 % cells (`ledge_E6rc1` →
+`ledge_E6rc2`). The stored `w[...]` values of these runs are not zero
+(the straight-through clip lets them drift); the rollout uses 0.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

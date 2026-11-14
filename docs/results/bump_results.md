@@ -177,6 +177,24 @@ After the second stage.
 |---|---|---|---|---|---|---|---|
 | T1w | 5 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.57, 0.93, 0.89, 0.83, 0.98 | 0.029, 0.032, 0.034, 0.032, 0.027 | 0.058 | 0.136 | 17.5, 12.2, 16.0, 19.5, 11.2 |
 
+## E6, recurrence ablation on the bump task, stage 1 (`runs/bump_E6r1`)
+
+Two cells, every recurrent coupling clamped to 0: T0nr = fixed time constant, T0nr_r = trainable.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0nr | 5 | 0.85, 0.83, 0.87, 0.93, 0.94 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.041, 0.020, 0.015 | 0.208 | 0.121 | 1.4, 1.5, 1.1, 0.8, 1.1 |
+| T0nr_r | 5 | 0.95, 0.96, 0.94, 0.96, 0.97 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.001, 0.019, 0.000, 0.001 | 0.192 | 0.037 | 1.7, 1.7, 1.9, 1.5, 1.6 |
+
+## E6, recurrence ablation on the bump task, stage 2 (`runs/bump_E6r2`)
+
+After the second stage.
+
+| variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
+|---|---|---|---|---|---|---|---|
+| T0nr | 5 | 0.86, 0.86, 0.90, 0.88, 0.85 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.012, 0.000, 0.000 | 0.212 | 0.067 | 1.8, 1.5, 1.6, 1.2, 1.8 |
+| T0nr_r | 5 | 0.96, 0.95, 0.68, 0.95, 0.93 | 0.00, 0.00, 0.11, 0.00, 0.00 | 0.000, 0.011, 0.013, 0.000, 0.000 | 0.203 | 0.093 | 1.9, 1.8, 1.4, 2.1, 1.9 |
+
 ## Hand timers on `bump_v1` (`runs/bump_H`)
 
 The selected hand analog timer and the digital timer on the evaluation set at 0 and 5 % mismatch.

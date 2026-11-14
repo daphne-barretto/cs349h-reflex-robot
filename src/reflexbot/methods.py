@@ -20,7 +20,8 @@ def arena_robot(cfg: RunConfig):
     """The arena and robot of a config (the ledge task reads the square's boundary as a floor edge)."""
     r = cfg.robot
     return Arena(), RobotParams(sensor_angles=tuple(r.sensor_angles), cliff_sensors=tuple(r.cliff_sensors),
-                                cliff_len=r.cliff_len, bump_sensors=tuple(r.bump_sensors), bump_len=r.bump_len)
+                                cliff_len=r.cliff_len, bump_sensors=tuple(r.bump_sensors), bump_len=r.bump_len,
+                                wheel_gain=tuple(r.wheel_gain))
 
 
 TIMED_TASKS = ("ledge", "bump")   # the reflex-2 machinery (loss, per-encounter metrics, hand designs) serves both
