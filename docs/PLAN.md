@@ -1460,6 +1460,20 @@ fixed-τ arm is at 0.55; the like-for-like fixed-τ arm with both stages in
 noise is `ledge_E6nf1` → `ledge_E6nf2` (running), and the claim is on
 hold until it is in.
 
+**E5 design: speed as a time scale (Nov 14; `ledge_E5a1` → `ledge_E5a2`,
+`ledge_E5d1` → `ledge_E5d2`).** A robot k times faster (base speed and
+wheel gain × k, every task time window ÷ k) is, after rescaling time, the
+same closed loop as the unchanged robot with a controller k times slower.
+So the fastest safe speed of a controller can be measured without
+touching the robot or the task: train and evaluate with the controller's
+time scale stretched by k = 2, 3, 4 (equivalent speeds 0.4, 0.6, 0.8
+m/s). Analog circuit: `sim.tau` = 0.2 k s, two and three cells. Sampled
+digital controller: cell time constant 0.2 k s and control period
+12.5 k ms (the controller that matches the circuit at k = 1), continuous
+weights. Ledge task, held-out set, 5 % mismatch, two-stage, five seeds;
+k = 1 is `ledge_B2` and `ledge_B4t2`. The equivalence is exact for the
+noise-free loop; mismatch is unchanged by it.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

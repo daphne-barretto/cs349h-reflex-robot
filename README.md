@@ -93,6 +93,47 @@ penalty gated by sensor quietness, and an exponential wall barrier),
 `cruise_gated` (no barrier), `spec` (clone a turn-away policy), `legacy`
 (the Oct 20 loss).
 
+## Timed reflexes: ledge escape and bump escape
+
+Two further tasks share the robot and the pipeline (`task_name=ledge` or
+`task_name=bump`). In ledge escape the box is a table top and two downward
+cliff sensors read the edge; in bump escape two bumpers on the body rim
+read a contact pulse at a wall. Both need an action that outlasts its
+stimulus (reverse, turn, resume), so a static map from the readings to the
+wheels fails them. They share one loss and one set of per-encounter
+metrics (`tasks.LedgeTask`, `tasks.BumpTask`), and are trained in two
+stages (300 steps at turn weight 5, then 150 at 20 from the stage-one
+parameters; sweeps `ledge_B` → `ledge_B2`, `bump_B` → `bump_B2`).
+
+```bash
+python scripts/sweep.py run configs/sweeps/ledge_B.json --jobs 3     # stage 1 (ledge, held-out set, 5 % mismatch)
+python scripts/sweep.py run configs/sweeps/ledge_B2.json --jobs 3    # stage 2, starts from stage 1
+python scripts/analyze_ledge.py                                       # docs/results/ledge_results.md and figures
+python scripts/analyze_bump.py                                        # docs/results/bump_results.md
+python scripts/wr4_tables.py                                          # docs/results/wr4_tables.md: every table, from the runs
+```
+
+Useful options (all `--set a.b=value`): `ctrl.n_hidden` (cells beyond the
+two motor cells), `ctrl.train_tau=true` (trainable cell time constants),
+`ctrl.w_range=0,0` (no recurrent couplings), `ctrl.z_range=0,0` (no
+biases), `ctrl.train_bits` / `ctrl.quant_bits` (few-bit parameters),
+`method=mlp` (trained memoryless map), `method=sampled` (sampled digital
+recurrent controller with `sampled.period`), `bump.crash_depth` (crash
+tolerance of the bump task).
+
+Evaluation-only tools for finished runs:
+
+```bash
+python scripts/reeval.py --out runs/x_val --set eval.eval_set=ledge_val_v1 runs/ledge_B2   # same circuits, other settings
+python scripts/val_select.py runs/x_val          # pick the best seed per cell on the validation set, report held-out
+python scripts/paired_stats.py                   # paired differences with cluster bootstrap intervals
+python scripts/bump2cm_score.py runs/bump_val_2cm --heldout runs/bump_test_2cm   # bump escape at a 2 cm tolerance
+python scripts/paper_figures.py                  # figures and LaTeX tables under docs/results/paper/
+```
+
+`docs/results/manifest.md` maps every reported number, table and figure
+to its sweep config, variants and seeds.
+
 ## Videos of any run
 
 ```bash
@@ -115,12 +156,14 @@ Videos are git-ignored.
 
 ```
 src/reflexbot/
-  arena.py        square arena geometry (differentiable ray casting)
-  robot.py        differential-drive kinematics + smooth proximity sensors
+  arena.py        square arena geometry (differentiable ray casting; walls or a table edge)
+  robot.py        differential-drive kinematics + smooth proximity, cliff and bump sensors
   controller.py   the analog controller: Ark spec, graph, Shem compile, parameter injection
   closed_loop.py  robot + circuit as one ODE/SDE (diffrax), plus baseline rollouts
-  tasks.py        start poses, loss variants and metrics for the wall-avoidance reflex
-  baselines.py    hand-designed reflexes (turn-away, Braitenberg)
+  tasks.py        start poses, losses and metrics: wall avoidance, ledge escape, bump escape
+  baselines.py    hand-designed reflexes (turn-away, Braitenberg, cliff map, two-state timer)
+  mlp.py          trained memoryless map (baseline)
+  sampled.py      sampled digital recurrent controller with converter bits (baseline)
   config.py       RunConfig: everything that affects a result, JSON in/out, overrides, hash
   seeds.py        seed families for training vs evaluation
   evalset.py      fixed held-out evaluation sets (evalsets/*.json)
@@ -136,9 +179,20 @@ scripts/
   run_experiment.py     single run from a config file with overrides
   sweep.py              run / summarize a sweep
   make_video.py         video of any finished run from its params.npz
+  analyze_phase3.py     wall-avoidance robustness tables and figures
+  analyze_ledge.py      ledge-escape tables and figures (docs/results/ledge_results.md)
+  analyze_bump.py       bump-escape tables (docs/results/bump_results.md)
+  wr4_tables.py         every table for the final write-up, generated from the runs
+  paper_figures.py      figures and LaTeX tables for the paper (docs/results/paper/)
+  system_figure.py      the system figure (robot, sensors, circuit)
+  reeval.py             re-evaluate finished runs under other evaluation settings (no training)
+  val_select.py         validation-selected seed per cell and its held-out result
+  paired_stats.py       paired comparisons with cluster bootstrap intervals
+  bump2cm_score.py      bump escape at a 2 cm crash tolerance under one fixed criterion
 configs/                base config and sweep definitions (configs/sweeps/)
-tests/                  test_smoke.py (pipeline), test_video.py, test_infra.py
-docs/PLAN.md            project plan, decisions, findings, milestones
+tests/                  test_smoke.py, test_video.py, test_infra.py, test_ledge.py, test_bump.py, test_mlp.py, test_sampled.py
+docs/PLAN.md            project plan, decisions, findings (including negative results), milestones
+docs/results/           result documents, figures and the results manifest
 ```
 
 ## Key references
