@@ -1485,6 +1485,27 @@ other run is below 0.75. Hand analog timer on the same set: 0.49 / 0.32 /
 0.19 with 5.2 / 14.3 / 24.6 % crashes. The three-seed conclusion of Nov 7
 stands.
 
+**Validation-selected training in the mismatch cells (`runs/ledge_val_cells`,
+`runs/bump_val_cells`; `docs/results/val_selection.md`; Nov 14).** Same
+rule as at 5 %. Held-out result of the selected circuit, ledge, fixed τ
+(T1): 0.90 / 0.87 / 0.96 / 0.96 / 0.86 at 0 / 5 / 10 / 20 / 30 % mismatch
+with 0 falls through 20 % and 0.3 % at 30 %; trainable τ (T1r): 0.95 /
+0.89 / 0.87 at 10 / 20 / 30 % with 0 falls. Bump (4 cm), T1: 0.94 / 0.96 /
+0.94 at 10 / 20 / 30 % with 0.4 / 1.1 / 0.1 % crashes; T1r: 0.93 / 0.95 /
+0.91 with 0.3 / 0.4 / 2.7 %. Every seed that fails on the held-out set
+(0.00–0.38) also fails on the validation set and is never selected. For
+comparison the hand analog timer: ledge 0.90 / 0.73 / 0.59 / 0.43 with
+0 / 1.7 / 8.2 / 6.2 % falls at 5 / 10 / 20 / 30 %; bump 0.67 / 0.49 / 0.32 /
+0.19 with 1.8 / 5.2 / 14.3 / 24.6 % crashes. With three restarts instead
+of five the selected circuit stays at or above 0.83 in every cell except
+ledge T1 at 30 % (6 of 10 subsets at 0.80 or more, lowest 0.59) and bump
+T1r at 30 % (6 of 10, lowest 0.75). At 50 % ledge mismatch nothing
+trains and selection cannot help. Noise cells, fixed τ: the selected
+circuit scores 0.81–0.82 at noise 0.2 and 0.64 at noise 0.5. The robustness claim is
+reported in this form: per-seed tables
+for transparency, the validation-selected circuit as the deployed
+result.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
