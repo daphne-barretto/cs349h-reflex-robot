@@ -1214,7 +1214,7 @@ nothing on the seeds that train, and with trainable τ the four ledge
 seeds that train (0.95–1.00) are the best ledge circuits so far. How it
 works (parameters and traces of `ledge_E6r2`): one strong, slow path and
 one weak path, e.g. T0nr_r seed 2 has g[cliffL→motorR] = −7.7 with
-τ_R = 0.53 s against g[cliffL→motorL] = −1.4 with τ_L = 0.30 s, so the
+τ_R = 0.52 s against g[cliffL→motorL] = −1.4 with τ_L = 0.30 s, so the
 right motor cell is driven deep into saturation and stays there while it
 decays, long after the reading is gone; the robot reverses 4–5 cm,
 pivots, re-triggers the cliff sensor once or twice while turning (the
@@ -1235,7 +1235,8 @@ recurrent one; tested next in the 10 / 20 / 30 % cells (`ledge_E6rc1` →
 (the straight-through clip lets them drift); the rollout uses 0.
 
 **E6, recurrence ablation in the mismatch cells: the prediction fails for
-training from scratch and holds for the circuit (`ledge_E6rc1` →
+training from scratch, and holds for the circuit only with trainable
+time constants and only through 20 % (`ledge_E6rc1` →
 `ledge_E6rc2`; diagnosis `runs/ledge_val_E6r_mm*`, `ledge_E6rc3v`;
 held-out `runs/ledge_transfer_mm*`, `ledge_E6rc3`; Nov 14).**
 *Trained from scratch in the cell* (two-stage, held-out, five seeds),
@@ -1247,24 +1248,33 @@ falls); 30 %: 0.00 / 0.00 / 0.07 / 0.00 / 0.00 with 7.0 / 7.4 / 5.8 / 7.9 /
 0.5 % falls. The three-cell recurrent circuit in the same cells (T1)
 holds 0.91–0.96 on four seeds at 20 %, so prediction (3) above is wrong
 as a statement about training in the cell.
-*Root cause, validation set (256 rollouts per circuit).* It is not the
-circuit. The 5 % circuits of `ledge_E6r2`, evaluated at the cell's
-mismatch without retraining, on the four seeds that train: T0nr_r
+*Root cause, validation set (256 rollouts per circuit).* Through 20 % it
+is not the circuit. The 5 % circuits of `ledge_E6r2`, evaluated at the
+cell's mismatch without retraining, on seeds 0–3 (seed 4 creeps in both
+arms; T0nr seed 1 already stalls on 0.65 of the encounters at 5 % and
+sets the T0nr low ends at 10 % and 20 %): T0nr_r
 0.93–0.99 at 10 %, 0.87–0.98 at 20 % (falls 0 / 0 / 7.0 / 0 %), 0.65–0.83
 at 30 % (falls 7.0–25.0 %); T0nr 0.69–0.94, 0.67–0.86 (falls 0–3.5 %),
 0.57–0.77 (falls 3.9–12.1 %). It is stage 1 from a random start. The
-working T0nr_r circuits have one strong coupling into a slow cell
+working T0nr_r circuits have their strongest coupling into a slow cell
 (g[cliffL→motorR] = −7.2 to −8.7 with τ_R = 0.45–0.71 s at 5 %, biases
-within ±0.05). At 20 % and 30 % all ten stage-1 runs end elsewhere: the
+within ±0.05; the other cliff sensor drives the same cell more weakly,
+g[cliffR→motorR] = −3.3 to −5.4). At 20 % and 30 % all ten stage-1 runs end elsewhere: the
 strongest coupling is only −2.8 to −4.4, on nine of ten it drives the
 right motor cell at the fastest allowed rate (r = 4, τ = 0.05 s) while
 the left cell sits at the slowest (r = 0.25, τ = 0.8 s), and the biases
-are −0.08 to −0.64 (slow cruise). Stage 2 does not leave this basin
-(strongest coupling −3.2 to −6.3; r_L still 0.25 on eight of ten), and at
+are −0.08 to −0.64 (slow cruise). Stage 2 rearranges these circuits
+without reaching the working arrangement (strongest coupling −3.2 to
+−6.3, biases −0.15 to −0.44, r_L still 0.25 on eight of ten; the right
+cell leaves the fastest rate, r_R = 4 on one run of ten and 0.69–2.17 at
+20 %, where on four seeds of five the strongest coupling moves to the
+slow left cell, g[cliffL→motorL] = −4.2 to −5.3 with τ_L = 0.8 s), and at
 20 % the robot parks at the edge on every seed (mean speed 0.058–0.059
 m/s on all five, i.e. the distance to the edge over 12 s). At 10 % three
 seeds also end stage 1 with a fast right cell (r_R = 3.4–3.7); stage 2
-reverses the arrangement on two of them and seed 1 stays parked.
+reverses the arrangement on two of them; seed 1 stays at 0.00 (it
+circles at 0.11 m/s after stage 1; after stage 2 it parks at the edge on
+about half the rollouts and keeps circling slowly on the rest).
 *Warm start in the cell* (`ledge_E6rc3v` on the validation set, then the
 same recipe once on the held-out set as `ledge_E6rc3`: 150 steps at turn
 weight 20 in the cell, starting from the 5 % stage-2 circuit, fresh
@@ -1273,14 +1283,27 @@ batches). Held-out success per seed, T0nr_r: 10 %: 0.95 / 0.92 / 0.94 /
 0.84 / 0.28 / 0.00; 0 falls on all 15 runs (seed 4 is the seed that
 already creeps at 5 %). T0nr: 10 %: 0.00 / 0.93 / 0.92 / 0.94 / 0.00;
 20 %: 0.13 / 0.81 / 0.80 / 0.67 / 0.00; 30 %: 0.69 / 0.13 / 0.65 / 0.61 /
-0.00; 0 falls. Validation gave the same picture (T0nr_r 0.90–0.94 at
-20 % on four seeds). In the warm-started T0nr_r circuits the strong
+0.00; 0 falls. Validation gave the same picture for T0nr_r (0.90–0.94 at
+20 % on four seeds) but lower T0nr levels for the identical circuits of
+seeds 2 and 3 (0.60 / 0.34 on validation against 0.80 / 0.67 held-out at
+20 %; 0.30 / 0.23 against 0.65 / 0.61 at 30 %), whose turn ends close to
+the 100° criterion. In the warm-started T0nr_r circuits the strong
 coupling moves to the limit of the parameter range (−10.0 on all eight
-runs of seeds 0–3 at 20 % and 30 %) with τ_R = 0.33–0.49 s. The fixed-τ
-circuit has no such freedom: its strong coupling is already −8.4 to
-−10.0 at 5 % with τ = 0.2 s, and −10.0 after the warm start at 20 %, so the
-saturation time τ ln(g / θ) has no headroom left; this is why T0nr loses
-the turn under mismatch where T0nr_r does not.
+runs of seeds 0–3 at 20 % and 30 %) with τ_R = 0.33–0.49 s, shorter than
+at 5 % on every run, so the trained τ was not used to lengthen the
+manoeuvre. The fixed-τ circuit's strong coupling is already −8.4 to
+−10.0 at 5 % with τ = 0.2 s and −10.0 after the warm start in every cell
+(seeds 0–3), so its saturation time τ ln(g / θ) cannot grow. It turns
+less: mean resume heading 108–119° on seeds 1–3 at 20 % against 134–154°
+for T0nr_r (criterion 100°), which accounts for the wrong-heading part
+of T0nr's loss only. Its largest losses are stalls by circling (seed 0
+at 10 % and 20 %, seed 1 at 30 %: stalled 1.00 / 0.86 / 0.85, quiet turn
+rate 0.44 / 0.35 / 0.37 rad/s, above the 0.3 rad/s resume limit), which
+the saturation time does not explain and which T0nr_r also shows at 30 %
+(seeds 1 and 3: success 0.47 / 0.28, stalled 0.48 / 0.71). The gain
+limit is at −10.0 in both feed-forward arms, working and failing runs
+alike, so the headroom explanation is a hypothesis: no run has a wider
+coupling range or a longer fixed τ.
 *5 % circuits only evaluated in the cell, held-out, all five families*
 (`runs/ledge_transfer_mm*`). Success per seed at 20 %: T0 0.90 / 0.90 /
 0.86 / 0.91 / 0.76 with 0 falls on all five; T1 0.82 / 0.87 / 0.88 / 0.88 /
@@ -1291,16 +1314,34 @@ the turn under mismatch where T0nr_r does not.
 2.7 % falls; T1 0.72–0.85 with 4.3–18.3 %; T1r 0.70–0.79 with 2.9–10.5 %;
 T0nr_r 0.68–0.76 with 12.7–22.6 % on the four seeds that train. The hand
 analog timer on the same set: 0.59 with 8.2 % falls at 20 %, 0.43 with
-6.2 % at 30 %.
+6.2 % at 30 %. Against the two-cell recurrent circuit T0 the prediction
+therefore does not hold at 30 % or for fixed τ: at 30 % the 5 %
+feed-forward circuits fall on 12.7–22.6 % of rollouts against at most
+2.7 % for T0, and the fixed-τ circuit T0nr is already worse than T0 at
+20 % (3.2–11.3 % falls on seeds 0–3 against 0).
 **What this changes.** (a) "Recurrence is not needed" holds at 5 %
-mismatch and for the circuit as built: a feed-forward circuit with
-trained time constants, adapted in the cell, keeps 0.90–0.92 with 0
-falls at 20 % on four seeds of five. (b) What recurrence and the hidden
-cell buy is trainability from a random start under mismatch (T1 from
-scratch at 20 %: 0.91–0.96 on four seeds; T0nr_r from scratch: 0.00 on
-five). (c) Timing by saturation needs gain × time constant; with τ fixed
-the gain sits at the edge of the ±10 range, which is the limit for the
-fixed-τ feed-forward circuit. (d) The two-cell recurrent circuit trained
+mismatch, and through 20 % for the circuit as built: a feed-forward
+circuit with trained time constants, adapted in the cell, keeps
+0.90–0.92 with 0 falls at 20 % on four seeds of five; at 30 % it does on
+two seeds only (0.86 / 0.84). (b) From a random start at 20 % mismatch
+the recurrent circuits train better than the feed-forward ones,
+compared at matched τ: with trainable τ, T1r reaches 0.84–0.92 on four
+seeds of five against 0.00 on five for T0nr_r; with fixed τ, T1 reaches
+0.91–0.96 on four seeds and T0 0.42–0.93 (three seeds at 0.87–0.93)
+against 0.23–0.73 for T0nr. The 0.00 of T0nr_r also reflects the
+trainable time constants (the stage-1 basin above; fixed-τ T0nr is at
+0.00 on no seed). Single factors are not resolved with five seeds:
+recurrence at fixed τ, T0 against T0nr, means 0.73 against 0.53 with
+overlapping seeds; hidden cell at fixed τ, T1 against T0, means 0.75
+against 0.73; there is no two-cell recurrent arm with trainable τ
+trained from scratch in the cells. At 10 % the feed-forward circuit
+trains from scratch as well as the recurrent one (T0nr 0.79–0.95, T0
+0.80–0.91). (c) Timing by saturation needs gain × time constant; with τ
+fixed the gain sits at the edge of the ±10 range (as it does in the
+warm-started trainable-τ circuits) and the fixed-τ circuit turns less
+(108–119° against 134–154° at 20 %). Whether this is what limits the
+fixed-τ feed-forward circuit under mismatch is untested; its largest
+losses are circling stalls, which T0nr_r also shows at 30 %. (d) The two-cell recurrent circuit trained
 at 5 % transfers to 20 % mismatch without a fall on any seed, where the
 three-cell circuits trained at 5 % fall on 0–9 % of rollouts; training in
 the cell is what removes those falls for T1 (0 falls on all five). (e)
@@ -1340,11 +1381,39 @@ Validation-selected circuit of the warm-start arms, held-out, at 10 /
 T0, T1 and T1r the selected circuit of any three seeds is at or above
 0.80 (10 of 10 subsets), which training from scratch does not reach for
 T0 at 20 and 30 % (7 of 10) or T1 at 30 % (6 of 10). With five seeds the
-from-scratch ordering at 20 % is T1 (four seeds at 0.91–0.96) > T0
-(three at 0.87–0.93) > T0nr (none above 0.73) > T0nr_r (all parked):
-both the recurrent couplings and the hidden cell help training from a
-random start under mismatch, and neither is needed once training starts
-from the 5 % circuit.
+from-scratch results at 20 % are T1 (four seeds at 0.91–0.96, one parked
+at 0.00; mean 0.75), T0 (three at 0.87–0.93, then 0.42 and 0.54; mean
+0.73), T0nr (none above 0.73; mean 0.53) and T0nr_r (all parked). Only
+the T0nr → T0nr_r step is free of seed overlap; T1 and T0 differ by one
+seed. The recurrent couplings help training from a random start at
+20–30 % mismatch in direction (T0 against T0nr, means 0.73 against 0.53
+and 0.48 against 0.23; 0.87 against 0.87 at 10 %), while these runs do
+not show that the hidden cell does (T1 against T0, means 0.74 against
+0.87 at 10 %, where T1 loses a seed and T0 none; 0.75 against 0.73 at
+20 %; 0.58 against 0.48 at 30 %, where T0 has two seeds at or above 0.80
+and T1 one). Once training starts from the 5 % circuit the hidden cell
+is not needed (T0 0.84–0.91 at 20 % and 0.80–0.91 at 30 % on all five
+seeds, 0 falls), while a circuit without recurrent couplings keeps up
+only with trainable time constants and only through 20 %: T0nr_r
+0.90–0.92 at 20 % on four seeds of five, but 0.86 / 0.47 / 0.84 / 0.28 /
+0.00 at 30 %; the fixed-τ feed-forward circuit T0nr stays below T0 at 20
+and 30 % (best seed 0.81 and 0.69).
+
+**Second pass over the two entries above (Nov 14).** Every number, count
+and causal statement in the two recurrence-under-mismatch entries and in
+the matching passages of `docs/results/wr4_notes.md` was recomputed from
+the run directories. One number was wrong (τ_R of
+T0nr_r seed 2: 0.52 s, not 0.53). Twenty statements said more than the
+runs show and were narrowed in place: "the seeds that train" is now
+"seeds 0–3" with the stalling T0nr seed named; stage 2 is described as
+rearranging the circuit without reaching the working arrangement, not
+as staying in the stage-1 one; the gain-headroom explanation for the
+fixed-τ feed-forward circuit is marked as a hypothesis (its largest
+losses are circling stalls); the hidden cell is no longer credited with
+helping training under mismatch (T1 and T0 differ by one seed at 20 %);
+"neither is needed after the warm start" is limited to trainable τ and
+20 %; and the heading now says that the prediction holds for the
+circuit only with trainable τ and only through 20 %.
 
 **Corrections to the reported numbers (Nov 14).** Every quantitative
 claim in the WR3 draft and in the bump-escape section of this file was

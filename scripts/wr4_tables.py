@@ -128,14 +128,16 @@ def main():
     # ---------------------------------------------------------------- ledge noise
     md += ["## T2 robustness: noise cells (held-out)", "",
            "| controller | mismatch | noise | seeds | success per seed | mean ± sd | falls % per seed |", "|---|---|---|---|---|---|---|"]
-    E6n, E6nf = rows("ledge_E6n2"), rows("ledge_E6nf2")
+    E6n, E6nf, E6nw = rows("ledge_E6n2"), rows("ledge_E6nf2"), rows("ledge_E6nw")
     for m in (0.0, 0.05, 0.2, 0.3):
         for n in (0.2, 0.5):
             for lab, S in (("hand analog timer (A1n)", sel(C, "A1n", m, n)),
                            ("fixed τ, stage 2 in noise (T1n)", sel(C2, "T1n", m, n)),
                            ("trained without noise (T1dn)", sel(C4, "T1dn", m, n)),
                            ("fixed τ, both stages in noise (T1f)", sel(E6nf, f"T1f_m{int(round(m * 100))}_n{int(round(n * 10))}")),
-                           ("trainable τ, both stages in noise (T1r)", sel(E6n, f"T1r_m{int(round(m * 100))}_n{int(round(n * 10))}"))):
+                           ("trainable τ, both stages in noise (T1r)", sel(E6n, f"T1r_m{int(round(m * 100))}_n{int(round(n * 10))}")),
+                           ("5 % noise-free circuit adapted in the cell, fixed τ (T1)", sel(E6nw, f"T1_w_m{int(round(m * 100))}_n{int(round(n * 10))}")),
+                           ("5 % noise-free circuit adapted in the cell, trainable τ (T1r)", sel(E6nw, f"T1r_w_m{int(round(m * 100))}_n{int(round(n * 10))}"))):
                 if S:
                     md.append(f"| {lab} | {m:g} | {n:g} | {len(S)} | {per_seed(S)} | {mean_sd(S)} | {per_seed(S, 'failure_rate', 100, 1)} |")
     md.append("")

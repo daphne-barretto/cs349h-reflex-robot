@@ -334,9 +334,45 @@ def fig_warmstart():
     fig.tight_layout(rect=(0, 0, 1, 0.93)); fig.savefig(OUT / "fig_warmstart.pdf"); fig.savefig(OUT / "fig_warmstart.png", dpi=200); plt.close(fig)
 
 
+def fig_e5():
+    """E5: every seed's held-out success when the controller's time scale is stretched by k (a robot k times faster):
+    trained from a random start at that k (circles) and with the time-scale warm start k = 1 -> 2 -> 3 -> 4 (squares).
+    A run without a valid encounter (the robot never reaches the edge) is drawn at 0."""
+    K = (2, 3, 4)
+    A, D, W = rows("runs/ledge_E5a2"), rows("runs/ledge_E5d2"), rows("runs/ledge_E5w_test")
+    def cell(R, variant):
+        return sorted([r for r in R if r["variant"] == variant], key=lambda r: r["seed"])
+    fams = [("analog, 2 cells", "T0", A), ("analog, 3 cells", "T1", A), ("sampled digital, period 12.5 k ms", "p12q0", D)]
+    scratch_c, warm_c, ink, muted = "#eb6834", "#2a78d6", "#0b0b0b", "#52514e"
+    fig, axes = plt.subplots(1, 3, figsize=(6.2, 2.25), sharey=True)
+    for ax, (title, tag, scratch) in zip(axes, fams):
+        for j, k in enumerate(K):
+            for R, dx, color, marker, label in ((scratch, -0.19, scratch_c, "o", "random start at each k"),
+                                                (W, 0.19, warm_c, "s", "warm start from the previous k")):
+                S = cell(R, f"{tag}_k{k}")
+                if not S:
+                    continue
+                v = [0.0 if np.isnan(_num(r["encounter_success"])) else _num(r["encounter_success"]) for r in S]
+                xs = [j + dx + 0.055 * (int(r["seed"]) - 2) for r in S]
+                ax.plot(xs, v, marker, color=color, ms=4.2, mec="white", mew=0.6, ls="none", zorder=3, label=label if j == 0 else None)
+        ax.set_title(title, fontsize=8, color=ink)
+        ax.set_xticks(range(len(K))); ax.set_xticklabels([f"{k}" for k in K], fontsize=7)
+        ax.set_xlim(-0.55, len(K) - 0.45); ax.set_ylim(-0.04, 1.04)
+        ax.tick_params(labelsize=7, colors=muted, length=2); ax.grid(axis="y", alpha=0.25, lw=0.5)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color("0.6")
+    axes[0].set_ylabel("per-encounter success", fontsize=8, color=ink)
+    fig.supxlabel("time-scale factor $k$ (equivalent cruise speed $0.2\\,k$ m/s)", fontsize=8, color=ink, y=0.02)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=7, frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.02), handletextpad=0.4, columnspacing=1.6)
+    fig.tight_layout(rect=(0, 0.04, 1, 0.93)); fig.savefig(OUT / "fig_e5.pdf"); fig.savefig(OUT / "fig_e5.png", dpi=200); plt.close(fig)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected(); fig_warmstart()
+    fig_e1(); fig_e3(); tab_validity(); tab_e2(); tab_t2(); tab_e4(); fig_selected(); fig_warmstart(); fig_e5()
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 

@@ -1,0 +1,115 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_E6nw",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "ctrl.clip_params": true,
+    "ctrl.w_range": "-5,5",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "ledge_v1",
+    "train.finetune": true,
+    "ledge.w_turn": 20.0,
+    "train.batch_offset": 450
+  },
+  "variants": {
+    "T1_w_m5_n2": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.2,
+        "eval_hw.noise_std": 0.2
+      },
+      "params_from": "runs/ledge_B2/T1__s{seed}/params.npz"
+    },
+    "T1r_w_m5_n2": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "ctrl.train_tau": true,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.2,
+        "eval_hw.noise_std": 0.2
+      },
+      "params_from": "runs/ledge_E6tau2/T1r__s{seed}/params.npz"
+    },
+    "T1_w_m5_n5": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.5,
+        "eval_hw.noise_std": 0.5
+      },
+      "params_from": "runs/ledge_B2/T1__s{seed}/params.npz"
+    },
+    "T1r_w_m5_n5": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "ctrl.train_tau": true,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.5,
+        "eval_hw.noise_std": 0.5
+      },
+      "params_from": "runs/ledge_E6tau2/T1r__s{seed}/params.npz"
+    },
+    "T1_w_m20_n2": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.2,
+        "eval_hw.noise_std": 0.2
+      },
+      "params_from": "runs/ledge_B2/T1__s{seed}/params.npz"
+    },
+    "T1r_w_m20_n2": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "ctrl.train_tau": true,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.2,
+        "eval_hw.noise_std": 0.2
+      },
+      "params_from": "runs/ledge_E6tau2/T1r__s{seed}/params.npz"
+    },
+    "T1_w_m20_n5": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.5,
+        "eval_hw.noise_std": 0.5
+      },
+      "params_from": "runs/ledge_B2/T1__s{seed}/params.npz"
+    },
+    "T1r_w_m20_n5": {
+      "set": {
+        "ctrl.n_hidden": 1,
+        "ctrl.train_tau": true,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.5,
+        "eval_hw.noise_std": 0.5
+      },
+      "params_from": "runs/ledge_E6tau2/T1r__s{seed}/params.npz"
+    }
+  }
+}
