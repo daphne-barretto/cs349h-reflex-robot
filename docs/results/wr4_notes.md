@@ -23,6 +23,14 @@ results are in `docs/PLAN.md`.
    15 runs (one seed stalls at 20 %) with at most 2.7 % crashes, against
    0.49 / 0.32 / 0.19 and 5.2 / 14.3 / 24.6 % crashes for the hand timer. Paired intervals: `paired_stats.md` (the 20 % ledge
    difference is separated from zero, the 30 % one is not).
+   *Mismatch warm start* (ledge): starting the cell's training from the
+   5 % circuit instead of a random start (150 steps in the cell) removes
+   the lost seeds. T0 and T1 at 20 %: 0.84–0.93 on all ten runs, 0 falls
+   (from scratch one or two seeds of five are lost); at 30 % T0 holds
+   0.80–0.91 with 0 falls on all five seeds and T1 0.85–0.90 on four
+   (from scratch three runs of ten reach 0.80). The same circuits only
+   evaluated at 20 % without any training in the cell fall on 0–9 % of
+   rollouts (T1) or not at all (T0).
 3. **What carries the memory.** Not the recurrence and not the biases: two
    feed-forward leaky cells learn both reflexes, and with the biases
    deleted after training the ledge reflex still works (four couplings,
@@ -31,8 +39,23 @@ results are in `docs/PLAN.md`.
    cell that decays after the reading ends, plus re-triggering at the
    edge. Biases are needed during training on the ledge only (bias-free
    training from scratch falls on about half the rollouts on every seed).
+   This holds at 5 % mismatch. Under larger mismatch recurrence matters
+   for *training*, not for the mechanism: trained from a random start in
+   the 20 % cell the feed-forward circuit loses the reflex (fixed τ,
+   0.23–0.73) or parks at the edge (trainable τ, 0.00 on five seeds),
+   where the two-cell recurrent circuit keeps three seeds of five and
+   the three-cell one four. The same feed-forward circuit with trained
+   time constants, started from its 5 % solution and adapted in the
+   cell, holds 0.90–0.92 with 0 falls at 20 % on four seeds of five.
+   With τ fixed its strong coupling sits at the ±10 limit of the
+   parameter range, which leaves no margin under mismatch.
 4. **Trainable time constants help.** Ledge success 0.93–0.99 on five
-   seeds, 0 falls through 30 % mismatch, 0.92 at noise 0.2.
+   seeds, 0 falls through 30 % mismatch, 0.92 at noise 0.2. Like for
+   like under noise (both stages trained in the cell, five seeds): at
+   5 % mismatch and noise 0.2, 0.88–0.94 on all five seeds against
+   0.78–0.86 on four for fixed τ (the fifth stalls); at 20 % and noise
+   0.5, 0.67–0.75 against 0.00–0.63. At 5 % and noise 0.5 the five-seed
+   means are equal (0.60), each arm losing or nearly losing one seed.
 5. **Cost.** Bits: rounding needs 6 bits, training at b bits needs 3
    (ledge) against 2 (wall avoidance). Size: flat from two cells; larger
    circuits only add a failing seed. A sampled digital controller with
@@ -45,20 +68,34 @@ results are in `docs/PLAN.md`.
    with a budget of three restarts. In the mismatch cells the selected
    three-cell circuit holds 0.86–0.96 with at most 0.3 % falls through
    30 % on the ledge and 0.94–0.96 with at most 1.1 % crashes on the bump
-   task (`val_selection.md`). The per-seed tables show the spread; the
-   validation-selected circuit is the deployed result.
+   task (`val_selection.md`). With the mismatch warm start the selected
+   circuit is 0.80–0.99 with 0 falls in every cell for T0, T1, T1r and
+   the feed-forward T0nr_r, and for the three recurrent families any
+   three seeds suffice (10 of 10 subsets at or above 0.80). The
+   per-seed tables show the spread; the validation-selected circuit
+   is the deployed result.
 7. **A tighter crash tolerance on the bump task is learnable with a
    tolerance curriculum** (unchanged loss; crash line moved in 0.5 cm
    stages from the 4 cm circuits; sharper crash latch at the last stage):
    at 2 cm, 0.85–0.96 success with 1–6 % crashes on 14 of 15 held-out
    circuits, against 0.65 and 8.4 % for the hand analog timer and 0.93 and
-   3.1 % for the digital timer (`bump_2cm.md`).
+   3.1 % for the digital timer (`bump_2cm.md`). In the mismatch cells
+   (two-cell circuit, same curriculum from the cell's 4 cm circuits) the
+   trained circuits stay far ahead of the hand timer (success 0.80–0.93
+   at 10 and 20 % against 0.44 and 0.22) but only two circuits of five
+   meet the crash criterion at 10 % and none at 20 %: the 2 cm
+   result holds at 5 % mismatch, and 4 cm is the tolerance that holds through
+   30 %.
 
 ## What the runs do not support
 
-* That recurrence is needed for the timed reflexes (it is not, item 3).
-  "Continuous-time recurrent circuit" describes the trained family, not
-  the mechanism.
+* That recurrence is needed for the timed reflexes (it is not, item 3),
+  or that it is useless (it makes training from a random start work
+  under 20–30 % mismatch). "Continuous-time recurrent circuit" describes
+  the trained family, not the mechanism.
+* That the feed-forward circuit tolerates mismatch better because its
+  timing depends on the logarithm of a gain (the Nov 14 prediction): not
+  shown; trained from scratch in the cells it is worse.
 * That the hand timer fails because the contact pulse is shorter than the
   cliff reading (measured: about equal).
 * That the trained circuits beat a digital timer on ideal hardware (they
@@ -68,8 +105,9 @@ results are in `docs/PLAN.md`.
 * Random-init training directly at a 2 cm bump tolerance (it creeps); the
   2 cm result needs the curriculum and its extra 600 steps.
 * The 0.51 → 0.75 improvement at noise 0.5 from trainable time constants
-  quoted on Nov 7 (three seeds, unequal protocols); see the noise table
-  with five seeds and the like-for-like fixed-τ arm.
+  quoted on Nov 7 (three seeds, unequal protocols). Like for like with
+  five seeds the means at 5 % mismatch and noise 0.5 are equal (0.60);
+  the gain is at noise 0.2 and at 20 % mismatch (item 4).
 
 ## Caveats
 

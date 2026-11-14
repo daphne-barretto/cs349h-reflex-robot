@@ -108,8 +108,11 @@ def main():
     rob("trained in cell, no recurrence, trainable τ (T0nr_r)", lambda m: sel(E6r, "T0nr_r") if m == 0.05 else sel(E6rc, f"T0nr_r_m{int(round(m * 100))}"))
     C5b, E6rc3 = rows("ledge_C5b"), rows("ledge_E6rc3")
     rob("trained in cell, 2 cells with recurrence (T0)", lambda m: sel(C5b, "T0", m, 0.0))
-    for v, lab in (("T0nr", "no recurrence (T0nr)"), ("T0nr_r", "no recurrence, trainable τ (T0nr_r)")):
-        rob(f"5 % circuit adapted in cell, {lab}", lambda m, v=v: sel(E6r, v) if m == 0.05 else sel(E6rc3, f"{v}_w_m{int(round(m * 100))}"))
+    E6rc4 = rows("ledge_E6rc4")
+    for v, lab, src5, srcw in (("T0", "2 cells (T0)", B2, E6rc4), ("T1", "3 cells (T1)", B2, E6rc4), ("T1r", "3 cells, trainable τ (T1r)", E6t, E6rc4),
+                               ("T0nr", "no recurrence (T0nr)", E6r, E6rc3), ("T0nr_r", "no recurrence, trainable τ (T0nr_r)", E6r, E6rc3)):
+        rob(f"5 % circuit adapted in cell, {lab}",
+            lambda m, v=v, src5=src5, srcw=srcw: sel(src5, v) if m == 0.05 else sel(srcw, f"{v}_w_m{int(round(m * 100))}"))
     md.append("")
 
     md += ["## T2 robustness: circuits trained at 5 % mismatch and only evaluated at the cell's mismatch (held-out)", "",

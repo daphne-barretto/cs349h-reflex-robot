@@ -1309,6 +1309,43 @@ the cells, where training from scratch loses one seed in five; run next
 (`ledge_E6rc4`), together with two more seeds of T0 in the cells
 (`ledge_C5` → `ledge_C5b`).
 
+**Mismatch warm start for the recurrent circuits, and five seeds of T0 in
+the cells (`ledge_E6rc4`; `ledge_C5` → `ledge_C5b` seeds 3 and 4 added;
+Nov 14).** The recipe is the one piloted above on the feed-forward
+circuits (150 steps at turn weight 20 in the cell from the 5 % stage-2
+circuit); it was fixed before these runs and each arm was evaluated once
+on the held-out set. Success per seed, T0: 10 %: 0.87 / 0.88 / 0.27 /
+0.95 / 0.99; 20 %: 0.89 / 0.91 / 0.84 / 0.88 / 0.90; 30 %: 0.88 / 0.90 /
+0.91 / 0.83 / 0.80; 0 falls on all 15 runs. T1: 10 %: 0.93 / 0.93 / 0.88 /
+0.92 / 0.98; 20 %: 0.93 / 0.87 / 0.88 / 0.88 / 0.89; 30 %: 0.69 / 0.85 /
+0.90 / 0.87 / 0.88 with 3.1 / 0.0 / 0.0 / 1.7 / 0.5 % falls (0 falls at
+10 and 20 %). T1r: 10 %: 0.96 / 0.18 / 0.94 / 0.95 / 0.97; 20 %: 0.92 /
+0.55 / 0.92 / 0.90 / 0.91; 30 %: 0.89 / 0.24 / 0.88 / 0.66 / 0.85 with
+0.0 / 1.5 / 0.0 / 0.6 / 0.0 % falls. For comparison, trained from scratch
+in the cell: T0 (now five seeds) 10 %: 0.89 / 0.85 / 0.91 / 0.88 / 0.80;
+20 %: 0.93 / 0.42 / 0.87 / 0.54 / 0.91; 30 %: 0.00 / 0.01 / 0.85 / 0.85 /
+0.72, 0 falls through 30 %; T1 20 %: 0.95 / 0.96 / 0.00 / 0.91 / 0.93;
+30 %: 0.63 / 0.59 / 0.86 / 0.71 / 0.11; T1r 20 %: 0.92 / 0.89 / 0.84 /
+0.92 / 0.00; 30 %: 0.86 / 0.00 / 0.16 / 0.87 / 0.83. So the warm start
+removes the lost seeds of T0 and T1 at 20 % (all ten runs 0.84–0.93 with
+0 falls) and lifts 30 % from three runs of ten at or above 0.80 to nine
+of ten for these two circuits (T0 0.80–0.91 on all five with 0 falls); the
+hand analog timer is at 0.43 with 6.2 % falls there. It costs seeds
+elsewhere: T0 seed 2 at 10 % (0.97 at 5 % → 0.27, stalled 0.72) and T1r
+seed 1 in all three cells (0.96 at 5 % → 0.18 / 0.55 / 0.24), so a third
+training stage can undo a working circuit as stage 2 sometimes does.
+Validation-selected circuit of the warm-start arms, held-out, at 10 /
+20 / 30 %: T0 0.99 / 0.84 / 0.80; T1 0.93 / 0.87 / 0.90; T1r 0.97 / 0.92 /
+0.89; T0nr_r 0.94 / 0.92 / 0.86; 0 falls for all twelve; in every arm of
+T0, T1 and T1r the selected circuit of any three seeds is at or above
+0.80 (10 of 10 subsets), which training from scratch does not reach for
+T0 at 20 and 30 % (7 of 10) or T1 at 30 % (6 of 10). With five seeds the
+from-scratch ordering at 20 % is T1 (four seeds at 0.91–0.96) > T0
+(three at 0.87–0.93) > T0nr (none above 0.73) > T0nr_r (all parked):
+both the recurrent couplings and the hidden cell help training from a
+random start under mismatch, and neither is needed once training starts
+from the 5 % circuit.
+
 **Corrections to the reported numbers (Nov 14).** Every quantitative
 claim in the WR3 draft and in the bump-escape section of this file was
 recomputed from the run data: 19 of 261 were wrong beyond rounding, all
@@ -1535,6 +1572,34 @@ fixed-τ arm is at 0.55; the like-for-like fixed-τ arm with both stages in
 noise is `ledge_E6nf1` → `ledge_E6nf2` (running), and the claim is on
 hold until it is in.
 
+**Like-for-like noise comparison: fixed against trainable τ, both stages
+in the cell (`ledge_E6nf1` → `ledge_E6nf2` against `ledge_E6n1` →
+`ledge_E6n2`; three cells, five seeds, held-out; Nov 14).** Success per
+seed, fixed τ (T1f) then trainable τ (T1r). 5 % mismatch, noise 0.2:
+0.00 / 0.78 / 0.81 / 0.83 / 0.86 against 0.89 / 0.94 / 0.94 / 0.93 / 0.88.
+5 %, noise 0.5: 0.63 / 0.67 / 0.67 / 0.32 / 0.70 against 0.72 / 0.78 /
+0.74 / 0.77 / 0.00. 20 %, noise 0.2: 0.87 / 0.84 / 0.81 / 0.71 / 0.00
+against 0.84 / 0.82 / 0.84 / 0.88 / 0.86. 20 %, noise 0.5: 0.00 / 0.63 /
+0.62 / 0.40 / 0.00 against 0.67 / 0.75 / 0.73 / 0.74 / 0.67. Falls: 0 on
+all 40 runs except 0.4 % on one (T1r, 20 % / 0.5, seed 2). Means: 0.66
+against 0.92, 0.60 against 0.60, 0.65 against 0.85, 0.33 against 0.71.
+What holds: with trainable τ every run trains in three of the four cells
+(the exception is seed 4 at 5 % / 0.5), while fixed τ loses one seed at
+noise 0.2 in both mismatch cells and two at 20 % / 0.5; and seed by seed
+the trainable-τ circuits are ahead wherever both train at noise 0.2 and
+5 % (0.88–0.94 against 0.78–0.86) and at 20 % / 0.5 (0.67–0.75 against at
+most 0.63). What does not hold: the Nov 7 size of the effect at 5 % /
+0.5. The means there are equal (0.60), and on the seeds that train the
+gap is 0.72–0.78 against 0.63–0.70 (one fixed-τ seed at 0.32), not 0.51
+to 0.75. At 20 % / 0.2 the fixed-τ circuits that train are level with
+the trainable ones (0.71–0.87 against 0.82–0.88). The supported
+statement: trainable time constants make training under noise more
+reliable and raise success by about 0.1 at noise 0.2 with 5 % mismatch
+and by 0.1–0.3 at noise 0.5 with 20 % mismatch; at 5 % / 0.5 the gain is
+about 0.08 on the seeds that train. Stage 1 alone leaves most fixed-τ
+runs stalled in the noise cells (`ledge_E6nf1`: 13 of 20 runs below
+0.20), as for trainable τ.
+
 **E5 design: speed as a time scale (Nov 14; `ledge_E5a1` → `ledge_E5a2`,
 `ledge_E5d1` → `ledge_E5d2`).** A robot k times faster (base speed and
 wheel gain × k, every task time window ÷ k) is, after rescaling time, the
@@ -1613,6 +1678,34 @@ plant veer of unknown sign is invisible to it during cruise; what
 training can change is the circuit's own drift, e.g. with a stronger
 quiet-turn weight, which is the trade-off against creeping found on Oct
 24. Not run.)
+
+**Bump escape, two-cell circuit in the mismatch cells, 4 cm and 2 cm
+(`bump_Cm1` → `bump_Cm2`; `bump_CmF1` → `CmF2` → `CmF3` → `CmF4s`;
+`runs/bump_test_2cm_cells`; five seeds; Nov 14).** 4 cm tolerance, T0
+trained from scratch in the cell, held-out success per seed at 10 %:
+0.92 / 0.96 / 0.94 / 0.97 / 0.03; 20 %: 0.31 / 0.90 / 0.94 / 0.94 / 0.94;
+30 %: 0.94 / 0.92 / 0.87 / 0.31 / 0.94; crashes at most 4.8 %. One seed in
+five is lost in each cell, as for T1 at 20 %; the other twelve runs are
+0.87–0.97 (hand analog timer 0.49 / 0.32 / 0.19). 2 cm tolerance: the
+tolerance curriculum of the 5 % result, run unchanged from the cell's
+4 cm circuits and scored once on the held-out set under the fixed 2 cm
+criterion. Success per seed (crashes %): 10 %: 0.91 (3.3) / 0.83 (23.4) /
+0.87 (5.7) / 0.92 (8.2) / 0.93 (2.8); 20 %: 0.87 (6.2) / 0.80 (15.2) /
+0.86 (5.7) / 0.89 (12.1) / 0.86 (6.2); 30 %: 0.69 (20.2) / 0.67 (17.0) /
+0.56 (26.0) / 0.61 (31.2) / 0.61 (22.4). Hand analog timer under the same
+criterion: 0.44 (18.7) / 0.22 (43.1) / 0.09 (58.1). The curriculum
+recovers the seed that was lost at 4 cm in the 10 % and 20 % cells (seed
+4: 0.03 → 0.93; seed 0: 0.31 → 0.87). Against the PASS criteria fixed for
+the 5 % result (success ≥ 0.85, first-encounter crashes ≤ 2 %, crashes ≤
+5 %), two circuits of five pass at 10 % (seeds 0 and 4) and none at 20 %
+or 30 %: the trained circuits recover about 2, 4 and 6–8 times as often
+as the hand timer at 10, 20 and 30 %, and crash less often on 14 of 15
+runs (the exception is seed 1 at 10 %, 23.4 % against 18.7 %), but at
+20 % mismatch every circuit crashes on more than 5 % of rollouts at this
+tolerance. The 4 cm and 2 cm successes are under different criteria and
+are not comparable with each other.
+The 2 cm claim is therefore limited to 5 % mismatch (and 10 % with
+selection); 4 cm is the tolerance that holds through 30 %.
 
 ## WR3 work (Nov 6)
 
