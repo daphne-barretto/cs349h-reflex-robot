@@ -1361,6 +1361,34 @@ fewest departures from the 4 cm recipe first); it is then extended to
 five seeds (confirmed with ≥ 3 of 5 PASS in an arm) and evaluated once on
 `bump_v1` beside the re-selected hand designs.
 
+**Minimal circuits: biases are needed to train, not to run (`ledge_E6z1`
+→ `ledge_E6z2`, `runs/ledge_zeroz`; Nov 14).** (a) Two cells, no
+recurrence and no biases trained from random init with the two-stage
+schedule (`ctrl.z_range 0,0`; four couplings, or six parameters with
+trainable τ; `ledge_v1`, 5 % mismatch, 5 seeds) fail the same way on
+every seed: fixed τ success 0.00 with 55–58 % falls, trainable τ 0.47–0.48
+with 47–50 % falls. The spread over seeds is under 2 points, so this is a
+property of the optimisation problem, not seed luck. (b) The same
+circuits trained *with* biases and then evaluated with every bias set to
+zero (evaluation only, `scripts/reeval.py --set ctrl.z_range=0,0`, same
+held-out set) keep the reflex: 0 falls on all 25 circuits, and success
+changes by at most 0.06 on the recurrent arms (T0 0.85–0.97, T1 0.84–0.90,
+T1r 0.94–0.97). For the no-recurrence arms: T0nr 0.88 / 0.94 / 0.93 / 0.97
+/ 0.00 (seed 1 rises from 0.34 to 0.94 once its bias is removed; seed 4
+is the creeping seed either way) and T0nr_r 0.95 / 1.00 / 0.97 / 0.98 /
+0.00. So a finished ledge reflex needs neither recurrence nor biases:
+**four sensor-to-motor couplings on two leaky cells** recover 0.88–0.97 of
+encounters with no fall on four seeds of five, and with two trained time
+constants 0.95–1.00. The biases matter during training: with them the
+first stage can pass through the circling solution (a tonic turn needs a
+bias when there is no recurrence), and without them every rollout
+arrives at the edge at full speed from the first step and the optimiser
+settles where about half the rollouts fall. This supports the reading of
+the two-stage schedule as a stepping stone. On the bump task the
+bias-free curriculum (`bump_Fz1` … `bump_Fz4`, validation pilot) keeps
+the reflex on 5 of 9 circuits and parks the other four at the wall, as
+predicted (no bias, no creeping, but parking instead).
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
