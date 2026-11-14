@@ -4,7 +4,9 @@
   "seeds": [
     0,
     1,
-    2
+    2,
+    3,
+    4
   ],
   "common": {
     "task_name": "bump",

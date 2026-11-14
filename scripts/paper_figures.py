@@ -192,7 +192,11 @@ def tab_t2():
             r = sel[-1] if var == "A1" else sel[0]
             lines.append(f"{name} & {r['encounter_success']:.2f} & {100 * r['failure_rate']:.1f} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
-    (OUT / "tab_t2.tex").write_text("\n".join(lines) + "\n")
+    (OUT / "tab_t2_full.tex").write_text("\n".join(lines) + "\n")
+    # compact version used in the four-page draft: the 5 % block only, without the warm-start arm
+    i = next(k for k, ln in enumerate(lines) if "5\\% mismatch" in ln)
+    compact = lines[:4] + [ln for ln in lines[i + 1:] if "from the hand design" not in ln]
+    (OUT / "tab_t2.tex").write_text("\n".join(compact) + "\n")
 
 
 def tab_e4():

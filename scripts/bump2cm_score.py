@@ -127,6 +127,30 @@ def main(argv=None):
         global STAGES
         STAGES = sorted({(r["src"], r["src"]) for r in hrows})
         table(md, hrows, hc, f"Held-out set (`{held}`), 5 % mismatch")
+        # validation-selected seed per arm (highest validation success, ties within 0.005 to fewer crashes, then lower seed)
+        md += ["## Validation-selected circuit per arm (final stage), held-out result", "",
+               "| stage | arm | validation success per seed | selected seed | held-out success | held-out first-encounter crashes % | held-out crashes % | PASS on held-out |",
+               "|---|---|---|---|---|---|---|---|"]
+        vrows = [r for r in rows if abs(num(r["eval_hw.mismatch_rstd"]) - 0.05) < 1e-9]
+        for src in sorted({r["src"] for r in hrows if r["src"].startswith("bump_F")}):
+            for arm in sorted({r["variant"] for r in hrows if r["src"] == src}):
+                v = sorted([r for r in vrows if r["src"] == src and r["variant"] == arm], key=lambda r: int(r["seed"]))
+                if not v:
+                    continue
+                pick = sorted(v, key=lambda r: (-round(num(r["encounter_success"]) / 0.005), num(r["failure_rate"]), int(r["seed"])))[0]
+                h = [r for r in hrows if r["src"] == src and r["variant"] == arm and r["seed"] == pick["seed"]
+                     and abs(num(r["eval_hw.mismatch_rstd"]) - 0.05) < 1e-9]
+                if not h:
+                    continue
+                h = h[0]; ok, _ = passes(h, hc)
+                md.append(f"| {src} | {arm} | {' / '.join(f'{num(r['encounter_success']):.2f}' for r in v)} | {pick['seed']} | {num(h['encounter_success']):.2f} | "
+                          f"{100 * num(h['encounter_fell_first']):.1f} | {100 * num(h['failure_rate']):.1f} | {'PASS' if ok else ''} |")
+        md += ["", "Hand designs on the held-out set under the same criterion:", "",
+               "| design | mismatch | success | first-encounter crashes % | crashes % | stalled |", "|---|---|---|---|---|---|"]
+        for r in sorted([r for r in hrows if r["src"] == "bump_H"], key=lambda r: (r["variant"], num(r["eval_hw.mismatch_rstd"]))):
+            md.append(f"| {r['variant']} | {r['eval_hw.mismatch_rstd']} | {num(r['encounter_success']):.2f} | {100 * num(r['encounter_fell_first']):.1f} | "
+                      f"{100 * num(r['failure_rate']):.1f} | {num(r['encounter_stalled']):.2f} |")
+        md.append("")
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT)
 
