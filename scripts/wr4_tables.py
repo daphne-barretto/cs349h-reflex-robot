@@ -218,6 +218,26 @@ def main():
             md.append(f"| {lab} | {k} | {len(S)} | {per_seed(S)} | {mean_sd(S)} | {per_seed(S, 'failure_rate', 100, 1)} | "
                       f"{per_seed(S, 'encounter_stalled', 1, 2)} |")
     md.append("")
+
+    # ---------------------------------------------------------------- E5 with a time-scale warm start
+    md += ["## E5 with a time-scale warm start (k = 1 → 2 → 3 → 4, 150 steps per level from the previous level's circuit)", "",
+           "Recipe piloted on the validation set (`ledge_E5w2v` → `ledge_E5w3v` → `ledge_E5w4v`), then the same circuits evaluated once on the "
+           "held-out set (`runs/ledge_E5w_test`). Selected seed: highest validation success, ties within 0.005 to fewer validation falls, then the lower seed.", "",
+           "| controller | k | held-out success per seed | held-out falls % per seed | validation success per seed | selected seed | held-out success (falls %) of the selected |",
+           "|---|---|---|---|---|---|---|"]
+    TEST = rows("ledge_E5w_test")
+    for lab, tag in (("analog, 2 cells (T0)", "T0"), ("analog, 3 cells (T1)", "T1"), ("sampled digital RNN (B4)", "p12q0")):
+        for k in (2, 3, 4):
+            V, T = sel(rows(f"ledge_E5w{k}v"), f"{tag}_k{k}"), sel(TEST, f"{tag}_k{k}")
+            if not V or not T:
+                md.append(f"| {lab} | {k} | not run | | | | |")
+                continue
+            vs = lambda r: 0.0 if np.isnan(num(r["encounter_success"])) else num(r["encounter_success"])
+            pick = sorted(V, key=lambda r: (-round(vs(r) / 0.005), num(r["failure_rate"]), int(r["seed"])))[0]["seed"]
+            t = next(r for r in T if r["seed"] == pick)
+            md.append(f"| {lab} | {k} | {per_seed(T)} | {per_seed(T, 'failure_rate', 100, 1)} | {per_seed(V)} | {pick} | "
+                      f"{per_seed([t])} ({per_seed([t], 'failure_rate', 100, 1)}) |")
+    md.append("")
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT, f"({len(md)} lines)")
 

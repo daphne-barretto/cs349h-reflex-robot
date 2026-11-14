@@ -1619,6 +1619,80 @@ weights. Ledge task, held-out set, 5 % mismatch, two-stage, five seeds;
 k = 1 is `ledge_B2` and `ledge_B4t2`. The equivalence is exact for the
 noise-free loop; mismatch is unchanged by it.
 
+**E5 result, random start at every time scale (`ledge_E5a2`,
+`ledge_E5d2`; held-out, 5 % mismatch, five seeds; Nov 14): no speed limit
+up to k = 4 on the seeds that train, but training from a random start
+gets unreliable.** Success per seed ("–" = no valid encounter). Two
+cells (T0), k = 2: 0.00 / 0.97 / 0.96 / 0.96 / 0.97; k = 3: 0.00 / – /
+1.00 / 0.80 / 0.00; k = 4: – / 0.99 / 0.99 / 0.98 / 0.97. Three cells
+(T1), k = 2: 0.92 / 0.99 / 0.90 / 0.96 / 0.94; k = 3: 0.00 / 0.00 / 1.00 /
+0.00 / 0.99; k = 4: 0.85 / – / 0.99 / 0.00 / 0.00. Sampled digital
+controller (period 12.5 k ms), k = 2: 0.94 / 0.00 / – / 0.91 / 0.00;
+k = 3: – / 0.00 / – / 0.00 / 0.95; k = 4: – / 0.91 / – / 0.69 / 0.18.
+Falls: 0 on 40 of 45 runs, at most 4.7 % (k = 1 for reference: T0
+0.86–0.97, T1 0.86–0.90, sampled 0.84–0.94, 0 falls). The circuits that
+train at k = 4 (cell time constant 0.8 s, four times the 0.2 s the robot
+needs to cover the 4 cm from the cliff sensor to the wheel) do the
+standard manoeuvre: T0 seeds 1–4 reverse 5.5–5.9 cm and turn 158–168°,
+0.97–0.99 success, 0 falls. So the analog reflex itself has not reached
+a speed limit at four times the cruise speed: reacting takes a strong
+coupling, not a fast cell. What degrades is training from a random
+start, and not monotonically in k (seeds with success above 0.5: T0
+4 / 2 / 4, T1 5 / 2 / 2, sampled 2 / 1 / 2 of five at k = 2 / 3 / 4). Root cause of
+the lost seeds (per-run metrics): all eleven failed analog runs creep at
+a mean speed of 0.02–0.06 m/s, some too slowly to reach the edge in 12 s
+(the "–" entries); it is the creeping minimum of Oct 24, reached when
+stage 2 (turn weight 20) starts from a stage-1 circuit that circles
+without a usable reflex. Stage 1 is where k bites: at k = 3 and 4 the
+three-cell circuit ends stage 1 without any reversal on nine runs of ten
+(reverse distance 0.000–0.005 m, falls up to 76 %), while at k = 2 all
+five reverse and two of them circle afterwards. The sampled controller
+fails the same two ways (creeping on six runs, circling at 0.3–0.4 rad/s
+on three). As a comparison of analog
+against sampled digital the from-scratch table is therefore dominated by
+seeds; a time-scale warm start (k = 1 → 2 → 3 → 4, the recipe of the
+mismatch warm start) is piloted next on the validation set
+(`ledge_E5w2v` → `ledge_E5w3v` → `ledge_E5w4v`).
+
+**E5 with a time-scale warm start: the analog circuits hold through
+k = 4 on every seed, the sampled controller loses seeds (`ledge_E5w2v` →
+`ledge_E5w3v` → `ledge_E5w4v` on the validation set; the same circuits
+once on the held-out set, `runs/ledge_E5w_test`; Nov 14).** Recipe: the
+k = 1 stage-2 circuit, then 150 steps at turn weight 20 at k = 2, then
+from that circuit at k = 3, then at k = 4 (fresh batches each time);
+fixed before the pilot, not changed after it. Held-out success per seed.
+Two cells (T0), k = 2: 0.94 / 0.98 / 0.96 / 0.96 / 0.14; k = 3: 0.99 /
+0.99 / 1.00 / 0.96 / 0.90; k = 4: 0.96 / 1.00 / 1.00 / 0.92 / 0.94; falls
+at most 0.4 %. Three cells (T1), k = 2: 0.94 / 0.95 / 0.96 / 0.94 / 0.97;
+k = 3: 1.00 / 0.94 / 1.00 / 0.93 / 1.00; k = 4: 0.91 / 1.00 / 1.00 / 0.99 /
+1.00; 0 falls on all 15 runs. Sampled digital controller (cell time
+constant 0.2 k s, period 12.5 k ms), k = 2: 0.98 / 0.96 / 0.89 / 0.90 /
+0.00; k = 3: 0.94 / 0.98 / 0.00 / 0.00 / 0.83; k = 4: 0.14 / 1.00 / 0.00 /
+0.93 / 0.00 with 0.0 / 0.0 / 1.6 / 0.0 / 42.2 % falls. The validation
+pilot gave the same picture (T1 0.88–1.00 on all 15; sampled 0.00 on one,
+two and two seeds at k = 2, 3, 4 and 0.27 on a third at k = 4).
+Validation-selected circuit on the held-out set at k = 2 / 3 / 4: T0
+0.98 / 0.99 / 1.00, T1 0.95 / 1.00 / 1.00, sampled 0.98 / 0.83 / 1.00.
+Reading: (1) with the warm start the from-scratch seed lottery is gone
+for the analog circuits (29 of 30 runs above 0.89, the exception is T0
+seed 4 at k = 2, which stalls on 0.84 of encounters and recovers at
+k = 3); (2) a robot four times faster relative to the cells is still
+within reach of two or three analog cells with no falls for the
+three-cell circuit; (3) the sampled controller with the same cell
+equation and a period scaled with the speed still has a working
+solution at k = 4 (the selected seed reaches 1.00) but training keeps it
+on four, three and two seeds of five at k = 2, 3, 4, and one k = 4 seed
+drives off the table on 42 % of rollouts; (4) the slower the cells, the
+longer the manoeuvre the analog circuits learn: reverse distance
+3.7–4.8 cm at k = 1 against 5.1–8.1 cm at k = 4, turn 102–160° against
+164–196°, which is why success at k = 3 and 4 (0.90–1.00) is above k = 1
+(0.86–0.97); the residual failures at k = 1 were mostly re-approaches
+soon after resuming (Oct 31), which a longer reversal and a wider turn
+plausibly avoid (not tested). Limits of the comparison: one period per k for the
+sampled controller (12.5 k ms, the period that matches the circuit at
+k = 1), continuous weights, and k up to 4 only; no limit speed was found
+for the analog circuit.
+
 **Five seeds in the bump mismatch cells (`bump_C1` → `bump_C2`, seeds 3
 and 4 added Nov 14; 4 cm tolerance).** Three cells, fixed τ (T1), success
 per seed at 10 %: 0.89 / 0.85 / 0.94 / 0.94 / 0.97; 20 %: 0.97 / 0.94 / 0.38
@@ -1711,6 +1785,32 @@ tolerance. The 4 cm and 2 cm successes are under different criteria and
 are not comparable with each other.
 The 2 cm claim is therefore limited to 5 % mismatch (and 10 % with
 selection); 4 cm is the tolerance that holds through 30 %.
+
+**Mismatch warm start on the bump task (`bump_Cw`, 4 cm tolerance,
+held-out, five seeds; Nov 14).** Same fixed recipe as on the ledge (150
+steps at turn weight 20 in the cell from the 5 % stage-2 circuit of
+`bump_B2`), evaluated once. Success per seed, T0: 10 %: 0.96 / 0.90 /
+0.94 / 0.92 / 0.97; 20 %: 0.90 / 0.94 / 0.94 / 0.95 / 0.95; 30 %: 0.87 /
+0.90 / 0.96 / 0.87 / 0.84; crashes at most 4.2 %. T1: 10 %: 0.90 / 0.96 /
+0.95 / 0.91 / 0.92; 20 %: 0.95 / 0.95 / 0.91 / 0.91 / 0.92; 30 %: 0.95 /
+0.75 / 0.90 / 0.30 / 0.88; crashes at most 6.6 %. T1r: 10 %: 0.95 / 0.94 /
+0.96 / 0.91 / 0.91; 20 %: 0.92 / 0.71 / 0.93 / 0.94 / 0.92; 30 %: 0.84 /
+0.16 / 0.78 / 0.81 / 0.86; crashes at most 4.5 %. Against training from
+scratch in the cell: for the two-cell circuit the warm start removes the
+lost seed of every cell (all 15 runs 0.84–0.97, where from scratch one
+run per cell is at 0.03 / 0.31 / 0.31); for the three-cell circuits it
+removes the lost seed at 20 % with fixed τ (0.38 → all five 0.91–0.95)
+and raises it with trainable τ (0.01 → 0.71), but at 30 % it is worse
+than training from scratch (T1 from scratch 0.83–0.94 on all five, warm
+start drops seeds 1 and 3 to 0.75 and 0.30; T1r from scratch 0.75–0.91,
+warm start drops seed 1 to 0.16). Validation-selected circuit of the warm-start arms at 10 / 20 /
+30 %: T0 0.94 / 0.95 / 0.96 (crashes 0.0 / 0.3 / 0.6 %); T1 0.95 / 0.95 /
+0.95 (0.8 / 0.8 / 0.9 %); T1r 0.94 / 0.94 / 0.86 (0.2 / 0.2 / 1.2 %); in
+every arm the selected circuit of any three seeds is at or above 0.80.
+So the warm start is the more reliable recipe on both tasks through
+20 %, and for the two-cell circuit through 30 %; it is not uniformly
+better at 30 %, where a third stage undoes one or two of the three-cell
+circuits.
 
 ## WR3 work (Nov 6)
 

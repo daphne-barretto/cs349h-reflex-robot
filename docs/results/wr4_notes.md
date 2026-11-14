@@ -30,7 +30,13 @@ results are in `docs/PLAN.md`.
    0.80–0.91 with 0 falls on all five seeds and T1 0.85–0.90 on four
    (from scratch three runs of ten reach 0.80). The same circuits only
    evaluated at 20 % without any training in the cell fall on 0–9 % of
-   rollouts (T1) or not at all (T0).
+   rollouts (T1) or not at all (T0). On the bump task (4 cm) the same
+   recipe keeps the two-cell circuit at 0.84–0.97 on all 15 runs
+   (from scratch one seed of five is lost per cell) and removes the
+   lost three-cell seed at 20 %, but at 30 % the three-cell circuits
+   trained from scratch are better (0.83–0.94 on five seeds against two
+   dropped seeds with the warm start): the warm start is the more
+   reliable recipe through 20 %, not everywhere.
 3. **What carries the memory.** Not the recurrence and not the biases: two
    feed-forward leaky cells learn both reflexes, and with the biases
    deleted after training the ledge reflex still works (four couplings,
@@ -60,7 +66,17 @@ results are in `docs/PLAN.md`.
    (ledge) against 2 (wall avoidance). Size: flat from two cells; larger
    circuits only add a failing seed. A sampled digital controller with
    the same cell equation matches the circuit at a 12.5 ms control period
-   and loses seeds at 50 ms and with 8-bit converters.
+   and loses seeds at 50 ms and with 8-bit converters. Speed (E5, a
+   robot k times faster = cells k times slower): with a time-scale warm
+   start (k = 1 → 2 → 3 → 4) the three-cell circuit holds 0.91–1.00 with
+   0 falls on all five seeds at every k and the two-cell circuit
+   0.90–1.00 on 14 of 15 runs; the sampled controller with its period
+   scaled to the speed keeps four, three and two seeds of five at k = 2,
+   3, 4 (one k = 4 seed falls on 42 % of rollouts), although its
+   validation-selected seed still reaches 0.83–1.00. Trained from a
+   random start at each k every controller loses seeds to creeping and
+   the table is not interpretable as a speed limit; the warm-start
+   table is the one to read. No limit speed was found for the analog circuit up to k = 4.
 6. **The seed fragility is a training cost, not a deployment risk.**
    One seed in five ends in a degenerate solution in several arms; the
    validation set rejects all of them, and the validation-selected
