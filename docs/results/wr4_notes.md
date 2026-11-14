@@ -91,10 +91,12 @@ results are in `docs/PLAN.md`.
 
 ## Derisking (evaluation only, `derisk.md`)
 
-* No trained circuit falls under any of ten perturbations (halved solver
-  step, 36 s rollouts, sensor ramp and position, wheel asymmetry up to
-  ±10 %). The halved step reproduces every success value to two
-  decimals.
+* Under ten perturbations (halved solver step, 36 s rollouts, sensor
+  ramp and position, wheel asymmetry up to ±10 %) the recurrent trained
+  circuits (T0, T1, T1r) never fall; of 220 evaluations of 2048 rollouts
+  three contain a single fallen rollout (the no-recurrence circuit twice,
+  the hand timer once). The halved step reproduces every success value
+  to two decimals.
 * Success as defined is sensitive to wheel asymmetry at ±10 %: the robot
   then veers at 0.25 rad/s and circuits with their own steady drift
   exceed the criterion's 0.3 rad/s cruise threshold and count as stalled

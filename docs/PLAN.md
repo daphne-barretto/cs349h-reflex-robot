@@ -1510,11 +1510,14 @@ result.
 only, `docs/results/derisk.md`; Nov 14).** The final circuits at 5 %
 mismatch (T0, T1, T1r, no-recurrence T0nr_r; five seeds each), the hand
 analog timer and the digital timer, re-evaluated on `ledge_v1` with one
-setting changed. **No circuit falls in any setting** (220 evaluations of
-2048 rollouts, 0 falls). Solver step halved: every success value is
+setting changed. **Falls stay at or near zero in every setting:** of 220 evaluations of
+2048 rollouts, 217 have no fall and three have exactly one fallen
+rollout (0.05 %): the no-recurrence circuit T0nr_r seed 2 in the 36 s
+rollouts and with the right wheel 5 % slow, and the hand analog timer
+with the left wheel 10 % slow. T0, T1 and T1r never fall. Solver step halved: every success value is
 unchanged to two decimals, so the 0.0125 s step is converged for the
 final circuits. Rollouts three times longer (36 s, several encounters):
-0 falls, success within 0.02. Cliff-sensor ramp halved or doubled, and
+success within 0.02. Cliff-sensor ramp halved or doubled, and
 sensors 1 cm closer to or farther from the wheels: success within 0.03.
 Wheel-gain asymmetry, which the training never saw: at ±5 % success is
 unchanged except for one seed each of T0 and T1 in one direction; at
@@ -1524,7 +1527,7 @@ two oppose (T0 0.94). The collapse is the criterion, not the reflex: a
 10 % asymmetry alone makes the robot veer at 0.25 rad/s, the circuits add
 0.1–0.2 rad/s of their own, and the per-encounter criterion only counts
 "cruising" below 0.3 rad/s; those runs are scored stalled although they
-reverse, turn 230–280° and never fall. T1r (0.75–0.93) and the digital
+reverse, turn 230–280° and do not fall. T1r (0.75–0.93) and the digital
 timer (0.98–1.00), which drift least, are least affected; the hand
 analog timer drops to 0.72–0.80. What this exposes: the trained circuits
 cruise with a small steady turn (0.1–0.2 rad/s) that the gated turn
