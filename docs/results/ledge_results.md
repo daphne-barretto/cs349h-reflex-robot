@@ -276,24 +276,24 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 | (c) trained in cell, two-stage | 0.2 | 0 | 5 | 0.00 ± 0.00 | 0.752 ± 0.421 | 2.1 | 0.140 | 0.172 |
 | (c) trained in cell, two-stage | 0.3 | 0 | 5 | 1.38 ± 1.22 | 0.579 ± 0.281 | 1.9 | 0.203 | 0.193 |
 | (c) trained in cell, two-stage | 0.5 | 0 | 5 | 34.39 ± 5.67 | 0.002 ± 0.003 | 13.3 | 0.294 | 0.081 |
-| (c) trained in cell, two-stage | 0 | 0.2 | 3 | 0.00 ± 0.00 | 0.832 ± 0.027 | 1.1 | 0.150 | 0.192 |
-| (c) trained in cell, two-stage | 0.05 | 0.2 | 3 | 0.00 ± 0.00 | 0.839 ± 0.070 | 1.1 | 0.166 | 0.192 |
-| (c) trained in cell, two-stage | 0.3 | 0.2 | 3 | 0.86 ± 1.21 | 0.753 ± 0.011 | 1.5 | 0.204 | 0.190 |
-| (c) trained in cell, two-stage | 0 | 0.5 | 3 | 0.00 ± 0.00 | 0.506 ± 0.205 | 1.9 | 0.262 | 0.183 |
-| (c) trained in cell, two-stage | 0.05 | 0.5 | 3 | 0.00 ± 0.00 | 0.511 ± 0.054 | 1.5 | 0.262 | 0.185 |
-| (c) trained in cell, two-stage | 0.3 | 0.5 | 3 | 3.43 ± 1.92 | 0.316 ± 0.271 | 1.2 | 0.233 | 0.199 |
+| (c) trained in cell, two-stage | 0 | 0.2 | 5 | 0.00 ± 0.00 | 0.853 ± 0.039 | 1.1 | 0.144 | 0.191 |
+| (c) trained in cell, two-stage | 0.05 | 0.2 | 5 | 0.00 ± 0.00 | 0.837 ± 0.059 | 1.2 | 0.171 | 0.191 |
+| (c) trained in cell, two-stage | 0.3 | 0.2 | 5 | 1.28 ± 1.03 | 0.742 ± 0.018 | 1.4 | 0.216 | 0.189 |
+| (c) trained in cell, two-stage | 0 | 0.5 | 5 | 0.00 ± 0.00 | 0.555 ± 0.160 | 1.6 | 0.247 | 0.187 |
+| (c) trained in cell, two-stage | 0.05 | 0.5 | 5 | 0.00 ± 0.00 | 0.545 ± 0.067 | 1.3 | 0.249 | 0.188 |
+| (c) trained in cell, two-stage | 0.3 | 0.5 | 5 | 2.75 ± 1.65 | 0.323 ± 0.194 | 1.2 | 0.254 | 0.193 |
 | (d) trained ideally (two-stage), evaluated in cell | 0 | 0 | 5 | 0.00 ± 0.00 | 0.733 ± 0.413 | 1.3 | 0.186 | 0.184 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0 | 5 | 0.00 ± 0.00 | 0.767 ± 0.279 | 1.4 | 0.189 | 0.184 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.1 | 0 | 5 | 0.00 ± 0.00 | 0.744 ± 0.252 | 1.7 | 0.193 | 0.184 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.2 | 0 | 5 | 1.98 ± 3.40 | 0.705 ± 0.175 | 2.7 | 0.211 | 0.182 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0 | 5 | 5.42 ± 5.39 | 0.681 ± 0.115 | 3.7 | 0.246 | 0.180 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.5 | 0 | 5 | 28.28 ± 7.14 | 0.410 ± 0.084 | 3.9 | 0.328 | 0.178 |
-| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.2 | 3 | 0.00 ± 0.00 | 0.833 ± 0.023 | 1.4 | 0.206 | 0.185 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.2 | 3 | 0.00 ± 0.00 | 0.830 ± 0.017 | 1.4 | 0.206 | 0.185 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.2 | 3 | 7.84 ± 6.42 | 0.707 ± 0.007 | 1.6 | 0.230 | 0.186 |
-| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.5 | 3 | 0.00 ± 0.00 | 0.202 ± 0.201 | 1.6 | 0.394 | 0.186 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.5 | 3 | 0.00 ± 0.00 | 0.199 ± 0.198 | 1.6 | 0.394 | 0.186 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.5 | 3 | 8.38 ± 6.19 | 0.170 ± 0.152 | 1.6 | 0.414 | 0.187 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.2 | 5 | 0.00 ± 0.00 | 0.814 ± 0.066 | 1.5 | 0.226 | 0.184 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.2 | 5 | 0.00 ± 0.00 | 0.802 ± 0.068 | 1.6 | 0.228 | 0.184 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.2 | 5 | 5.68 ± 5.46 | 0.674 ± 0.052 | 3.4 | 0.286 | 0.181 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.5 | 5 | 0.00 ± 0.00 | 0.209 ± 0.143 | 1.9 | 0.391 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.5 | 5 | 0.01 ± 0.02 | 0.211 ± 0.141 | 1.9 | 0.393 | 0.186 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.5 | 5 | 6.52 ± 5.17 | 0.184 ± 0.110 | 2.9 | 0.435 | 0.184 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0 | 0 | 3 | 0.00 ± 0.00 | 0.927 ± 0.024 | 1.2 | 0.182 | 0.186 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0.05 | 0 | 3 | 0.00 ± 0.00 | 0.901 ± 0.059 | 1.0 | 0.069 | 0.201 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0.1 | 0 | 3 | 0.00 ± 0.00 | 0.882 ± 0.028 | 1.0 | 0.097 | 0.199 |
@@ -363,15 +363,15 @@ Same encounters, same other conditions; mean over seeds. Shows how much of the t
 | (c) trained in cell, two-stage | 0 | 0 | 0.737 | 0.733 | 0.709 |
 | (c) trained in cell, two-stage | 0.05 | 0 | 0.879 | 0.879 | 0.663 |
 | (c) trained in cell, two-stage | 0.3 | 0 | 0.663 | 0.579 | 0.176 |
-| (c) trained in cell, two-stage | 0 | 0.2 | 0.833 | 0.832 | 0.574 |
-| (c) trained in cell, two-stage | 0.05 | 0.2 | 0.846 | 0.839 | 0.512 |
-| (c) trained in cell, two-stage | 0.3 | 0.2 | 0.810 | 0.753 | 0.345 |
+| (c) trained in cell, two-stage | 0 | 0.2 | 0.855 | 0.853 | 0.503 |
+| (c) trained in cell, two-stage | 0.05 | 0.2 | 0.844 | 0.837 | 0.509 |
+| (c) trained in cell, two-stage | 0.3 | 0.2 | 0.795 | 0.742 | 0.369 |
 | (d) trained ideally (two-stage), evaluated in cell | 0 | 0 | 0.737 | 0.733 | 0.709 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0 | 0.773 | 0.767 | 0.743 |
 | (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0 | 0.687 | 0.681 | 0.523 |
-| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.2 | 0.839 | 0.833 | 0.787 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.2 | 0.838 | 0.830 | 0.776 |
-| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.2 | 0.727 | 0.707 | 0.575 |
+| (d) trained ideally (two-stage), evaluated in cell | 0 | 0.2 | 0.824 | 0.814 | 0.768 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.05 | 0.2 | 0.814 | 0.802 | 0.752 |
+| (d) trained ideally (two-stage), evaluated in cell | 0.3 | 0.2 | 0.693 | 0.674 | 0.535 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0 | 0 | 0.927 | 0.927 | 0.880 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0.05 | 0 | 0.903 | 0.901 | 0.897 |
 | (c0) T0 (no hidden cell) trained in cell, two-stage | 0.3 | 0 | 0.285 | 0.285 | 0.188 |
@@ -599,10 +599,10 @@ Variant names: m = mismatch in percent, n = noise std x 10.
 
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|
-| T1r_m5_n2 | 3 | 0.84, 0.86, 0.25 | 0.00, 0.03, 0.71 | 0.000, 0.000, 0.000 | 0.191 | 0.270 | 0.9, 1.6, 5.3 |
-| T1r_m5_n5 | 3 | 0.68, 0.09, 0.21 | 0.14, 0.91, 0.77 | 0.000, 0.000, 0.000 | 0.174 | 0.352 | 1.0, 6.8, 6.1 |
-| T1r_m20_n2 | 3 | 0.20, 0.84, 0.30 | 0.78, 0.05, 0.66 | 0.000, 0.013, 0.000 | 0.189 | 0.342 | 4.4, 1.5, 3.2 |
-| T1r_m20_n5 | 3 | 0.00, 0.05, 0.00 | 1.00, 0.94, 0.99 | 0.000, 0.000, 0.000 | 0.156 | 0.503 | 14.8, 9.7, 10.5 |
+| T1r_m5_n2 | 5 | 0.84, 0.86, 0.25, 0.59, 0.05 | 0.00, 0.03, 0.71, 0.36, 0.94 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.183 | 0.324 | 0.9, 1.6, 5.3, 3.3, 8.9 |
+| T1r_m5_n5 | 5 | 0.68, 0.09, 0.21, 0.00, 0.02 | 0.14, 0.91, 0.77, 1.00, 0.97 | 0.000, 0.000, 0.000, 0.000, 0.003 | 0.168 | 0.419 | 1.0, 6.8, 6.1, 13.4, 10.7 |
+| T1r_m20_n2 | 5 | 0.20, 0.84, 0.30, 0.40, 0.00 | 0.78, 0.05, 0.66, 0.52, 1.00 | 0.000, 0.013, 0.000, 0.000, 0.000 | 0.181 | 0.374 | 4.4, 1.5, 3.2, 2.3, 12.2 |
+| T1r_m20_n5 | 5 | 0.00, 0.05, 0.00, 0.16, 0.00 | 1.00, 0.94, 0.99, 0.81, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.164 | 0.488 | 14.8, 9.7, 10.5, 4.9, 10.4 |
 
 ## E6, recurrence ablation, stage 1 (two cells, recurrent couplings clamped to 0; `ledge_v1`, 5 % mismatch)
 
@@ -628,7 +628,7 @@ Compare with `ledge_C2` T1n at 5 % mismatch: 0.84 at noise 0.2 and 0.51 at noise
 
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|
-| T1r_m5_n2 | 3 | 0.89, 0.94, 0.94 | 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.195 | 0.126 | 1.1, 1.1, 1.1 |
-| T1r_m5_n5 | 3 | 0.72, 0.78, 0.74 | 0.17, 0.07, 0.15 | 0.000, 0.000, 0.000 | 0.185 | 0.260 | 1.2, 1.5, 1.6 |
-| T1r_m20_n2 | 3 | 0.84, 0.82, 0.84 | 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000 | 0.197 | 0.158 | 1.1, 1.1, 1.1 |
-| T1r_m20_n5 | 3 | 0.67, 0.75, 0.73 | 0.08, 0.07, 0.09 | 0.000, 0.000, 0.004 | 0.199 | 0.222 | 1.0, 1.0, 1.0 |
+| T1r_m5_n2 | 5 | 0.89, 0.94, 0.94, 0.93, 0.88 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.197 | 0.138 | 1.1, 1.1, 1.1, 1.1, 1.0 |
+| T1r_m5_n5 | 5 | 0.72, 0.78, 0.74, 0.77, 0.00 | 0.17, 0.07, 0.15, 0.03, 1.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.157 | 0.214 | 1.2, 1.5, 1.6, 1.2, 17.2 |
+| T1r_m20_n2 | 5 | 0.84, 0.82, 0.84, 0.88, 0.86 | 0.00, 0.00, 0.00, 0.00, 0.00 | 0.000, 0.000, 0.000, 0.000, 0.000 | 0.196 | 0.159 | 1.1, 1.1, 1.1, 1.1, 1.0 |
+| T1r_m20_n5 | 5 | 0.67, 0.75, 0.73, 0.74, 0.67 | 0.08, 0.07, 0.09, 0.07, 0.18 | 0.000, 0.000, 0.004, 0.000, 0.000 | 0.200 | 0.228 | 1.0, 1.0, 1.0, 1.0, 1.0 |

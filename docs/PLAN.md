@@ -1429,6 +1429,37 @@ per-rollout results of the 4 cm circuits on `bump_v1` (to price them at
 other tolerances); no candidate was scored on `bump_v1` before the single
 run above.
 
+**Minimal circuits on the bump task (`bump_E6z1` → `bump_E6z2`, two
+cells, no recurrence, no biases, random init, `bump_v1` at 5 % mismatch,
+4 cm tolerance, 5 seeds; Nov 14).** Here the bias-free circuit trains
+from scratch: four couplings (T0min) give 0.85 / 0.84 / 0.85 / 0.85 / 0.85
+with 0 crashes on every seed (all five seeds reach the same solution),
+and with trainable τ (T0min_r) 0.90 / 0.92 / 0.83 / 0.77 / 0.90 with 0.1–4.7
+% crashes. Unlike on the ledge, a robot that always arrives at the wall
+keeps a pressed bumper, so the couplings get gradient from the first
+step and no stepping stone is needed.
+
+**Five seeds in the noise cells (`ledge_C2` T1n, `ledge_C4` T1dn,
+`ledge_E6n2`; seeds 3 and 4 added Nov 14).** Fixed τ, second stage
+trained in the noise cell (T1n), success per seed at 5 % mismatch: noise
+0.2: 0.92 / 0.81 / 0.79 / 0.88 / 0.79 (mean 0.84); noise 0.5: 0.57 / 0.48 /
+0.48 / 0.56 / 0.64 (mean 0.55); 0 falls. At 30 % mismatch: 0.72–0.77 with
+0–2.2 % falls at noise 0.2 and 0.00–0.47 with 1.2–4.7 % at noise 0.5.
+Trained without noise and evaluated in the cell (T1dn): 0.80 at noise 0.2
+and 0.21 at noise 0.5 (5 % mismatch), so training in the noise is worth
+0.04 at noise 0.2 and 0.34 at noise 0.5: the "noise in training" ablation
+of E6 is positive only at the higher level. Hand analog timer: 0.26 and
+0.01. Trainable τ, both stages in the cell (T1r): 5 % / 0.2: 0.89 / 0.94 /
+0.94 / 0.93 / 0.88 (mean 0.92); 5 % / 0.5: 0.72 / 0.78 / 0.74 / 0.77 / 0.00
+(seed 4 fails; 0.75 on the four that train); 20 % / 0.2: mean 0.85; 20 % /
+0.5: mean 0.71. **Correction to the Nov 7 note:** "0.51 to 0.75 at noise
+0.5" compared three seeds, and the two arms did not have the same
+protocol (the fixed-τ arm trained its first stage without noise, the
+trainable-τ arm trained both stages in noise). With five seeds the
+fixed-τ arm is at 0.55; the like-for-like fixed-τ arm with both stages in
+noise is `ledge_E6nf1` → `ledge_E6nf2` (running), and the claim is on
+hold until it is in.
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall
