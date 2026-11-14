@@ -43,7 +43,7 @@ _CACHE = {}   # (cache key) -> dict(ctrl=..., step=..., eval=...): compiled once
 def _cache_key(cfg: RunConfig, hw: HardwareCfg, kind: str):
     bits = cfg.ctrl.train_bits if kind == "train" else 0
     return (kind, cfg.task_name, cfg.robot, cfg.ctrl.n_hidden, bits, cfg.ctrl.clip_params, tuple(cfg.ctrl.w_range),
-            cfg.ctrl.train_tau, hw, cfg.sim, task_of(cfg), cfg.train.lr, cfg.train.clip)
+            cfg.ctrl.train_tau, tuple(cfg.ctrl.z_range), hw, cfg.sim, task_of(cfg), cfg.train.lr, cfg.train.clip)
 
 
 def _analog_fns(cfg: RunConfig, hw: HardwareCfg, arena, robot, kind: str):

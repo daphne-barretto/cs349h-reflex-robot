@@ -1,0 +1,48 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_E6z2",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "ctrl.clip_params": true,
+    "ctrl.w_range": "-5,5",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "train.steps": 150,
+    "eval.eval_set": "ledge_v1",
+    "train.finetune": true,
+    "ledge.w_turn": 20.0,
+    "train.batch_offset": 300
+  },
+  "variants": {
+    "T0min": {
+      "set": {
+        "ctrl.n_hidden": 0,
+        "ctrl.w_range": "0,0",
+        "ctrl.z_range": "0,0"
+      },
+      "params_from": "runs/ledge_E6z1/T0min__s{seed}/params.npz"
+    },
+    "T0min_r": {
+      "set": {
+        "ctrl.n_hidden": 0,
+        "ctrl.w_range": "0,0",
+        "ctrl.train_tau": true,
+        "ctrl.z_range": "0,0"
+      },
+      "params_from": "runs/ledge_E6z1/T0min_r__s{seed}/params.npz"
+    }
+  }
+}

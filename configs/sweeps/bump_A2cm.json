@@ -1,0 +1,135 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/bump_A2cm",
+  "seeds": [
+    0
+  ],
+  "common": {
+    "task_name": "bump",
+    "robot.sensor_angles": "",
+    "ctrl.clip_params": true,
+    "ctrl.w_range": "-5,5",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train.steps": 0,
+    "eval.eval_set": "bump_val_v1",
+    "train_hw.mismatch_rstd": 0.0,
+    "eval_hw.mismatch_rstd": 0.0,
+    "robot.bump_sensors": "(0.0752,0.0274),(0.0752,-0.0274)",
+    "bump.crash_depth": 0.02,
+    "bump.fall_margin": 0.0
+  },
+  "variants": {
+    "D0": {
+      "set": {
+        "method": "digital_cliff_memoryless"
+      },
+      "grid": {
+        "hand.k_r": [
+          2,
+          4,
+          8
+        ],
+        "hand.k_t": [
+          0,
+          1,
+          4
+        ]
+      }
+    },
+    "D1": {
+      "set": {
+        "method": "digital_cliff_timer"
+      },
+      "grid": {
+        "hand.T_rev": [
+          0.6,
+          1.0
+        ],
+        "hand.T_turn": [
+          1.2,
+          1.6,
+          2.0
+        ]
+      }
+    },
+    "A0": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a0"
+      },
+      "grid": {
+        "hand.g0": [
+          4,
+          10
+        ],
+        "hand.kt0": [
+          0,
+          1,
+          2,
+          4
+        ]
+      }
+    },
+    "A0w": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a0w",
+        "hand.g0": 10
+      },
+      "grid": {
+        "hand.w_RR": [
+          0.9,
+          0.95,
+          0.98
+        ],
+        "hand.w_LL": [
+          0,
+          0.3
+        ],
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.05
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"
+      }
+    },
+    "A1": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "hand.g0": 10
+      },
+      "grid": {
+        "hand.w_hh": [
+          0.8,
+          0.85,
+          0.9
+        ],
+        "hand.G": [
+          4,
+          8
+        ],
+        "hand.A": [
+          5
+        ],
+        "hand.B": [
+          1.3,
+          1.6
+        ],
+        "eval_hw.mismatch_rstd": [
+          0.0,
+          0.05
+        ]
+      },
+      "tie": {
+        "train_hw.mismatch_rstd": "eval_hw.mismatch_rstd"
+      }
+    }
+  }
+}

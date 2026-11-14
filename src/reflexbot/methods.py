@@ -70,7 +70,8 @@ def build_analog(cfg: RunConfig, hw: HardwareCfg, seed=None, train_bits: int = 0
         n_hidden=cfg.ctrl.n_hidden, mismatch_rstd=hw.mismatch_rstd, noise_std=hw.noise_std,
         init=init, init_scale=cfg.ctrl.init_scale, turn_away_gain=cfg.ctrl.turn_away_gain,
         seed=cfg.seed if seed is None else seed, train_bits=train_bits, clip_params=cfg.ctrl.clip_params,
-        w_range=tuple(cfg.ctrl.w_range), train_tau=cfg.ctrl.train_tau), n_sensors=robot.n_sensors, sens_names=sens_names(cfg))
+        w_range=tuple(cfg.ctrl.w_range), train_tau=cfg.ctrl.train_tau, z_range=tuple(cfg.ctrl.z_range)),
+        n_sensors=robot.n_sensors, sens_names=sens_names(cfg))
 
 
 def hand_params_ledge(names, hand, sens=("cliffL", "cliffR")) -> np.ndarray:

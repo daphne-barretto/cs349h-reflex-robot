@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 CONFIG_COLUMNS = ["method", "task_name", "seed", "ctrl.init", "ctrl.n_hidden", "ctrl.turn_away_gain", "ctrl.quant_bits",
-                  "ctrl.train_bits", "ctrl.train_tau", "hand_gain", "hand.kind", "hand.w_hh", "hand.G", "hand.A", "hand.B", "hand.g0", "hand.kt0",
+                  "ctrl.train_bits", "ctrl.train_tau", "ctrl.z_range", "ctrl.w_range", "hand_gain", "hand.kind", "hand.w_hh", "hand.G", "hand.A", "hand.B", "hand.g0", "hand.kt0",
                   "hand.w_LL", "hand.w_RR", "hand.k_r", "hand.k_t", "hand.T_rev", "hand.T_turn", "train_hw.mismatch_rstd",
                   "train_hw.noise_std", "eval_hw.mismatch_rstd", "eval_hw.noise_std", "task.loss", "task.w_cruise",
                   "task.turn_gate", "task.cruise_gated", "task.margin", "ledge.w_turn", "ledge.w_latch", "ledge.gate_T",

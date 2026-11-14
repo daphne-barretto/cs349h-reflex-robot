@@ -63,6 +63,7 @@ class ControllerConfig:
     clip_params: bool = False    # straight-through clip of every trainable to its attribute range inside make_args
     w_range: tuple = PARAM_RANGE # range of the recurrent couplings (a separate edge type when it differs from PARAM_RANGE)
     train_tau: bool = False      # each cell's rate r = tau_0 / tau_i is a trainable (mismatched) attribute in RATE_RANGE (analog only)
+    z_range: tuple = PARAM_RANGE # clip range of the cell biases with clip_params ((0, 0) = bias-free circuit)
 
 
 @dataclass
@@ -248,7 +249,8 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
     motor_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[:2]])
     hidden_idx = jnp.array([model.node_to_init_state_id(c.name) for c in cells[2:]], dtype=int)
     def rng_of(n):
-        return cfg.w_range if n.startswith("w[") else RATE_RANGE if n.startswith("r[") else PARAM_RANGE
+        return (cfg.w_range if n.startswith("w[") else RATE_RANGE if n.startswith("r[")
+                else cfg.z_range if n.startswith("z[") else PARAM_RANGE)
     lo = jnp.array([rng_of(n)[0] for n in names], dtype=float)
     hi = jnp.array([rng_of(n)[1] for n in names], dtype=float)
     return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg, hidden_idx, lo, hi)

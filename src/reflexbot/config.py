@@ -31,6 +31,7 @@ class CtrlCfg:
     clip_params: bool = False     # straight-through clip of every trainable to its attribute range (ledge task: on)
     w_range: tuple = (-10.0, 10.0)   # range of the recurrent couplings (ledge task: (-5, 5))
     train_tau: bool = False       # train each cell's time constant (rate r = tau_0 / tau_i in [0.25, 4]) along with the couplings
+    z_range: tuple = (-10.0, 10.0)   # clip range of the cell biases with clip_params ((0, 0) = bias-free circuit)
 
 
 @dataclass(frozen=True)

@@ -307,7 +307,7 @@ def test_build_cache_key_separates_every_structural_option():
     from reflexbot.experiment import _cache_key
     base = RunConfig()
     k0 = _cache_key(base, base.train_hw, "train")
-    for ov in ("ctrl.train_tau=true", "ctrl.n_hidden=1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "task_name=ledge",
+    for ov in ("ctrl.train_tau=true", "ctrl.z_range=0,0", "ctrl.n_hidden=1", "ctrl.clip_params=true", "ctrl.w_range=-5,5", "task_name=ledge",
                "task_name=bump", "sim.dt=0.0125", "train.lr=0.01"):
         cfg = base.with_overrides([ov])
         assert _cache_key(cfg, cfg.train_hw, "train") != k0, ov
@@ -329,3 +329,18 @@ def test_wheel_gain_default_is_identity_and_asymmetry_turns_the_robot():
     assert vb.shape == (3, 5) and jnp.allclose(wb, 0.2 * 0.10 / 0.16)
     cfg = RunConfig().with_overrides(["robot.wheel_gain=0.9,1.1"])
     assert arena_robot(cfg)[1].wheel_gain == (0.9, 1.1)
+
+
+def test_bias_range_zero_gives_a_bias_free_circuit():
+    """ctrl.z_range (0, 0) with clip_params holds every cell bias at 0 in the rollout; the default range is unchanged."""
+    import jax.numpy as jnp
+    from reflexbot.controller import ControllerConfig, build_controller
+    c = build_controller(ControllerConfig(mismatch_rstd=0.0, seed=1, n_hidden=1, clip_params=True, z_range=(0.0, 0.0)))
+    p = c.model.a_trainable + 0.3                      # biases start at 0; move every parameter off its start
+    clipped = c.clip(p)
+    zi = [i for i, n in enumerate(c.param_names) if n.startswith("z[")]
+    gi = [i for i, n in enumerate(c.param_names) if n.startswith("g[")]
+    assert len(zi) == 3 and jnp.allclose(clipped[jnp.array(zi)], 0.0)
+    assert jnp.allclose(clipped[jnp.array(gi)], p[jnp.array(gi)])
+    d = build_controller(ControllerConfig(mismatch_rstd=0.0, seed=1, n_hidden=1, clip_params=True))
+    assert jnp.allclose(d.clip(p)[jnp.array(zi)], p[jnp.array(zi)])
