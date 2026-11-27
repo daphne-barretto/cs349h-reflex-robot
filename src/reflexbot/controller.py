@@ -64,6 +64,7 @@ class ControllerConfig:
     w_range: tuple = PARAM_RANGE # range of the recurrent couplings (a separate edge type when it differs from PARAM_RANGE)
     train_tau: bool = False      # each cell's rate r = tau_0 / tau_i is a trainable (mismatched) attribute in RATE_RANGE (analog only)
     z_range: tuple = PARAM_RANGE # clip range of the cell biases with clip_params ((0, 0) = bias-free circuit)
+    mismatch_positive: bool = False  # fold every mismatch factor to |factor| in the rollout (analog only): no sign flips
 
 
 @dataclass
@@ -78,6 +79,7 @@ class CompiledController:
     hidden_idx: jnp.ndarray = None   # state indices of the hidden cells (empty without hidden cells)
     param_lo: jnp.ndarray = None     # per-parameter clip range (used when config.clip_params)
     param_hi: jnp.ndarray = None
+    nominal_model: BaseAnalogCkt = None  # twin compiled with a vanishing mismatch (set when config.mismatch_positive)
 
     def clip(self, params):
         """Straight-through clip of an analog parameter vector to its per-kind range (identity unless clip_params)."""
@@ -88,6 +90,7 @@ class CompiledController:
 
 
 RATE_RANGE = (0.25, 4.0)   # trainable rate r = tau_0 / tau_i: time constants from 4 tau_0 down to tau_0 / 4
+NOMINAL_RSTD = 1e-9        # mismatch of the "nominal twin": same compiled layout and random draws, factors 1 + 1e-9 xi
 
 
 def build_spec(cfg: ControllerConfig) -> CDGSpec:
@@ -253,7 +256,34 @@ def build_controller(cfg: ControllerConfig = ControllerConfig(), n_sensors: int 
                 else cfg.z_range if n.startswith("z[") else PARAM_RANGE)
     lo = jnp.array([rng_of(n)[0] for n in names], dtype=float)
     hi = jnp.array([rng_of(n)[1] for n in names], dtype=float)
-    return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg, hidden_idx, lo, hi)
+    nominal = None
+    if cfg.mismatch_positive and cfg.mismatch_rstd > 0:
+        if cfg.train_bits > 0:
+            raise ValueError("mismatch_positive is an analog-only option (train_bits must be 0)")
+        nominal = nominal_twin(cfg, n_sensors, sens_names).model
+    return CompiledController(cls, model, sens_idx, motor_idx, n_cells + n_sensors, names, cfg, hidden_idx, lo, hi, nominal)
+
+
+def nominal_twin(cfg: ControllerConfig, n_sensors: int = 2, sens_names=None) -> CompiledController:
+    """The same circuit compiled with a vanishing mismatch (NOMINAL_RSTD).
+
+    Shem writes every mismatched value as nominal * (1 + rstd * xi) with one xi per
+    mismatched attribute, drawn from the instance seed. The twin has the same graph and
+    the same mismatched attributes, so its argument vector has the same layout and the
+    same xi for a given seed, and equals the nominal values to nine digits. Dividing the
+    two argument vectors gives the mismatch factors without touching the compiler.
+    """
+    from dataclasses import replace
+    return build_controller(replace(cfg, mismatch_rstd=NOMINAL_RSTD, mismatch_positive=False), n_sensors, sens_names)
+
+
+def fold_args(args, nominal):
+    """Arguments with every mismatch factor replaced by its absolute value: sign(nominal) * |args|.
+
+    args = nominal * factor elementwise (factor = 1 where there is no mismatch), so this is
+    nominal * |factor|: the magnitudes of the instance are kept and no value changes sign.
+    """
+    return jax.lax.stop_gradient(jnp.sign(nominal)) * jnp.abs(args)
 
 
 def with_params(model: BaseAnalogCkt, params) -> BaseAnalogCkt:

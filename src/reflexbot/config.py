@@ -18,6 +18,7 @@ from .tasks import BumpTask, LedgeTask, WallAvoidTask
 class HardwareCfg:
     mismatch_rstd: float = 0.05   # relative std of device mismatch (0 = ideal)
     noise_std: float = 0.0        # transient noise std on each cell (0 = none; > 0 makes rollouts SDEs)
+    positive: bool = False        # fold every mismatch factor to its absolute value: same magnitudes, no sign flips (diagnosis of large mismatch)
 
 
 @dataclass(frozen=True)

@@ -357,3 +357,63 @@ def test_effective_params_clips_stored_raw_values(tmp_path):
     assert eff == {"z[motorL]": 0.0, "g[cliffL->motorL]": -10.0, "w[motorL->motorL]": 5.0, "r[motorL]": 0.25}
     (tmp_path / "config.json").write_text(json.dumps({"ctrl": {"clip_params": False}}))
     assert effective_params(tmp_path)["g[cliffL->motorL]"] == -18.9
+
+
+def test_mismatch_factors_read_back_from_the_compiled_circuit():
+    """Three cells: 18 factors (3 gains, 6 sensor couplings, 9 recurrent couplings), none on the biases; N(1, rstd^2)."""
+    from reflexbot.controller import ControllerConfig
+    from reflexbot.mismatch import mismatch_factors
+    cfg = ControllerConfig(n_hidden=1, mismatch_rstd=0.5, clip_params=True, w_range=(-5, 5))
+    p = np.random.default_rng(1).normal(0, 2, 18)
+    f, labels, nom = mismatch_factors(cfg, p, np.arange(3000), 2, ("cliffL", "cliffR"))
+    varying = [l for k, l in enumerate(labels) if np.std(f[:, k]) > 1e-6]
+    assert len(varying) == 18 and sum(l.startswith("gain[") for l in varying) == 3
+    assert sum(l.startswith("g[") for l in varying) == 6 and sum(l.startswith("w[") for l in varying) == 9
+    for k, l in enumerate(labels):                      # a bias has no factor of its own
+        if l.startswith("z["):
+            assert np.allclose(f[:, k], 1.0)
+    fm = f[:, [k for k, l in enumerate(labels) if l in varying]]
+    assert abs(fm.mean() - 1.0) < 0.01 and abs(fm.std() - 0.5) < 0.01
+    assert abs((fm < 0).mean() - 0.02275) < 0.004      # P(N(1, 0.25) < 0)
+
+
+def test_positive_mismatch_keeps_magnitudes_and_removes_sign_flips():
+    from reflexbot.controller import ControllerConfig, build_controller, fold_args
+    from reflexbot.mismatch import mismatch_factors
+    base = ControllerConfig(n_hidden=1, mismatch_rstd=0.5, clip_params=True, w_range=(-5, 5))
+    assert build_controller(base, 2, ("cliffL", "cliffR")).nominal_model is None            # default: nothing changes
+    from dataclasses import replace
+    pos = build_controller(replace(base, mismatch_positive=True), 2, ("cliffL", "cliffR"))
+    assert pos.nominal_model is not None
+    p = jnp.asarray(np.random.default_rng(2).normal(0, 2, 18))
+    f, labels, _ = mismatch_factors(base, p, np.arange(40), 2, ("cliffL", "cliffR"))
+    flipped = np.flatnonzero((f < 0).any(1)); clean = np.flatnonzero(~(f < 0).any(1))
+    assert len(flipped) > 3 and len(clean) > 3
+    model = with_params(pos.model, p); twin = with_params(pos.nominal_model, p)
+    for seed in list(flipped[:3]) + list(clean[:3]):
+        a = model.make_args(jnp.array([]), int(seed), 1.0, False)
+        nom = twin.make_args(jnp.array([]), int(seed), 1.0, False)
+        folded = fold_args(a, nom)
+        assert np.allclose(np.abs(folded), np.abs(a))                                       # same magnitudes
+        assert np.all(np.sign(folded) == np.sign(nom))                                      # nominal signs
+        assert np.allclose(folded, a) == (seed in clean)                                    # only flipped instances change
+    # the rollout uses the folded arguments: a clean instance is unchanged, a flipped one is not
+    std = build_controller(base, 2, ("cliffL", "cliffR"))
+    sim = SimConfig(duration=2.0, dt=0.0125, n_save=21)
+    arena, robot = Arena(), RobotParams()
+    r_std, r_pos = make_rollout(std, arena, robot, sim), make_rollout(pos, arena, robot, sim)
+    s0 = jnp.array([0.6, 0.1, 0.3])
+    same = r_std(with_params(std.model, p), s0, int(clean[0]))["ctrl"] - r_pos(model, s0, int(clean[0]))["ctrl"]
+    diff = r_std(with_params(std.model, p), s0, int(flipped[0]))["ctrl"] - r_pos(model, s0, int(flipped[0]))["ctrl"]
+    assert float(jnp.max(jnp.abs(same))) < 1e-9 and float(jnp.max(jnp.abs(diff))) > 1e-6
+    g = jax.grad(lambda q: jnp.sum(r_pos(with_params(pos.model, q), s0, int(flipped[0]))["motor"] ** 2))(p)
+    assert bool(jnp.all(jnp.isfinite(g)))
+
+
+def test_hardware_positive_flag_reaches_the_controller_and_the_cache_key():
+    from reflexbot.experiment import _cache_key
+    cfg = RunConfig().with_overrides(["task_name=ledge", "robot.sensor_angles=", "robot.cliff_sensors=(0.04,0.08),(0.04,-0.08)",
+                                      "ctrl.n_hidden=1", "eval_hw.mismatch_rstd=0.5", "eval_hw.positive=true"])
+    assert cfg.eval_hw.positive and not cfg.train_hw.positive
+    assert build_analog(cfg, cfg.eval_hw).nominal_model is not None and build_analog(cfg, cfg.train_hw).nominal_model is None
+    assert _cache_key(cfg, cfg.eval_hw, "eval") != _cache_key(cfg, HardwareCfg(mismatch_rstd=0.5), "eval")

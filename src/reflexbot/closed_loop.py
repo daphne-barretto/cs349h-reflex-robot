@@ -21,7 +21,7 @@ import jax.numpy as jnp
 import lineax
 
 from .arena import Arena
-from .controller import CompiledController
+from .controller import CompiledController, fold_args
 from .robot import RobotParams, kinematics, sensor_readings
 
 
@@ -79,6 +79,9 @@ def make_rollout(ctrl: CompiledController, arena: Arena = Arena(),
         if ctrl.config.clip_params and ctrl.config.train_bits == 0:
             model = eqx.tree_at(lambda m: m.a_trainable, model, ctrl.clip(model.a_trainable))
         args = model.make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel)
+        if ctrl.nominal_model is not None:      # hardware with positive mismatch factors only (controller.fold_args)
+            twin = eqx.tree_at(lambda m: m.a_trainable, ctrl.nominal_model, model.a_trainable)
+            args = fold_args(args, twin.make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel))
         Y0 = jnp.concatenate([jnp.zeros(n_c), jnp.asarray(robot_state0, dtype=float)])
         terms = diffrax.ODETerm(drift(model))
         if model.is_stochastic:
