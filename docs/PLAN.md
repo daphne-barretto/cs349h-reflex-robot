@@ -2198,7 +2198,8 @@ curriculum: success 0.05–0.63, 0.11–0.80, 0.00–0.77 with 37–96 %, 63–9
 and 27–100 % crashes. Caveat from the criterion re-scoring (partial at
 this date): against the fixed hand timer these recovery differences
 depend on the resume-speed threshold; at 0.18 m/s the T1r difference
-reverses, because the curriculum circuits cruise at 0.17–0.19 m/s.
+reverses, because the T1r circuits cruise at 0.17–0.19 m/s (T1
+0.18–0.20, T0 0.19–0.20, hand timer 0.20).
 
 **No-recurrence two-cell circuits at 10, 20 and 30 % mismatch: paired
 intervals (`ledge_E6rc2`, `ledge_E6rc3`, `runs/ledge_val_cells`;
