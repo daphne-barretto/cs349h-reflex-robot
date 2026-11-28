@@ -1,0 +1,188 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_Ht",
+  "seeds": [
+    0
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "ctrl.clip_params": true,
+    "ctrl.w_range": "-5,5",
+    "sim.dt": 0.0125,
+    "sim.n_save": 241,
+    "train.steps": 300,
+    "eval.eval_set": "ledge_v1"
+  },
+  "variants": {
+    "A1t_m5": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.7,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.2,
+        "hand.g0": 10.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1t_m10": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.6,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.1,
+        "eval_hw.mismatch_rstd": 0.1,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1t_m20": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1t_m30": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.3,
+        "eval_hw.mismatch_rstd": 0.3,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1u_m5": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.05,
+        "eval_hw.mismatch_rstd": 0.05,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1u_m10": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.1,
+        "eval_hw.mismatch_rstd": 0.1,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1u_m20": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.2,
+        "eval_hw.mismatch_rstd": 0.2,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    },
+    "A1u_m30": {
+      "set": {
+        "ctrl.init": "hand",
+        "hand.kind": "a1",
+        "ctrl.n_hidden": 1,
+        "train.steps": 0,
+        "hand.w_hh": 0.45,
+        "hand.G": 8.0,
+        "hand.A": 5.0,
+        "hand.B": 0.0,
+        "hand.g0": 6.0,
+        "hand.z_h": 0.0,
+        "train_hw.mismatch_rstd": 0.3,
+        "eval_hw.mismatch_rstd": 0.3,
+        "train_hw.noise_std": 0.0,
+        "eval_hw.noise_std": 0.0
+      },
+      "seeds": [
+        0
+      ]
+    }
+  }
+}

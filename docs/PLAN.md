@@ -2095,6 +2095,80 @@ the cell +15.5 points of falls (−0.2 to +30.1): the 34 % against 19 % of
 the draft is not separated at the 95 % level. Curriculum, three cells
 −5.2 (−13.3 to +1.7); two cells −8.4 (−18.8 to +1.6).
 
+**Tuned hand timer: on the ledge a retuned timer has no fall through
+30 % and matches the trained circuits; on the bump task training keeps
+its advantage at 20 and 30 % (`scripts/tune_hand.py` →
+`docs/results/hand_tuning.md`; `configs/sweeps/ledge_Ht.json`,
+`bump_Ht.json`; Nov 28).** The fixed hand timer (B1) had been chosen
+once from twelve settings. Here its constants are searched per mismatch
+level (5, 10, 20, 30 %) on the 16 × 16 validation sets only: latch
+self-coupling w_hh ∈ {0.3, 0.45, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95}, latch
+input gain G ∈ {4, 8}, reversal gains A ∈ {3, 5, 7} and B ∈ {0, 0.2, 0.4,
+0.8, 1.3, 2}, stop gain g0 ∈ {6, 10}, latch bias z_h ∈ {−0.5, 0, 0.5}:
+1728 settings per level and task. Two earlier grids (648, then 1152
+settings) had their optimum on the lower edge of w_hh and then of B and
+were extended; B = 0 is the bound of a reversal gain (the left wheel
+only stops while the right one reverses, a pivot instead of a straight
+back-up). Selection rule per level: validation success rounded to
+0.005, then fewer falls, then closest to B1. A second selection takes
+one setting for every level (highest worst-level validation success).
+Each selected setting was evaluated once on the held-out set.
+*Ledge, held-out, success / falls at 5 / 10 / 20 / 30 %.* Fixed B1: 0.90
+/ 0.0 %, 0.73 / 1.7 %, 0.59 / 8.2 %, 0.43 / 6.2 %. Tuned per level (w_hh
+0.7 / 0.6 / 0.45 / 0.45, B 0.2 / 0 / 0 / 0): 0.91, 0.88, 0.90, 0.83, no
+fall at any level. One setting for every level (w_hh 0.45, G 8, A 5,
+B 0, g0 6, z_h 0): 0.99, 0.98, 0.90, 0.83, no fall. Three-cell circuit
+trained in the cell minus the per-level tuned timer, recovery (mean over
+five seeds, 95 % paired interval): −0.03 (−0.11 to +0.07), −0.14 (−0.23
+to −0.02), −0.15 (−0.22 to −0.05), −0.25 (−0.39 to −0.11); its
+validation-selected seed: +0.08 (−0.01 to +0.19) at 10 %, +0.06 (−0.02
+to +0.16) at 20 %, +0.02 (−0.11 to +0.17) at 30 %; the 5 % circuit
+adapted in the 30 % cell, all seeds: +0.00 (−0.10 to +0.13) with +1.0
+points of falls (+0.0 to +3.3). So no trained arm is separated above the
+tuned timer on the ledge, the five-seed means at 10–30 % are below it,
+and the falls that B1 makes are a property of its constants (a 0.8
+self-coupling latch and a straight back-up), not of hand design.
+*Bump (4 cm), held-out, success / crashes.* Fixed B1: 0.67 / 1.8 %, 0.49
+/ 5.2 %, 0.32 / 14.3 %, 0.19 / 24.6 %. Tuned per level: 0.96 / 0.1 %,
+0.89 / 0.0 %, 0.61 / 5.7 %, 0.33 / 19.4 % (validation had 1.00, 0.98,
+0.80, 0.68: the search overfits the 16 validation instances at 20 and
+30 %). One setting: 0.95 / 0.0 %, 0.78 / 0.0 %, 0.58 / 3.9 %, 0.44 /
+12.4 %. Three-cell circuit trained in the cell minus the tuned timer:
+recovery −0.04 (−0.08 to −0.00) at 5 %, +0.02 (−0.03 to +0.07) at 10 %,
++0.22 (+0.11 to +0.34) at 20 %, +0.56 (+0.42 to +0.69) at 30 %; crashes
+−0.0, +0.6 (+0.2 to +0.9), −5.0 (−9.5 to −1.3), −18.2 points (−29.6 to
+−8.2). On the bump task the trained circuit is level with a tuned timer
+at 5–10 % and clearly ahead at 20–30 %.
+*Consequence for the draft.* "Training under mismatch is what removes
+the falls" and "instances that break a hand-tuned timer" hold against
+B1 as fixed, and on the bump task at 20–30 % against a tuned timer; on
+the ledge they do not hold against a timer tuned on the same validation
+set. Not tested: the tuned timers under transient noise.
+
+**Power at 30 % mismatch: 256 new instances (`ledge_power_v1`,
+`runs/ledge_power30`, `scripts/power30.py` → `docs/results/power30.md`;
+Nov 28).** New held-out set of 256 instances × the 64 held-out poses
+(16384 rollouts per circuit; instance seeds from 13 000 000, noise seeds
+from 14 000 000, used nowhere else; committed and regenerable). Saved
+circuits re-evaluated, no retraining. Hand timer B1: success 0.42, falls
+8.91 % (32 instances: 0.43, 6.20 %). Three cells trained in the 30 %
+cell: falls 0.73–2.12 % (mean 1.30 %), success 0.07–0.84; paired against
+B1, five seeds: falls −7.61 points (−10.92 to −4.59), recovery +0.147
+(+0.084 to +0.208). On the 32 instances the same comparison gave −4.82
+(−13.18 to +1.75) and +0.150 (−0.027 to +0.319): the larger set
+separates what the 32 instances could not. 5 % circuit adapted in the
+cell: three cells falls 0.31–1.18 % (mean 0.75 %), −8.16 points (−11.40
+to −5.34), recovery +0.407 (+0.349 to +0.466); two cells 0.68–1.75 %
+(mean 1.03 %), −7.89 (−11.31 to −4.84), +0.452 (+0.390 to +0.513). The
+two-cell adapted circuits had 0 falls in 2048 rollouts on the 32
+instances; on 256 instances every seed falls on 0.7–1.8 %, so "0 falls
+at 30 %" is a small-sample statement. The hand timer tuned for 30 %
+(above) on the same 256 instances: success 0.84, falls 0.39 %; trained
+in the cell minus tuned: falls +0.91 points (+0.10 to +1.75), recovery
+−0.278 (−0.328 to −0.228); adapted three cells +0.36 (−0.35 to +0.98)
+and −0.018 (−0.060 to +0.027); adapted two cells +0.63 (−0.62 to +1.97)
+and +0.027 (−0.023 to +0.076).
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

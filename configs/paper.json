@@ -1303,6 +1303,18 @@
   },
   {
    "reeval": {
+    "out": "runs/ledge_power30",
+    "sources": [
+     "runs/ledge_Ht"
+    ],
+    "set": [
+     "eval.eval_set=ledge_power_v1"
+    ],
+    "variants": "A1t_m30,A1u_m30"
+   }
+  },
+  {
+   "reeval": {
     "out": "runs/bump_val_e45",
     "sources": [
      "runs/bump_E4_round",

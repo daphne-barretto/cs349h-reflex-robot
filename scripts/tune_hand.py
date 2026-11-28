@@ -12,9 +12,15 @@ seeds for a trained circuit, so the selection budget favours the hand timer. (A 
 optimum at the lowest w_hh and B, and a second of 1152 at the lowest B again; the grid was extended downward twice,
 to w_hh 0.3 and to B 0, so that the selected setting is not cut off by the grid.)
 
+B = 0 is the lower bound of a reversal gain: the left wheel then only stops while the right wheel reverses.
+
 Selection rule per level (the trained circuits' rule): highest validation success rounded to the nearest 0.005,
-then the lower validation fall or crash rate, then the setting closest to the fixed design. The selected settings are
-written as sweep files (configs/sweeps/<task>_Ht.json) and evaluated once on the held-out sets by scripts/sweep.py.
+then the lower validation fall or crash rate, then the setting closest to the fixed design. A second selection asks
+whether one setting serves every level: the setting with the highest worst-level validation success (rounded to
+0.005), then the lowest worst-level fall or crash rate, then the highest mean validation success, then the closest to
+the fixed design. Both selections use the validation sets only. The selected settings are written as sweep files
+(configs/sweeps/<task>_Ht.json: A1t_m<level> per level, A1u_m<level> the single setting) and evaluated once on the
+held-out sets by scripts/sweep.py.
 """
 
 import csv
@@ -100,25 +106,46 @@ def rank_key(task):
     return key
 
 
+def single_setting(task):
+    """One setting for every level: (setting, [validation row per level]) or (None, []) while a grid is missing."""
+    grids = [read_grid(task, m) for m in LEVELS]
+    if not all(grids):
+        return None, []
+    fx = FIXED[task]
+    best = None
+    for rows in zip(*grids):
+        assert all(abs(r[k] - rows[0][k]) < 1e-9 for r in rows for k in GRID)
+        succ = [0.0 if np.isnan(r["success"]) else r["success"] for r in rows]
+        dist = sum(abs(rows[0][k] - fx[k]) / (max(GRID[k]) - min(GRID[k])) for k in GRID)
+        key = (-round(min(succ) / 0.005), max(r["bad"] for r in rows), -float(np.mean(succ)), dist)
+        if best is None or key < best[0]:
+            best = (key, rows)
+    return {k: best[1][0][k] for k in GRID}, list(best[1])
+
+
 def select():
     for task in TASK:
         variants = {}
+        hand_run = lambda setting, m: {"set": {"ctrl.init": "hand", "hand.kind": "a1", "ctrl.n_hidden": 1, "train.steps": 0,
+                                               **{f"hand.{k}": setting[k] for k in GRID},
+                                               "train_hw.mismatch_rstd": m, "eval_hw.mismatch_rstd": m,
+                                               "train_hw.noise_std": 0.0, "eval_hw.noise_std": 0.0}, "seeds": [0]}
         for m in LEVELS:
             rows = read_grid(task, m)
             if not rows:
                 continue
-            best = sorted(rows, key=rank_key(task))[0]
-            variants[f"A1t_{tag(m)}"] = {"set": {"ctrl.init": "hand", "hand.kind": "a1", "ctrl.n_hidden": 1, "train.steps": 0,
-                                                 **{f"hand.{k}": best[k] for k in GRID},
-                                                 "train_hw.mismatch_rstd": m, "eval_hw.mismatch_rstd": m,
-                                                 "train_hw.noise_std": 0.0, "eval_hw.noise_std": 0.0}, "seeds": [0]}
+            variants[f"A1t_{tag(m)}"] = hand_run(sorted(rows, key=rank_key(task))[0], m)
+        one, _ = single_setting(task)
+        if one is not None:
+            for m in LEVELS:
+                variants[f"A1u_{tag(m)}"] = hand_run(one, m)
         if not variants:
             continue
         sw = json.loads(Path(TASK[task]["sweep"]).read_text())
         new = {"base": sw.get("base"), "out": f"runs/{task}_Ht", "seeds": [0],
                "common": {**sw["common"], "eval.eval_set": TASK[task]["test"]}, "variants": variants}
         Path(f"configs/sweeps/{task}_Ht.json").write_text(json.dumps(new, indent=2))
-        print(f"wrote configs/sweeps/{task}_Ht.json ({len(variants)} levels)")
+        print(f"wrote configs/sweeps/{task}_Ht.json ({len(variants)} variants)")
 
 
 def report():
@@ -144,14 +171,21 @@ def report():
             fxt = f"{fx[0]['success']:.2f} / {100 * fx[0]['bad']:.1f}" if fx else "not in the grid"
             md.append(f"| {m:.0%} | {len(rows)} | " + " | ".join(f"{best[k]:g}" for k in GRID)
                       + f" | {best['success']:.2f} | {100 * best['bad']:.1f} | {fxt} |")
+        one, one_rows = single_setting(task)
+        if one is not None:
+            md += ["", "One setting for every level (highest worst-level validation success): " + ", ".join(f"{k} {one[k]:g}" for k in GRID)
+                   + "; validation success / " + bad + " % at 5 / 10 / 20 / 30 %: "
+                   + ", ".join(f"{r['success']:.2f} / {100 * r['bad']:.1f}" for r in one_rows) + "."]
         md.append("")
         if not any_grid:
             continue
         # held-out
         hsw = "runs/ledge_C" if task == "ledge" else "runs/bump_H"
         md += ["### Held-out results", "",
-               f"Δ columns: controller minus the *tuned* hand timer on identical (instance, pose) cells, 95 % paired cluster bootstrap interval "
-               f"(pooled over the seeds of a trained arm).", "",
+               f"Δ columns: controller minus the hand timer tuned for that level on identical (instance, pose) cells, 95 % paired cluster bootstrap "
+               f"interval (a trained arm: mean over its seeds, a lost seed counting with its own success). *Validation-selected seed*: the one "
+               f"circuit a designer would deploy, chosen on the validation set by the rule of `scripts/val_select.py`, which is the like-for-like "
+               f"comparison with a timer that was itself selected on the validation set.", "",
                f"| mismatch | controller | seeds | success per seed | {bad} % per seed | Δ {bad} vs tuned timer, points (95 % CI) | Δ recovery vs tuned timer (95 % CI) |",
                "|---|---|---|---|---|---|---|"]
         for m in LEVELS:
@@ -163,17 +197,26 @@ def report():
                 continue
             rt = fi.res(tuned)
             md.append(f"| {m:.0%} | tuned hand timer | 1 | {fi.val(rt['encounter_success']):.2f} | {100 * fi.val(rt['failure_rate']):.1f} | reference | reference |")
-            arms = [("fixed hand timer (B1)", [(0, fixed)] if fixed else [])]
+            single = fi.first(fi.find(f"runs/{task}_Ht", f"A1u_{tag(m)}"))
+            arms = [("hand timer, one tuned setting for every level", [(0, single)] if single else []),
+                    ("fixed hand timer (B1)", [(0, fixed)] if fixed else [])]
+            five = abs(m - 0.05) < 1e-9
             if task == "ledge":
-                t1 = fi.find("runs/ledge_B2", "T1") if abs(m - 0.05) < 1e-9 else fi.find("runs/ledge_C2", "T1", {**w, "eval_hw.noise_std": 0.0})
-                arms += [("three cells, random start in cell (T1)", t1)]
-                if m > 0.05:
-                    arms += [("three cells, 5 % circuit adapted in cell (T1)", fi.find("runs/ledge_E6rc4", f"T1_w_{tag(m)}"))]
+                wn = {**w, "eval_hw.noise_std": 0.0}
+                rnd = ("runs/ledge_val_5pct", "ledge_B2", "T1", None) if five else ("runs/ledge_val_cells", "ledge_C2", "T1", wn)
+                ada = None if five else ("runs/ledge_val_cells", "ledge_E6rc4", f"T1_w_{tag(m)}", None)
             else:
-                t1 = fi.find("runs/bump_B2", "T1") if abs(m - 0.05) < 1e-9 else fi.find("runs/bump_C2", f"T1_{tag(m)}")
-                arms += [("three cells, random start in cell (T1)", t1)]
-                if m > 0.05:
-                    arms += [("three cells, 5 % circuit adapted in cell (T1)", fi.find("runs/bump_Cw", f"T1_w_{tag(m)}"))]
+                rnd = ("runs/bump_val_5pct", "bump_B2", "T1", None) if five else ("runs/bump_val_cells", "bump_C2", f"T1_{tag(m)}", None)
+                ada = None if five else ("runs/bump_val_cells", "bump_Cw", f"T1_w_{tag(m)}", None)
+            for name, sp in (("random start in cell", rnd), ("5 % circuit adapted in cell", ada)):
+                if sp is None:
+                    continue
+                vdir, src, variant, where = sp
+                held = fi.find(f"runs/{src}", variant, where)
+                arms.append((f"three cells, {name} (T1), all seeds", held))
+                seed, run = fi.pick_by_validation(vdir, src, variant, held, where)
+                arms.append((f"three cells, {name} (T1), validation-selected seed" + (f" {seed}" if seed is not None else ""),
+                             [(seed, run)] if run is not None else []))
             for lab, runs in arms:
                 if not runs:
                     md.append(f"| {m:.0%} | {lab} | not run | | | | |")

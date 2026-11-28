@@ -20,14 +20,14 @@ OUT = Path("docs/results/power30.md")
 W = {"eval_hw.mismatch_rstd": 0.3, "eval_hw.noise_std": 0.0}
 
 
-def block(md, title, arms, hand):
+def block(md, title, arms, hand, ref="hand analog timer (B1)"):
     md += [f"### {title}", "",
-           "| controller | seed | success | falls % | Δ falls vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |", "|---|---|---|---|---|---|"]
+           f"| controller | seed | success | falls % | Δ falls vs {ref}, points (95 % CI) | Δ recovery vs {ref} (95 % CI) |", "|---|---|---|---|---|---|"]
     if hand is None:
-        md += ["| hand analog timer | not run | | | | |", ""]
+        md += [f"| {ref} | not run | | | | |", ""]
         return
     rh = fi.res(hand)
-    md.append(f"| hand analog timer (B1) | – | {fi.val(rh['encounter_success']):.2f} | {100 * fi.val(rh['failure_rate']):.2f} | reference | reference |")
+    md.append(f"| {ref} | – | {fi.val(rh['encounter_success']):.2f} | {100 * fi.val(rh['failure_rate']):.2f} | reference | reference |")
     for lab, runs in arms:
         if not runs:
             md.append(f"| {lab} | not run | | | | |")
@@ -54,6 +54,11 @@ def main():
                 ("three cells, 5 % circuit adapted in the cell (T1)", fi.find(P, "T1_w_m30", None, "ledge_E6rc4")),
                 ("two cells, 5 % circuit adapted in the cell (T0)", fi.find(P, "T0_w_m30", None, "ledge_E6rc4"))]
     block(md, "256 new instances × 64 poses (`ledge_power_v1`, 16384 rollouts per circuit)", arms_big, fi.first(fi.find(P, "A1", W, "ledge_C")))
+    tuned = fi.find(P, "A1t_m30", None, "ledge_Ht")
+    if tuned:
+        md += ["Hand timer tuned on the validation set for 30 % mismatch (`scripts/tune_hand.py`), same 256 instances:", ""]
+        block(md, "256 new instances: the tuned hand timer against the fixed one", [("tuned hand timer", tuned)], fi.first(fi.find(P, "A1", W, "ledge_C")))
+        block(md, "256 new instances: the trained circuits against the tuned hand timer", arms_big, fi.first(tuned), ref="tuned hand timer")
     arms_small = [("three cells trained in the 30 % cell (T1)", fi.find("runs/ledge_C2", "T1", W)),
                   ("three cells, 5 % circuit adapted in the cell (T1)", fi.find("runs/ledge_E6rc4", "T1_w_m30")),
                   ("two cells, 5 % circuit adapted in the cell (T0)", fi.find("runs/ledge_E6rc4", "T0_w_m30"))]
