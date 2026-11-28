@@ -5,8 +5,10 @@ scripts/mismatch50.py). Every number is read from the run directories at generat
 run's metrics.json, paired differences from its eval_rollouts.npz (arrays instances x poses on the held-out set).
 
 Paired intervals: controller minus hand analog timer on identical (instance, pose) cells, two-way cluster bootstrap
-over instances and poses (2000 draws, fixed seed), per seed and pooled over the seeds of an arm. Falls (ledge) or
-crashes (bump) are over all rollouts; recovery is compared on the cells where both sides have a valid first encounter.
+over instances and poses (10000 draws, one fixed generator per comparison). Falls (ledge) or crashes (bump) are over
+all rollouts, averaged over the seeds of an arm per cell. Recovery of an arm is the mean over its seeds of the
+per-seed per-encounter success, each run on its own valid first encounters and a seed with no valid encounter
+counting as 0 (the convention of every table); the difference is that mean minus the hand timer's success.
 A section whose runs are missing says so instead of printing numbers.
 """
 
@@ -76,23 +78,29 @@ def stack(loaded):
     return np.stack([a["recovered"] for a in loaded]) * val, val
 
 
-def arm_difference(A, B, rng, n_boot=None):
+def boot_weights(rng, n_i, n_p, n_boot=None):
+    """Two-way cluster bootstrap draws as multiplicity matrices: (draws x instances, draws x poses)."""
+    n_boot = n_boot or N_BOOT
+    C = np.stack([np.bincount(rng.integers(0, n_i, n_i), minlength=n_i) for _ in range(n_boot)]).astype(float)
+    D = np.stack([np.bincount(rng.integers(0, n_p, n_p), minlength=n_p) for _ in range(n_boot)]).astype(float)
+    return C, D
+
+
+def arm_difference(A, B, rng=None, n_boot=None, weights=None):
     """Arm A against arm B (lists of loaded runs, each on the same instance x pose grid).
 
     Falls: mean over the seeds of each arm per cell, A minus B, in points. Recovery: mean over the seeds of A of the
     per-seed per-encounter success minus the same for B (a seed with no valid encounter counts as 0). Both with a
     95 % two-way cluster bootstrap interval that resamples instances and poses together for both arms (each draw is
-    a pair of multiplicity vectors, one over instances and one over poses).
+    a pair of multiplicity vectors, one over instances and one over poses; `weights` reuses given draws).
     Returns (Δ falls, (lo, hi)), (Δ recovery, (lo, hi)), (success A, success B).
     """
-    n_boot = n_boot or N_BOOT
     fall = 100 * (np.mean([a["fell"] for a in A], axis=0) - np.mean([b["fell"] for b in B], axis=0))
     ra, va = stack(A); rb, vb = stack(B)
     n_i, n_p = fall.shape
-    C = np.stack([np.bincount(rng.integers(0, n_i, n_i), minlength=n_i) for _ in range(n_boot)]).astype(float)
-    D = np.stack([np.bincount(rng.integers(0, n_p, n_p), minlength=n_p) for _ in range(n_boot)]).astype(float)
-    tot = lambda X: np.einsum("bi,sip,bp->bs", C, X, D, optimize=True)        # resampled sums per draw and seed
-    bf = np.einsum("bi,ip,bp->b", C, fall, D, optimize=True) / (n_i * n_p)
+    C, D = weights if weights is not None else boot_weights(rng, n_i, n_p, n_boot)
+    tot = lambda X: np.stack([((C @ x) * D).sum(axis=1) for x in X], axis=1)        # resampled sums per draw and seed
+    bf = ((C @ fall) * D).sum(axis=1) / (n_i * n_p)
     br = seed_success(tot(ra), tot(va)).mean(axis=1) - seed_success(tot(rb), tot(vb)).mean(axis=1)
     ci = lambda x: tuple(np.percentile(x, [2.5, 97.5]))
     sa = seed_success(ra.sum(axis=(1, 2)), va.sum(axis=(1, 2))).mean(); sb = seed_success(rb.sum(axis=(1, 2)), vb.sum(axis=(1, 2))).mean()
@@ -287,17 +295,45 @@ def section_bits_sampled(md, rng):
     md.append("")
 
 
+def section_few_bit_check(md):
+    """Few-bit training optimises on parameter levels up to +-10, while the evaluated circuit clips recurrent couplings to
+    ctrl.w_range (+-5). A run whose trained levels include a recurrent coupling outside that range was evaluated with a
+    value that is not on its b-bit grid; such runs are listed here so their rows are not read as b-bit circuits."""
+    md += ["### Check: recurrent levels of the few-bit trained circuits against the coupling range", "",
+           "`analog` (the trained levels) against `effective` (what the rollout used) in each run's `params.npz`, for the recurrent couplings.", "",
+           "| sweep | runs | runs with a recurrent level outside the range | which |", "|---|---|---|---|"]
+    for sweep in ("ledge_E4_train", "bump_E4_train"):
+        d = Path("runs") / sweep
+        runs = sorted(r for r in d.glob("*") if (r / "DONE").exists()) if d.is_dir() else []
+        if not runs:
+            md.append(f"| `{sweep}` | not run | | |")
+            continue
+        bad = []
+        for r in runs:
+            z = np.load(r / "params.npz", allow_pickle=True)
+            if "effective" not in z.files:
+                continue
+            names = [str(n) for n in z["names"]]
+            off = [f"{n} {a:+.2f} → {e:+.2f}" for n, a, e in zip(names, z["analog"], z["effective"]) if n.startswith("w[") and abs(a - e) > 1e-9]
+            if off:
+                bad.append(f"{r.name} ({'; '.join(off)})")
+        md.append(f"| `{sweep}` | {len(runs)} | {len(bad)} | {', '.join(bad) if bad else '–'} |")
+    md.append("")
+
+
 def main():
     rng = np.random.default_rng(SEED)
     md = ["# Results of the experiments left open in the WR3 draft", "",
           "Generated by `scripts/final_items.py` from the run directories (item 1, the 50 % mismatch diagnosis, is in `mismatch50.md`). "
           "Success is the per-encounter success under the paper's recovery criterion; falls and crashes are over all 2048 held-out rollouts. "
-          "Δ is the controller minus the hand analog timer on identical (instance, pose) cells, pooled over the seeds of the arm, with a 95 % "
+          "Δ is the controller minus the hand analog timer on identical (instance, pose) cells (falls: mean over the seeds of the arm per cell; "
+          "recovery: mean over the seeds of the per-seed success, a seed with no valid encounter counting as 0), with a 95 % "
           f"two-way cluster bootstrap interval ({N_BOOT} draws over instances and poses, one fixed generator per comparison). An interval that excludes 0 separates the arm from the hand timer.", ""]
     section_2cm(md, rng)
     section_norec(md, rng)
     section_minimal(md, rng)
     section_bits_sampled(md, rng)
+    section_few_bit_check(md)
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT, f"({len(md)} lines)")
 

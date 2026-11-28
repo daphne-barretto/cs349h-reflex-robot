@@ -154,7 +154,17 @@ def main():
         if rh:
             fh, lh, nh = factors_of(rh[0][1]); cnt_h = f"{int(flip_flags(fh, lh, nh)[0].sum())} of {fh.shape[0]}"
         md.append(f"| {sig:g} | {100 * p1:.2f} % | {100 * (1 - (1 - p1) ** 18):.1f} % | {100 * (1 - (1 - p1) ** 21):.1f} % | {cnt_t} | {cnt_h} |")
-    md += ["", "The hand timer has fewer flips because nine of its eighteen couplings are zero (a zero coupling cannot change sign).", ""]
+    rt = find("runs/ledge_C2", "T1", {"eval_hw.mismatch_rstd": 0.5}); rh = find("runs/ledge_C", "A1", {"eval_hw.mismatch_rstd": 0.5})
+    if rt and rh:
+        def live(run):
+            _, lab, nom_ = factors_of(run)
+            coup = [abs(v) > 1e-9 for l, v in zip(lab, nom_) if l.startswith(("g[", "w["))]
+            n_gain = sum(l.startswith("gain[") for l in lab)
+            return sum(coup), len(coup), sum(coup) + n_gain
+        ht, tt = live(rh[0][1]), live(rt[0][1])
+        md += ["", f"A factor on a zero coupling cannot change anything, and a flip is counted only on a non-zero quantity. The hand timer has "
+                   f"{ht[0]} non-zero couplings of {ht[1]} ({ht[2]} quantities that can flip with its cell gains), the trained circuit "
+                   f"{tt[0]} of {tt[1]} ({tt[2]}); this is why fewer instances have a flip for the hand timer.", ""]
 
     # which entries flipped on the held-out instances (trained circuit, seed of the first run)
     anyf, gainf, strongf, neg = flip_flags(f, labels, nom)
@@ -238,7 +248,7 @@ def main():
     # ------------------------------------------------------------------ (b) 2 x 2
     md += ["## (b) Training and evaluating with positive factors (|f|), 50 % mismatch", "",
            "Success is the per-encounter success, falls are over all 2048 rollouts; per seed in seed order. Δ falls against the hand timer on the "
-           "same instances (paired, two-way cluster bootstrap, pooled over seeds as in `paired_stats.py`).", "",
+           "same instances (paired: mean over the seeds per (instance, pose) cell, two-way cluster bootstrap over the 32 instances and 64 poses, as in `paired_stats.py`).", "",
            "| circuit | trained with | evaluated on | seeds | success per seed | falls % per seed | mean falls % | hand timer falls % | Δ falls vs hand timer, points (95 % CI) |",
            "|---|---|---|---|---|---|---|---|---|"]
     hand_std = hand[0][1] if hand else None
@@ -263,8 +273,8 @@ def main():
         hf, dtxt = "–", "–"
         if hrun is not None:
             h = ps.load(hrun); hf = fmt(100 * h["fell"].mean())
-            # pooled paired difference: stack seeds as extra pose blocks so instances stay the cluster
-            d = np.concatenate([a["fell"] - h["fell"] for a in A], axis=1)
+            # the arm's mean over seeds per (instance, pose) cell minus the hand timer, two-way bootstrap of the 32 x 64 grid
+            d = np.mean([a["fell"] for a in A], axis=0) - h["fell"]
             n_i, n_p = d.shape
             rr = rng_for(f"pair|{name}|{tr}|{ev}")
             boot = [d[np.ix_(rr.integers(0, n_i, n_i), rr.integers(0, n_p, n_p))].mean() for _ in range(N_BOOT)]

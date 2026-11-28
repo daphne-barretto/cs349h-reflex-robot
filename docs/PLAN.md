@@ -2023,12 +2023,11 @@ differs from that in 3 of 89 cells.
 
 ## Experiments left open in the WR3 draft (Nov 27 onward)
 
-The run directories of Nov 14 were lost with the machine (they are not in
-git). The environment was rebuilt from `scripts/setup_env.sh` and the
-sweeps are being regenerated from the committed configs; every value
-checked so far is identical to the committed tables (ledge at 5 %, 20 of
-20 per-seed values; three-cell circuit in the six mismatch cells, 30 of
-30; curriculum to 50 %, 15 of 15).
+Run directories are not kept in git. The sweeps are regenerated from
+the committed configs in a fresh environment (`scripts/setup_env.sh`);
+every value checked so far is identical to the committed tables (ledge
+at 5 %, 20 of 20 per-seed values; three-cell circuit in the six mismatch
+cells, 30 of 30; curriculum to 50 %, 15 of 15).
 
 **The mismatch model has 18 factors per three-cell instance, not 21
 (Nov 27).** Read back from the compiled circuit (`reflexbot.mismatch`,
@@ -2057,7 +2056,7 @@ redone.)
 and on 32.5 % on the others (mean over five seeds; every per-seed
 interval of the difference includes 0), and only 33 % of its falls are
 on flipped instances: at test time the flips do not explain its falls,
-because it has no reflex anywhere (success 0.00 in both groups).
+because it has no reflex anywhere (success at most 0.01 in both groups).
 Circuits that do have the reflex show the split: hand analog timer
 42.9 % against 12.2 % (Δ +30.7 points, −6.5 to +68.2; 7 of 32 instances
 flipped, half of its falls); curriculum circuits (5 → 30 → 50 %) T1
@@ -2071,12 +2070,13 @@ quarter.
 *(b) Training with positive factors.* From a random start, two-stage,
 five seeds, held-out: falls drop from 28.6–40.9 % (mean 34.4 %) to
 12.3–14.3 % (mean 13.5 %), the hand timer's level on the same instances
-(13.0 %; paired difference +0.5 points, −8.9 to +10.4). Evaluating the
+(13.0 %; paired difference +0.5 points, −9.3 to +10.2). Evaluating the
 standard-trained circuits on positive instances changes nothing (34.8 %),
 and evaluating the positive-trained ones on standard instances little
 (14.0 %): the flips act in training, not at test time. What training
 learned: with standard factors a weak coupling of the wrong sign (+2.8
-to +4.3), negative biases, a creep at 0.06–0.13 m/s and no reversal
+to +4.3), negative motor biases (nine of ten), a creep at 0.06–0.13 m/s
+and no reversal
 (first-encounter falls 0.69–0.88); with positive factors a reversal
 coupling of −6.8 to −10.0, 3.6–9.9 cm of reversal and first-encounter
 falls of 0.14–0.20. Reading: on an instance with a flipped gain or
@@ -2091,9 +2091,12 @@ its last stage: three cells 0.27–0.58 success and 11.5–15.1 % falls
 (standard), 0.37–0.56 and 6.7–14.7 % (positive last stage); two cells
 0.16–0.70 and 8.9–12.5 %, 0.58–0.70 and 8.9–9.5 %.
 *Against the hand timer at 50 %, standard factors, paired:* trained in
-the cell +15.5 points of falls (−0.2 to +30.1): the 34 % against 19 % of
+the cell +15.5 points of falls (−0.4 to +30.2): the 34 % against 19 % of
 the draft is not separated at the 95 % level. Curriculum, three cells
-−5.2 (−13.3 to +1.7); two cells −8.4 (−18.8 to +1.6).
+−5.2 (−13.1 to +1.7); two cells −8.4 (−18.8 to +1.4). (Intervals: seed
+mean per cell, two-way bootstrap of the 32 × 64 grid; a first version
+resampled the pose columns of each seed separately and differed by up to
+0.4 points.)
 
 **Tuned hand timer: on the ledge a retuned timer has no fall through
 30 % and matches the trained circuits; on the bump task training keeps
@@ -2103,13 +2106,16 @@ its advantage at 20 and 30 % (`scripts/tune_hand.py` →
 once from twelve settings. Here its constants are searched per mismatch
 level (5, 10, 20, 30 %) on the 16 × 16 validation sets only: latch
 self-coupling w_hh ∈ {0.3, 0.45, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95}, latch
-input gain G ∈ {4, 8}, reversal gains A ∈ {3, 5, 7} and B ∈ {0, 0.2, 0.4,
+input gain G ∈ {4, 8}, reversal gains A ∈ {3, 5} and B ∈ {0, 0.2, 0.4,
 0.8, 1.3, 2}, stop gain g0 ∈ {6, 10}, latch bias z_h ∈ {−0.5, 0, 0.5}:
-1728 settings per level and task. Two earlier grids (648, then 1152
-settings) had their optimum on the lower edge of w_hh and then of B and
-were extended; B = 0 is the bound of a reversal gain (the left wheel
-only stops while the right one reverses, a pivot instead of a straight
-back-up). Selection rule per level: validation success rounded to
+1152 settings per level and task. (The grid first listed A = 7 as well;
+the circuit clips recurrent couplings to ±5, so those rows were the
+A = 5 circuits again, identical in every column, and were removed; no
+selection changed.) Two earlier grids had their optimum on the lower
+edge of w_hh and then of B and were extended before any held-out
+evaluation; B = 0 is the bound of a reversal gain (the left wheel only
+stops while the right one reverses, a pivot instead of a straight
+back-up), and A = 5 the largest reversal gain the circuit holds. Selection rule per level: validation success rounded to
 0.005, then fewer falls, then closest to B1. A second selection takes
 one setting for every level (highest worst-level validation success).
 Each selected setting was evaluated once on the held-out set.
@@ -2168,6 +2174,28 @@ in the cell minus tuned: falls +0.91 points (+0.10 to +1.75), recovery
 −0.278 (−0.328 to −0.228); adapted three cells +0.36 (−0.35 to +0.98)
 and −0.018 (−0.060 to +0.027); adapted two cells +0.63 (−0.62 to +1.97)
 and +0.027 (−0.023 to +0.076).
+
+**State on Nov 28 and what is left.** Finished and committed: the 50 %
+diagnosis (above), the tuned hand timer, the 30 % power check, the
+solver-step convergence check (no value of a reported controller moves
+by more than 0.0020 in success at 6.25 or 3.125 ms; the sampled
+controller B4 does not change at all; one first-stage intermediate on
+ideal hardware moves by 0.0204, one of its 49 distinct encounters;
+`docs/results/b4_period.md`). Tables with paired intervals exist for the
+2 cm bump curriculum, the no-recurrence circuits at 10–30 % and the
+minimal circuits (`docs/results/final_items.md`, sections 2–4); their
+entries here and in the manifest are still to be written. In progress:
+the B4 sampling-period sweep at a 3.125 ms solver step (`ledge_P1` →
+`ledge_P2`), the regeneration of every sweep (needed for the criterion
+re-scoring of all comparisons, `docs/results/criterion_sensitivity.md`
+and `paired_all.md`, which list what they still wait for), the
+three-seed arms extended to five seeds, bits and sampling on the bump
+task, and the end-to-end run of `scripts/reproduce.py`. Open checks: the
+few-bit trained circuits are trained on levels up to ±10 and evaluated
+with recurrent couplings clipped to ±5, so each such run has to be
+checked for a recurrent level outside ±5 (compare `analog` and
+`effective` in its `params.npz`) before its row is used; the manifest
+row of the 50 % experiment still lists three seeds for T0p.
 
 ## WR3 work (Nov 6)
 

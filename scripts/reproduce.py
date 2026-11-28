@@ -3,6 +3,8 @@
     python scripts/reproduce.py                    # from the checkpoints: no training
     python scripts/reproduce.py --retrain          # train every sweep again instead of restoring it
     python scripts/reproduce.py --only reports     # tables and figures from the runs already under runs/
+                                                   # (stages: sweeps, reevals, reports; the criterion re-scoring and
+                                                   #  the hand-timer grid belong to reevals and sweeps)
     python scripts/reproduce.py --list             # print the pipeline and exit
     python scripts/reproduce.py --check            # compare the generated files with the committed versions
 
@@ -12,8 +14,9 @@ every re-evaluation (scripts/reeval.py) with its overrides, and every report scr
 Default mode. The trained parameters of every run are kept in checkpoints/ (scripts/checkpoints.py). They are
 unpacked into runs/, each run is evaluated again from its own parameters under its own config (no training,
 `scripts/sweep.py run --restore`), and its headline numbers are compared with the ones stored in the checkpoint
-(tolerance 1e-6; a deviation writes a MISMATCH file in the run directory and is listed at the end). A run that has
-no checkpoint is not trained unless --train-missing is given. Then the re-evaluations run, then the report scripts.
+(tolerance 1e-6; a deviation writes a MISMATCH file in the run directory and is listed at the end; this includes the
+runs without parameters, the hand and digital baselines, which are simply run again). A run that has no checkpoint
+is not trained unless --train-missing is given. A step whose workers fail stops the pipeline (--keep-going to go on). Then the re-evaluations run, then the report scripts.
 
 --retrain trains every sweep from its definition instead (same seeds, same batches); nothing is unpacked.
 Finished runs and re-evaluations are skipped in both modes, so an interrupted pipeline continues where it stopped.
@@ -34,10 +37,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import checkpoints  # noqa: E402
 
-from reflexbot.sweep import expand  # noqa: E402
+from reflexbot.sweep import expand, trains  # noqa: E402
 
 FROZEN = Path("configs/paper.json")
-KINDS = {"sweep": "sweeps", "reeval": "reevals", "run": "reevals", "report": "reports"}
+KINDS = ("sweep", "reeval", "run", "report")
+STAGES = ("sweeps", "reevals", "reports")      # every step names its stage in configs/paper.json
 
 
 def kind(step) -> str:
@@ -50,7 +54,8 @@ def describe(step) -> str:
         return f"sweep   {step['sweep']}"
     if k == "reeval":
         r = step["reeval"]
-        extra = (f" variants {r['variants']}" if r.get("variants") else "") + (f" where {','.join(r['where'])}" if r.get("where") else "")
+        extra = ((f" variants {r['variants']}" if r.get("variants") else "") + (f" where {','.join(r['where'])}" if r.get("where") else "")
+                 + (" (with few-bit runs)" if r.get("few_bit") else ""))
         return f"reeval  {r['out']} <- {' '.join(Path(s).name for s in r['sources'])} [{' '.join(r['set'])}]{extra}"
     return f"{k:7s} {' '.join(step[k][1:])}"
 
@@ -80,10 +85,7 @@ def missing_checkpoints(sweep_file):
     out = []
     for r in expand(json.loads(Path(sweep_file).read_text())):
         d = Path(r["out"])
-        cfg = r["config"]
-        trains = cfg.train.steps > 0 and (cfg.ctrl.train_bits > 0 or not cfg.params_from or cfg.train.finetune) \
-            and not cfg.method.startswith("digital")
-        if not (d / "DONE").exists() and trains and not ((d / "CHECKPOINT").exists() and (d / "params.npz").exists()):
+        if not (d / "DONE").exists() and trains(r["config"]) and not ((d / "CHECKPOINT").exists() and (d / "params.npz").exists()):
             out.append(str(d))
     return out
 
@@ -110,6 +112,8 @@ def run_step(step, a, log=print) -> bool:
             cmd += ["--variants", r["variants"]]
         for w in r.get("where", []):
             cmd += ["--where", w]
+        if r.get("few_bit"):
+            cmd += ["--few-bit"]
         return call(cmd + r["sources"], log)
     return call([sys.executable] + step[k][1:], log)
 
@@ -121,11 +125,18 @@ def mismatches():
 def check(cfg, log=print) -> int:
     """Generated files that differ from the committed versions."""
     writes = sorted({w for s in cfg["steps"] for w in s.get("writes", []) if not w.startswith("runs/")})
+    absent = [w for w in writes if not Path(w).exists()]
+    tracked = set(subprocess.run(["git", "ls-files", "--"] + writes, capture_output=True, text=True).stdout.split())
+    untracked = [w for w in writes if Path(w).is_file() and w not in tracked]
     out = subprocess.run(["git", "status", "--porcelain", "--"] + writes, capture_output=True, text=True).stdout.splitlines()
     text = [l for l in out if l[3:].endswith((".md", ".tex", ".json"))]
     figs = [l for l in out if l not in text]
     log(f"{len(writes)} generated paths checked against the committed versions")
-    log("tables and selected sweep definitions: " + ("identical" if not text else f"{len(text)} differ"))
+    if absent:
+        log(f"{len(absent)} path(s) have not been generated: " + ", ".join(absent))
+    if untracked:
+        log(f"{len(untracked)} generated file(s) have no committed version to compare with: " + ", ".join(untracked))
+    log("tables and selected sweep definitions: " + ("identical" if not (text or absent) else f"{len(text)} differ, {len(absent)} missing"))
     for l in text:
         log("  " + l)
     if figs:
@@ -137,21 +148,21 @@ def check(cfg, log=print) -> int:
         log(f"{len(bad)} restored run(s) deviate from the numbers stored with their checkpoints:")
         for b in bad:
             log("  " + b)
-    return len(text) + len(bad)
+    return len(text) + len(bad) + len(absent)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--retrain", action="store_true", help="train every sweep from its definition instead of restoring checkpoints")
     p.add_argument("--train-missing", action="store_true", help="in the default mode, train runs that have no checkpoint")
-    p.add_argument("--only", choices=sorted(set(KINDS.values())), action="append", help="run only this part of the pipeline (repeatable)")
+    p.add_argument("--only", choices=STAGES, action="append", help="run only this stage of the pipeline (repeatable)")
     p.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     p.add_argument("--list", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--keep-going", action="store_true", help="continue past a failing step")
     a = p.parse_args(argv)
     cfg = json.loads(FROZEN.read_text())
-    steps = [s for s in cfg["steps"] if not a.only or KINDS[kind(s)] in a.only]
+    steps = [s for s in cfg["steps"] if not a.only or s["stage"] in a.only]
     if a.list:
         for i, s in enumerate(steps):
             print(f"{i + 1:3d}  {describe(s)}")

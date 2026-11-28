@@ -7,7 +7,9 @@ Every finished run of the source sweep directories is evaluated again with its
 own parameters (params.npz) and its own config plus the --set overrides; no
 parameter is changed. The new runs are named <source sweep>__<run> under --out,
 so they can be joined with the source runs, and the directory gets the usual
-runs.csv / summary.csv. Finished re-evaluations are skipped.
+runs.csv / summary.csv. Finished re-evaluations are skipped. Runs trained with
+few-bit parameters are left out unless --few-bit is given. The exit code is 1
+when a worker failed.
 """
 
 import argparse
@@ -24,7 +26,7 @@ from reflexbot.sweep import summarize
 WITH_PARAMS = ("analog", "mlp", "sampled")
 
 
-def build_jobs(sources, out_dir, overrides, variants=None, where=None):
+def build_jobs(sources, out_dir, overrides, variants=None, where=None, few_bit=False, skipped=None):
     jobs = []
     for src in map(Path, sources):
         for run in sorted(p for p in src.iterdir() if (p / "DONE").exists() and (p / "config.json").exists()):
@@ -36,10 +38,14 @@ def build_jobs(sources, out_dir, overrides, variants=None, where=None):
             flat = cfg.to_dict()
             if where and not all(_get(flat, k) == _parse(v) for k, v in where):
                 continue
-            if cfg.ctrl.train_bits > 0:
-                continue                      # few-bit runs store levels, not a plain parameter vector
             name = f"{src.name}__{run.name}"
             ov = ["train.steps=0", "train.finetune=false", f"name={name}"] + list(overrides)
+            if cfg.ctrl.train_bits > 0:
+                if not few_bit:               # params_from would be read as a warm start for few-bit training
+                    if skipped is not None:
+                        skipped.append(str(run))
+                    continue
+                ov.append("ctrl.train_bits=0")    # the stored levels, evaluated in the plain circuit as the run itself did
             if cfg.method in WITH_PARAMS:
                 ov.append(f"params_from={run / 'params.npz'}")
             new = cfg.with_overrides(ov)
@@ -69,12 +75,17 @@ def main(argv=None):
     p.add_argument("--variants", default=None, help="comma-separated variant names to keep")
     p.add_argument("--where", action="append", default=[], help="keep only runs whose config has a.b=value (repeatable)")
     p.add_argument("--jobs", type=int, default=3)
+    p.add_argument("--few-bit", action="store_true",
+                   help="also re-evaluate runs trained with ctrl.train_bits > 0, from their stored parameter levels")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args(argv)
     where = [w.split("=", 1) for w in a.where]
-    jobs = build_jobs(a.sources, a.out, a.set, a.variants.split(",") if a.variants else None, where)
+    skipped = []
+    jobs = build_jobs(a.sources, a.out, a.set, a.variants.split(",") if a.variants else None, where, a.few_bit, skipped)
     todo = [j for j in jobs if not (Path(j["out"]) / "DONE").exists()]
     print(f"{len(jobs)} re-evaluations ({len(todo)} to do) -> {a.out}")
+    if skipped:
+        print(f"{len(skipped)} few-bit run(s) not re-evaluated (pass --few-bit to include them), e.g. {skipped[0]}")
     if a.dry_run:
         for j in todo:
             print("  ", j["out"])
@@ -103,6 +114,8 @@ def main(argv=None):
             logf.close()
     print(f"{failed} worker(s) failed" + (f" (see {out}/worker*.log)" if failed else ""))
     summarize(out)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

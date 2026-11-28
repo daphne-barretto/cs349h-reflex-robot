@@ -77,7 +77,7 @@ def estimate(run) -> float:
         return 3.0
     sde_train = cfg.train_hw.noise_std > 0
     sde_eval = cfg.eval_hw.noise_std > 0
-    steps = 0 if (run.get("restore") or (cfg.params_from and not cfg.train.finetune)) else cfg.train.steps
+    steps = 0 if (run.get("restore") or not trains(cfg)) else cfg.train.steps
     return (steps * (COST["step_sde"] if sde_train else COST["step_ode"])
             + (COST["eval_sde"] if sde_eval else COST["eval_ode"]) * (1 if steps == 0 else 2))
 
@@ -98,20 +98,36 @@ def plan_groups(runs, jobs):
     return [w for w in workers if w], loads
 
 
+def trains(cfg) -> bool:
+    """Whether run_experiment takes gradient steps for this config (its own condition, experiment.py)."""
+    if cfg.method.startswith("digital") or cfg.train.steps <= 0:
+        return False
+    if cfg.method == "analog" and cfg.ctrl.train_bits > 0:
+        return True
+    return not cfg.params_from or cfg.train.finetune
+
+
 def mark_restorable(todo, log=print):
-    """Flag the unfinished runs that have parameters unpacked from a checkpoint bundle (CHECKPOINT marker,
-    scripts/checkpoints.py): they are evaluated from those parameters instead of being trained. The config stored
-    with the checkpoint must be the one the sweep file expands to."""
+    """Flag the unfinished runs that were unpacked from a checkpoint bundle (CHECKPOINT marker, scripts/checkpoints.py):
+    they are evaluated from their saved parameters instead of being trained (runs without parameters, the digital
+    baselines, are simply run), and their headline numbers are checked against the stored ones. The config stored
+    in the marker must be the one the sweep file expands to."""
     n = 0
     for r in todo:
         out = Path(r["out"])
-        if not ((out / "CHECKPOINT").exists() and (out / "params.npz").exists() and (out / "config.json").exists()):
+        if not (out / "CHECKPOINT").exists():
             continue
-        saved = RunConfig.from_dict(json.loads((out / "config.json").read_text())).to_dict()
-        if saved != r["config"].to_dict():
-            diff = sorted(k for k in saved if saved[k] != r["config"].to_dict().get(k))
+        marker = json.loads((out / "CHECKPOINT").read_text())
+        saved = RunConfig.from_dict(marker["config"]).to_dict()
+        now = r["config"].to_dict()
+        if saved != now:
+            diff = sorted(k for k in saved if saved[k] != now.get(k))
             raise ValueError(f"{out}: the checkpoint config differs from the sweep definition in {diff}")
-        r["restore"] = True
+        if (out / "params.npz").exists():
+            r["restore"] = True
+        elif trains(r["config"]):
+            raise ValueError(f"{out}: the checkpoint has no parameters for a run that trains")
+        r["check"] = True
         n += 1
     return n
 
@@ -123,7 +139,7 @@ def run_sweep(sweep_path, jobs=None, dry_run=False, log=print, restore=False):
     if restore:
         n = mark_restorable(todo)
         log(f"{n} of {len(todo)} unfinished runs are restored from checkpoints (evaluation only)"
-            + (f"; {sum(1 for r in todo if not r.get('restore') and r['config'].train.steps > 0)} are trained" if n < len(todo) else ""))
+            + (f"; {sum(1 for r in todo if not r.get('check') and trains(r['config']))} are trained" if n < len(todo) else ""))
     jobs = jobs or min(4, os.cpu_count() or 1)
     groups, loads = plan_groups(todo, jobs)
     serial = sum(map(estimate, todo)) + COST["compile"] * 2 * len({r["cell"] for r in todo})
@@ -142,7 +158,8 @@ def run_sweep(sweep_path, jobs=None, dry_run=False, log=print, restore=False):
         for i, grp in enumerate(groups):
             gpath = Path(td) / f"group{i}.json"
             gpath.write_text(json.dumps([{"name": r["name"], "variant": r["variant"], "out": r["out"],
-                                          "config": r["config"].to_dict(), "restore": bool(r.get("restore"))} for r in grp]))
+                                          "config": r["config"].to_dict(), "restore": bool(r.get("restore")),
+                                          "check": bool(r.get("check"))} for r in grp]))
             logf = open(out_dir / f"worker{i}.log", "w")
             pre = None
             if hasattr(os, "sched_setaffinity"):
@@ -157,6 +174,8 @@ def run_sweep(sweep_path, jobs=None, dry_run=False, log=print, restore=False):
     log(f"sweep finished in {(time.time() - t0) / 60:.1f} min; {failed} worker(s) failed"
         + (f" (see {out_dir}/worker*.log)" if failed else ""))
     summarize(out_dir, log=log)
+    if failed:
+        raise RuntimeError(f"{failed} worker(s) of {sweep_path} failed (see {out_dir}/worker*.log)")
     return runs
 
 
@@ -202,7 +221,11 @@ def main(argv=None):
     s = sub.add_parser("summarize"); s.add_argument("dir")
     a = p.parse_args(argv)
     if a.cmd == "run":
-        run_sweep(a.sweep, a.jobs, a.dry_run, restore=a.restore)
+        try:
+            run_sweep(a.sweep, a.jobs, a.dry_run, restore=a.restore)
+        except RuntimeError as e:          # failed workers: the summary is written, the exit code says so
+            print(e)
+            sys.exit(1)
     else:
         summarize(a.dir)
 

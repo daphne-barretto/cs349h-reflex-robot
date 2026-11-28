@@ -8,35 +8,37 @@ Each row compares the same circuits at the finer step with their values at 12.5 
 
 | controllers | step (ms) | circuits | largest change of success | largest change of falls (points) | circuits whose success moves by more than 0.01 |
 |---|---|---|---|---|---|
-| trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells) | 6.25 | 75 | 0.0020 | 0.00 | 0 |
-| trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells) | 3.125 | 75 | 0.0204 | 0.00 | 1: ledge_C__T1__rstd0.0__noise0.0__s2 |
+| final trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells) | 6.25 | 45 | 0.0017 | 0.00 | 0 |
+| final trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells) | 3.125 | 45 | 0.0017 | 0.00 | 0 |
+| first-stage circuits of the six mismatch cells (intermediates, not reported anywhere) | 6.25 | 30 | 0.0020 | 0.00 | 0 |
+| first-stage circuits of the six mismatch cells (intermediates, not reported anywhere) | 3.125 | 30 | 0.0204 | 0.00 | 1: ledge_C__T1__rstd0.0__noise0.0__s2 |
 | hand analog timer (six mismatch levels) and digital timer | 6.25 | 7 | 0.0020 | 0.24 | 0 |
 | hand analog timer (six mismatch levels) and digital timer | 3.125 | 7 | 0.0018 | 0.29 | 0 |
 | sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 6.25 | 15 | 0.0000 | 0.00 | 0 |
 | sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 3.125 | 15 | 0.0000 | 0.00 | 0 |
 
-Largest change of any success value at a finer step: 0.0204.
+Largest change of a success value of a reported controller at a finer step: 0.0020. On ideal hardware (0 % mismatch) all 32 instances are identical, so a cell has 49 distinct first encounters and one changed verdict moves its success by 0.0204.
 
 ## B4 against its control period, solver step 3.125 ms (ledge, 5 % mismatch for the circuit, held-out set)
 
-Two stages (300 + 150 steps), five seeds. B4 has no mismatch model: its rollouts are the same on every instance (64 distinct rollouts). Δ = B4 minus the three-cell circuit T1 at the same solver step, 95 % paired cluster bootstrap interval; *matches* = both intervals include 0.
+Two stages (300 + 150 steps), five seeds. B4 has no mismatch model: its rollouts are the same on every instance (64 distinct rollouts). Two comparisons with the three-cell circuit T1 evaluated at the same solver step, both paired on identical (instance, pose) cells with a 95 % two-way cluster bootstrap interval. *All seeds*: the mean over the five B4 seeds against the mean over the five circuit seeds (a seed that lost the reflex counts with its own success). *Selected seed*: the B4 seed chosen on the validation set against the circuit seed chosen on the validation set (rule of `scripts/val_select.py`), i.e. the controllers one would deploy. B4 *matches* when the interval of the fall difference and the interval of the recovery difference both include 0.
 
-| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | Δ falls, points (95 % CI) | Δ recovery (95 % CI) | matches the circuit | validation-selected seed: success (falls %) |
-|---|---|---|---|---|---|---|---|---|---|
-| 3.125 | continuous | not run | | | | | | | |
-| 6.25 | continuous | not run | | | | | | | |
-| 12.5 | continuous | not run | | | | | | | |
-| 25 | continuous | not run | | | | | | | |
-| 50 | continuous | not run | | | | | | | |
-| 100 | continuous | not run | | | | | | | |
-| 3.125 | 8 bit | not run | | | | | | | |
-| 6.25 | 8 bit | not run | | | | | | | |
-| 12.5 | 8 bit | not run | | | | | | | |
-| 25 | 8 bit | not run | | | | | | | |
-| 50 | 8 bit | not run | | | | | | | |
-| 100 | 8 bit | not run | | | | | | | |
+| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | all seeds: Δ falls, points (95 % CI) | all seeds: Δ recovery (95 % CI) | matches | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | matches |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 3.125 | continuous | 5 | 0.92 / 0.96 / 1.00 / 0.00 / 0.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 0.00 / 1.00 / 1.00 | +0.0 (+0.0 to +0.0) | -0.30 (-0.35 to -0.26) | no | validation runs missing | | |
+| 6.25 | continuous | 5 | 0.94 / 0.92 / 0.00 / 0.93 / 0.91 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 1.00 / 0.00 / 0.02 | +0.0 (+0.0 to +0.0) | -0.14 (-0.18 to -0.09) | no | validation runs missing | | |
+| 12.5 | continuous | 5 | 0.95 / – / 0.82 / 0.98 / 0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / – / 0.03 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.20 to -0.08) | no | validation runs missing | | |
+| 25 | continuous | 5 | 0.00 / 0.00 / 0.00 / 0.98 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 1.00 / 1.00 / 0.02 / 0.00 | +0.0 (+0.0 to +0.0) | -0.50 (-0.55 to -0.45) | no | validation runs missing | | |
+| 50 | continuous | 1 | 0.00 | 0.0 | 1.00 | 1 of 5 seeds finished | | | | | |
+| 100 | continuous | not run | | | | | | | | | |
+| 3.125 | 8 bit | 5 | 0.96 / 0.00 / 0.89 / 0.93 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 1.00 / 0.00 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.19 to -0.08) | no | validation runs missing | | |
+| 6.25 | 8 bit | 5 | 0.00 / – / – / 0.96 / 0.87 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / – / – / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.51 (-0.56 to -0.46) | no | validation runs missing | | |
+| 12.5 | 8 bit | 5 | 1.00 / 0.88 / – / 0.00 / 0.93 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / – / 1.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.32 (-0.36 to -0.28) | no | validation runs missing | | |
+| 25 | 8 bit | 4 | 0.00 / 0.96 / 0.93 / 0.00 | 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 0.00 / 0.00 / 1.00 | 4 of 5 seeds finished | | | | | |
+| 50 | 8 bit | not run | | | | | | | | | |
+| 100 | 8 bit | not run | | | | | | | | | |
 
 Reference, three-cell circuit T1 at a 3.125 ms solver step: success 0.90 / 0.87 / 0.90 / 0.87 / 0.86, falls 0.0 / 0.0 / 0.0 / 0.0 / 0.0 %.
 
-Slowest period that matches the circuit (both paired intervals include 0): continuous: none; 8 bit: none.
+The sweep is in progress: 7 of 12 arms have all their seeds; no conclusion yet.
 

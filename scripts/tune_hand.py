@@ -7,12 +7,15 @@
 The fixed hand timer of the paper (B1) was chosen once from twelve settings on ideal hardware and 5 % mismatch. Here
 its constants are searched separately at 5, 10, 20 and 30 % mismatch on the same validation sets the trained circuits
 use for seed selection: latch self-coupling w_hh, latch input gain G, reversal gains A (right motor) and B (left
-motor), stop gain g0 and a bias z_h on the latch cell: 8 x 2 x 3 x 6 x 2 x 3 = 1728 settings per level, against five
-seeds for a trained circuit, so the selection budget favours the hand timer. (A first grid of 648 settings had its
-optimum at the lowest w_hh and B, and a second of 1152 at the lowest B again; the grid was extended downward twice,
-to w_hh 0.3 and to B 0, so that the selected setting is not cut off by the grid.)
+motor), stop gain g0 and a bias z_h on the latch cell: 8 x 2 x 2 x 6 x 2 x 3 = 1152 settings per level, against five
+seeds for a trained circuit, so the selection budget favours the hand timer.
 
-B = 0 is the lower bound of a reversal gain: the left wheel then only stops while the right wheel reverses.
+Bounds of the grid. A = 5 is the largest reversal gain the circuit can hold: recurrent couplings are clipped to
++-5 (ctrl.w_range), so a larger A is the same circuit (an earlier grid listed A = 7, whose rows were identical to
+A = 5 and were removed). B = 0 is the lower bound of a reversal gain: the left wheel then only stops while the right
+wheel reverses. The grid was extended downward twice before any held-out evaluation, to w_hh 0.3 and to B 0, because
+the best setting sat on the lowest w_hh and then on the lowest B; the selected settings still have B = 0 at most
+levels, which is that bound, and A = 3 (the lowest A) at 30 % on the bump task.
 
 Selection rule per level (the trained circuits' rule): highest validation success rounded to the nearest 0.005,
 then the lower validation fall or crash rate, then the setting closest to the fixed design. A second selection asks
@@ -31,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-GRID = {"w_hh": (0.3, 0.45, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95), "G": (4.0, 8.0), "A": (3.0, 5.0, 7.0), "B": (0.0, 0.2, 0.4, 0.8, 1.3, 2.0),
+GRID = {"w_hh": (0.3, 0.45, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95), "G": (4.0, 8.0), "A": (3.0, 5.0), "B": (0.0, 0.2, 0.4, 0.8, 1.3, 2.0),
         "g0": (6.0, 10.0), "z_h": (-0.5, 0.0, 0.5)}
 LEVELS = (0.05, 0.1, 0.2, 0.3)
 FIXED = {"ledge": {"w_hh": 0.8, "G": 8.0, "A": 5.0, "B": 1.3, "g0": 10.0, "z_h": 0.0},
@@ -64,9 +67,9 @@ def grid(tasks):
     for task in tasks:
         for m in LEVELS:
             out = GRID_DIR / f"{task}_{tag(m)}.csv"
-            if out.exists():
-                continue
             cfg = base_cfg(task, m, TASK[task]["val"])
+            if out.exists() and fingerprint_ok(out, cfg):
+                continue
             arena, robot = arena_robot(cfg)
             es = load_set(cfg.eval.eval_set)
             starts, chips, noises = (jnp.asarray(a) for a in es.flatten())
@@ -76,6 +79,8 @@ def grid(tasks):
             for combo in itertools.product(*[GRID[k] for k in keys]):
                 h = replace(cfg.hand, **dict(zip(keys, combo)))
                 p = hand_params_ledge(ctrl.param_names, h, sens_names(cfg))
+                if not np.allclose(np.asarray(ctrl.clip(jnp.asarray(p, dtype=float))), p):
+                    raise ValueError(f"setting {dict(zip(keys, combo))} is outside the circuit's parameter range (it would run clipped)")
                 metrics, _ = ev(with_params(ctrl.model, p), starts, chips, noises)
                 metrics = {k: np.asarray(v).reshape(es.n_inst, es.n_pose) for k, v in metrics.items()}
                 r = summarize_run(metrics, es.n_inst * es.n_pose, "fell")
@@ -83,17 +88,35 @@ def grid(tasks):
                                  wrong_heading=r["encounter_wrong_heading"], quiet_speed=r["quiet_speed_mean"]))
             with open(out, "w", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+            out.with_suffix(".json").write_text(json.dumps(fingerprint(cfg)))
             print(f"{task} {m:.0%}: {len(rows)} settings -> {out}", flush=True)
     print("GRID DONE", flush=True)
 
 
+def fingerprint(cfg):
+    """What a grid file depends on: the grid itself and the run config of its level (task, robot, hardware, set)."""
+    return {"grid": {k: list(v) for k, v in GRID.items()}, "config_hash": cfg.config_hash}
+
+
+def fingerprint_ok(csv_path, cfg):
+    side = csv_path.with_suffix(".json")
+    return side.exists() and json.loads(side.read_text()) == fingerprint(cfg)
+
+
+_GRID_CACHE = {}
+
+
 def read_grid(task, m):
+    """Rows of a finished grid file; a file written for another grid or config is not used."""
+    if (task, m) in _GRID_CACHE:
+        return _GRID_CACHE[(task, m)]
     p = GRID_DIR / f"{task}_{tag(m)}.csv"
-    if not p.exists():
+    if not p.exists() or not fingerprint_ok(p, base_cfg(task, m, TASK[task]["val"])):
         return []
     rows = []
     for r in csv.DictReader(open(p)):
         rows.append({k: (float(v) if v not in ("", "nan") else float("nan")) for k, v in r.items()})
+    _GRID_CACHE[(task, m)] = rows
     return rows
 
 
@@ -148,6 +171,20 @@ def select():
         print(f"wrote configs/sweeps/{task}_Ht.json ({len(variants)} variants)")
 
 
+def held_out(task, variant, setting):
+    """The held-out run of a selected setting, or None when it is missing or was run for other constants."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import final_items as fi
+    run = fi.first(fi.find(f"runs/{task}_Ht", variant))
+    if run is None or setting is None:
+        return None
+    hand = json.loads((Path(run) / "config.json").read_text())["hand"]
+    if any(abs(float(hand[k]) - float(setting[k])) > 1e-9 for k in GRID):
+        print(f"{run}: evaluated for other constants than the current selection; rerun `select` and the held-out sweep")
+        return None
+    return run
+
+
 def report():
     sys.path.insert(0, str(Path(__file__).parent))
     import final_items as fi
@@ -190,14 +227,14 @@ def report():
                "|---|---|---|---|---|---|---|"]
         for m in LEVELS:
             w = {"eval_hw.mismatch_rstd": m}
-            tuned = fi.first(fi.find(f"runs/{task}_Ht", f"A1t_{tag(m)}"))
+            tuned = held_out(task, f"A1t_{tag(m)}", sorted(read_grid(task, m), key=rank_key(task))[0] if read_grid(task, m) else None)
             fixed = fi.first(fi.find(hsw, "A1", {**w, "eval_hw.noise_std": 0.0} if task == "ledge" else w))
             if tuned is None:
                 md.append(f"| {m:.0%} | tuned hand timer | not run | | | | |")
                 continue
             rt = fi.res(tuned)
             md.append(f"| {m:.0%} | tuned hand timer | 1 | {fi.val(rt['encounter_success']):.2f} | {100 * fi.val(rt['failure_rate']):.1f} | reference | reference |")
-            single = fi.first(fi.find(f"runs/{task}_Ht", f"A1u_{tag(m)}"))
+            single = held_out(task, f"A1u_{tag(m)}", one)
             arms = [("hand timer, one tuned setting for every level", [(0, single)] if single else []),
                     ("fixed hand timer (B1)", [(0, fixed)] if fixed else [])]
             five = abs(m - 0.05) < 1e-9

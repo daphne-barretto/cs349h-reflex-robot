@@ -39,15 +39,28 @@ def headline(metrics: dict) -> dict:
 
 
 def pack(sweeps):
+    """Add the finished runs of each sweep directory to its bundle. Runs already in the bundle and not finished under
+    runs/ at the moment are kept, so packing a partly regenerated sweep never drops a run; a run whose restore
+    deviated from its stored numbers (MISMATCH marker) is not packed."""
     ROOT.mkdir(exist_ok=True)
     n_runs = 0
     for sweep in map(Path, sweeps):
         if not sweep.is_dir() or is_reeval(sweep):
             continue
         arrays, index = {}, {}
+        if (ROOT / f"{sweep.name}.json.gz").exists():
+            index = read_index(sweep.name)["runs"]
+            if (ROOT / f"{sweep.name}.npz").exists():
+                old = np.load(ROOT / f"{sweep.name}.npz", allow_pickle=False)
+                arrays = {k: old[k] for k in old.files}
         for run in sorted(p for p in sweep.iterdir() if (p / "DONE").exists() and (p / "config.json").exists()):
+            if (run / "MISMATCH").exists():
+                print(f"not packed (restore deviated from its checkpoint): {run}")
+                continue
             entry = {"config": json.loads((run / "config.json").read_text()),
                      "metrics": headline(json.loads((run / "metrics.json").read_text())), "arrays": []}
+            for k in [k for k in arrays if k.startswith(f"{run.name}::")]:
+                del arrays[k]
             if (run / "params.npz").exists():
                 d = np.load(run / "params.npz", allow_pickle=True)
                 for k in d.files:
@@ -57,7 +70,7 @@ def pack(sweeps):
             index[run.name] = entry
         if not index:
             continue
-        np.savez_compressed(ROOT / f"{sweep.name}.npz", **arrays)
+        np.savez_compressed(ROOT / f"{sweep.name}.npz", **{k: arrays[k] for k in sorted(arrays)})
         text = json.dumps({"sweep": json.loads((sweep / "sweep.json").read_text()), "runs": index}, sort_keys=True)
         with open(ROOT / f"{sweep.name}.json.gz", "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=9, mtime=0, filename="") as fh:
             fh.write(text.encode())          # mtime 0: the same runs always give the same bytes
@@ -76,22 +89,28 @@ def read_index(name):
 
 
 def unpack(names):
+    """Write params.npz, config.json and a CHECKPOINT marker (the stored config and headline numbers) for every run of
+    the bundles that is not finished under runs/. A finished run is left untouched."""
     names = list(names) or bundles()
     for name in names:
         meta = read_index(name)
         arrays = np.load(ROOT / f"{name}.npz", allow_pickle=False) if (ROOT / f"{name}.npz").exists() else None
         sweep = Path("runs") / name
         sweep.mkdir(parents=True, exist_ok=True)
-        (sweep / "sweep.json").write_text(json.dumps(meta["sweep"], indent=2))
+        if not (sweep / "sweep.json").exists():
+            (sweep / "sweep.json").write_text(json.dumps(meta["sweep"], indent=2))
+        n = 0
         for run, entry in meta["runs"].items():
             out = sweep / run
+            if (out / "DONE").exists():
+                continue
             out.mkdir(exist_ok=True)
             (out / "config.json").write_text(json.dumps(entry["config"], indent=2))
             if entry["arrays"]:
                 np.savez(out / "params.npz", **{k: arrays[f"{run}::{k}"] for k in entry["arrays"]})
-            if not (out / "DONE").exists():
-                (out / "CHECKPOINT").write_text(json.dumps(entry["metrics"]))
-        print(f"unpacked {name}: {len(meta['runs'])} runs")
+            (out / "CHECKPOINT").write_text(json.dumps({"config": entry["config"], "metrics": entry["metrics"]}))
+            n += 1
+        print(f"unpacked {name}: {n} of {len(meta['runs'])} runs (the others are finished under runs/)")
 
 
 def main(argv=None):

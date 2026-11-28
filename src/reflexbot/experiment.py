@@ -330,6 +330,7 @@ def _check_restored(out, metrics) -> float:
     out = Path(out)
     marker = out / "CHECKPOINT"
     stored = json.loads(marker.read_text()) if marker.exists() else {}
+    stored = stored.get("metrics", stored)          # the marker holds {"config": ..., "metrics": ...}
     worst, lines = 0.0, []
     for stage in ("initial", "trained"):
         for k, v in (stored.get(stage) or {}).items():
@@ -365,7 +366,7 @@ def main(argv=None):
             print(f"run  {j['out']}")
             try:
                 m = run_experiment(cfg, j["out"], variant=j.get("variant", ""), restore=bool(j.get("restore")))
-                if j.get("restore"):
+                if j.get("restore") or j.get("check"):
                     worst = _check_restored(j["out"], m)
                     if worst > RESTORE_TOL:
                         failed.append(j["out"]); print(f"MISMATCH {j['out']}: largest deviation {worst:.3g}", flush=True)

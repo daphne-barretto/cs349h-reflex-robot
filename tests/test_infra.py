@@ -234,9 +234,9 @@ def test_restore_evaluates_a_run_again_from_its_saved_parameters(tmp_path):
         new.mkdir()
         for f in ("config.json", "params.npz"):
             shutil.copy(tmp_path / name / f, new / f)
-        (new / "CHECKPOINT").write_text(json.dumps({s: {"failure_rate": m["results"][s]["failure_rate"],
-                                                        "collision_rate": m["results"][s]["collision_rate"]}
-                                                    for s in ("initial", "trained")}))
+        (new / "CHECKPOINT").write_text(json.dumps({"config": cfg.to_dict(), "metrics": {
+            s: {"failure_rate": m["results"][s]["failure_rate"], "collision_rate": m["results"][s]["collision_rate"]}
+            for s in ("initial", "trained")}}))
         if name == "f":
             (tmp_path / "a" / "params.npz").rename(tmp_path / "a" / "moved.npz")     # a restore does not read the source run
         r = run_experiment(cfg, new, log=quiet, restore=True)
@@ -250,12 +250,19 @@ def test_restore_evaluates_a_run_again_from_its_saved_parameters(tmp_path):
     todo = [dict(j) for j in jobs]
     for j in todo:
         (Path(j["out"]) / "DONE").unlink()
-    assert mark_restorable(todo) == 3 and all(j["restore"] for j in todo)
+    assert mark_restorable(todo) == 3 and all(j["restore"] and j["check"] for j in todo)
     with pytest.raises(ValueError, match="differs from the sweep definition"):
         mark_restorable([{**jobs[0], "config": a.with_overrides(["train.steps=7"])}])
+    # a run without parameters (digital baseline) is run as usual and still checked against its stored numbers
+    dig = a.with_overrides(["method=digital_turn_away", "name=d"])
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "CHECKPOINT").write_text(json.dumps({"config": dig.to_dict(), "metrics": {}}))
+    dj = [{"name": "d", "variant": "x", "out": str(tmp_path / "d"), "config": dig}]
+    assert mark_restorable(dj) == 1 and dj[0]["check"] and not dj[0].get("restore")
     # the worker checks the restored numbers against the stored ones and reports a mismatch
     wrong = tmp_path / "a_restored"
-    (wrong / "CHECKPOINT").write_text(json.dumps({"trained": {"failure_rate": ma["results"]["trained"]["failure_rate"] + 0.25}}))
+    (wrong / "CHECKPOINT").write_text(json.dumps({"config": a.to_dict(), "metrics": {
+        "trained": {"failure_rate": ma["results"]["trained"]["failure_rate"] + 0.25}}}))
     (tmp_path / "g.json").write_text(json.dumps([{"name": "a", "variant": "x", "out": str(wrong), "config": a.to_dict(),
                                                   "restore": True}]))
     with pytest.raises(SystemExit):

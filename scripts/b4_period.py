@@ -10,7 +10,9 @@ at 3.125, 6.25, 12.5, 25, 50 and 100 ms, with continuous values and with 8-bit c
 (eval.score_points), whatever the save rate. Each arm is compared with the three-cell analog circuit evaluated at
 the same solver step (runs/ledge_conv_dt3): paired difference in falls and in recovery on identical (instance, pose)
 cells (success of an arm = mean over its seeds of the per-seed per-encounter success, a seed with no valid encounter
-counting as 0), two-way cluster bootstrap. B4 "matches" the circuit when both intervals include 0.
+counting as 0), two-way cluster bootstrap; once for all five seeds of both, once for the validation-selected seed of
+each (B4 selected on runs/ledge_P_val, the circuit on runs/ledge_val_5pct). B4 "matches" the circuit when the
+intervals of both differences include 0.
 """
 
 import json
@@ -31,10 +33,12 @@ def convergence(md):
            "Each row compares the same circuits at the finer step with their values at 12.5 ms.", "",
            "| controllers | step (ms) | circuits | largest change of success | largest change of falls (points) | circuits whose success moves by more than 0.01 |",
            "|---|---|---|---|---|---|"]
-    groups = {"trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells)": lambda n: "__T0__" in n or "__T1" in n,
+    stage1 = lambda n: n.startswith("ledge_C__T1__")          # first-stage circuits of the mismatch cells: sources of ledge_C2, not reported
+    groups = {"final trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells)": lambda n: ("__T0__" in n or "__T1" in n) and not stage1(n),
+              "first-stage circuits of the six mismatch cells (intermediates, not reported anywhere)": stage1,
               "hand analog timer (six mismatch levels) and digital timer": lambda n: "__A1__" in n or "__D1__" in n,
               "sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms)": lambda n: "__p12" in n or "__p50" in n}
-    worst = 0.0
+    worst = 0.0                                                # over the reported controllers (the intermediates have their own row)
     for lab, pred in groups.items():
         for step, d in ((6.25, "runs/ledge_conv_dt6"), (3.125, "runs/ledge_conv_dt3")):
             rows = []
@@ -51,7 +55,8 @@ def convergence(md):
             if not rows:
                 md.append(f"| {lab} | {step:g} | not run | | | |")
                 continue
-            worst = max(worst, max(r[0] for r in rows))
+            if pred is not stage1:
+                worst = max(worst, max(r[0] for r in rows))
             moved = [r[2] for r in rows if r[0] > 0.01]
             md.append(f"| {lab} | {step:g} | {len(rows)} | {max(r[0] for r in rows):.4f} | {max(r[1] for r in rows):.2f} | "
                       f"{len(moved)}" + (": " + ", ".join(moved[:6]) if moved else "") + " |")
@@ -62,45 +67,76 @@ def convergence(md):
 def period(md):
     md += ["## B4 against its control period, solver step 3.125 ms (ledge, 5 % mismatch for the circuit, held-out set)", "",
            "Two stages (300 + 150 steps), five seeds. B4 has no mismatch model: its rollouts are the same on every instance (64 distinct rollouts). "
-           "Δ = B4 minus the three-cell circuit T1 at the same solver step, 95 % paired cluster bootstrap interval; *matches* = both intervals include 0.", "",
-           "| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | Δ falls, points (95 % CI) | Δ recovery (95 % CI) | matches the circuit | validation-selected seed: success (falls %) |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+           "Two comparisons with the three-cell circuit T1 evaluated at the same solver step, both paired on identical (instance, pose) cells "
+           "with a 95 % two-way cluster bootstrap interval. *All seeds*: the mean over the five B4 seeds against the mean over the five circuit "
+           "seeds (a seed that lost the reflex counts with its own success). *Selected seed*: the B4 seed chosen on the validation set against "
+           "the circuit seed chosen on the validation set (rule of `scripts/val_select.py`), i.e. the controllers one would deploy. "
+           "B4 *matches* when the interval of the fall difference and the interval of the recovery difference both include 0.", "",
+           "| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | all seeds: Δ falls, points (95 % CI) | "
+           "all seeds: Δ recovery (95 % CI) | matches | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | matches |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     ref = fi.find("runs/ledge_conv_dt3", "T1", None, "ledge_B2")
     if not ref:
-        md += ["| not run | | | | | | | | | |", ""]
+        md += ["| not run | | | | | | | | | | | |", ""]
         return
-    best = {}
+    # the circuit's validation-selected seed (selected at the paper's settings), evaluated at the 3.125 ms step
+    rseed, _ = fi.pick_by_validation("runs/ledge_val_5pct", "ledge_B2", "T1", fi.find("runs/ledge_B2", "T1"))
+    ref_sel = [r for s_, r in ref if s_ == rseed]
+    best = {"all": {}, "sel": {}}
+    ran = set()
+    inc = lambda c: c[0] <= 0 <= c[1]
     for q, qlab in (("q0", "continuous"), ("q8", "8 bit")):
         for tagp, ms in PERIODS:
             runs = fi.find("runs/ledge_P2", f"{tagp}{q}")
             if not runs:
-                md.append(f"| {ms:g} | {qlab} | not run | | | | | | | |")
+                md.append(f"| {ms:g} | {qlab} | not run | | | | | | | | | |")
                 continue
             R = [fi.res(r) for _, r in runs]
-            # B4 seeds against the five circuit seeds on identical (instance, pose) cells
+            row = (f"| {ms:g} | {qlab} | {len(runs)} | {fi.seeds_txt([r['encounter_success'] for r in R])} | "
+                   f"{fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} | {fi.seeds_txt([r['encounter_stalled'] for r in R])} | ")
+            if len(runs) < len(ref):
+                md.append(row + f"{len(runs)} of {len(ref)} seeds finished | | | | | |")
+                continue
+            ran.add(q)
             (df, cf), (dr, cr), _ = fi.arm_difference([fi.ps.load(r) for _, r in runs], [fi.ps.load(r) for _, r in ref], fi.rng_for("b4", tagp, q))
-            match = cf[0] <= 0 <= cf[1] and cr[0] <= 0 <= cr[1]
-            if match:
-                best[q] = ms
+            m_all = inc(cf) and inc(cr)
+            if m_all:
+                best["all"][q] = ms
+            row += f"{df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | {'yes' if m_all else 'no'} | "
             seed, run = fi.pick_by_validation("runs/ledge_P_val", "ledge_P2", f"{tagp}{q}", runs)
-            sel = "–"
-            if run is not None:
-                rr = fi.res(run); sel = f"seed {seed}: {fi.val(rr['encounter_success']):.2f} ({100 * fi.val(rr['failure_rate']):.1f})"
-            md.append(f"| {ms:g} | {qlab} | {len(runs)} | {fi.seeds_txt([r['encounter_success'] for r in R])} | {fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} | "
-                      f"{fi.seeds_txt([r['encounter_stalled'] for r in R])} | {df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | "
-                      f"{dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | {'yes' if match else 'no'} | {sel} |")
+            if run is None or not ref_sel:
+                md.append(row + "validation runs missing | | |")
+                continue
+            rr = fi.res(run)
+            (df2, cf2), (dr2, cr2), _ = fi.arm_difference([fi.ps.load(run)], [fi.ps.load(ref_sel[0])], fi.rng_for("b4sel", tagp, q))
+            m_sel = inc(cf2) and inc(cr2)
+            if m_sel:
+                best["sel"][q] = ms
+            md.append(row + f"seed {seed}: {fi.val(rr['encounter_success']):.2f} ({100 * fi.val(rr['failure_rate']):.1f}) | "
+                            f"{dr2:+.2f} ({cr2[0]:+.2f} to {cr2[1]:+.2f}) | {'yes' if m_sel else 'no'} |")
     R = [fi.res(r) for _, r in ref]
-    md += ["", f"Reference, three-cell circuit T1 at a 3.125 ms solver step: success {fi.seeds_txt([r['encounter_success'] for r in R])}, "
-               f"falls {fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} %.", "",
-           "Slowest period that matches the circuit (both paired intervals include 0): "
-           + "; ".join(f"{'continuous' if q == 'q0' else '8 bit'}: {best[q]:g} ms" if q in best else f"{'continuous' if q == 'q0' else '8 bit'}: none" for q in ("q0", "q8")) + ".", ""]
+    line = (f"Reference, three-cell circuit T1 at a 3.125 ms solver step: success {fi.seeds_txt([r['encounter_success'] for r in R])}, "
+            f"falls {fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} %")
+    if ref_sel:
+        rs = fi.res(ref_sel[0]); line += f"; validation-selected seed {rseed}: {fi.val(rs['encounter_success']):.2f} ({100 * fi.val(rs['failure_rate']):.1f} % falls)"
+    md += ["", line + ".", ""]
+    name = {"q0": "continuous", "q8": "8 bit"}
+    n_done = sum(len(fi.find("runs/ledge_P2", f"{t}{q}")) >= len(ref) for q in name for t, _ in PERIODS)
+    if n_done < 2 * len(PERIODS):
+        md += [f"The sweep is in progress: {n_done} of {2 * len(PERIODS)} arms have all their seeds; no conclusion yet.", ""]
+        return
+    for key, lab in (("all", "all seeds"), ("sel", "selected seed")):
+        md.append(f"Slowest period that matches the circuit, {lab}: "
+                  + "; ".join(f"{name[q]}: " + (f"{best[key][q]:g} ms" if q in best[key] else "no period matches" if q in ran else "not run") for q in ("q0", "q8")) + ".")
+    md.append("")
 
 
 def main():
     md = ["# Solver step and the sampling period of the sampled digital controller (B4)", "",
           "Generated by `scripts/b4_period.py` (docstring: runs and method).", ""]
     worst = convergence(md)
-    md += [f"Largest change of any success value at a finer step: {worst:.4f}.", ""]
+    md += [f"Largest change of a success value of a reported controller at a finer step: {worst:.4f}. On ideal hardware (0 % mismatch) all "
+           "32 instances are identical, so a cell has 49 distinct first encounters and one changed verdict moves its success by 0.0204.", ""]
     period(md)
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT)

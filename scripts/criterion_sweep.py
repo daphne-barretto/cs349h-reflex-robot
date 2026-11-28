@@ -6,17 +6,26 @@ criterion -> docs/results/criterion_sensitivity.md.
 
 No retraining: each finished run's final circuit is rebuilt from its config and parameters, its held-out set is
 simulated once, and the rollouts are judged under each criterion (reflexbot.rescore). The default criterion must
-reproduce the verdicts the run saved; `score` checks this for every run and refuses to cache a run that does not.
+reproduce the verdicts the run saved: `score` checks this when it caches a run, re-scores a run whose saved verdicts
+no longer match its cache entry, and exits non-zero if a run cannot be reproduced; `report` uses a cache entry only
+while it still matches the run.
 
 Criterion variants, one change at a time (default in brackets): resume heading at least 90 / [100] / 110 degrees away
 from the edge; outcome judged within 6 / [8] / 10 s of the onset; a new onset within 1 / [2] / 3 s of resuming undoes
-the recovery; resume = at least 0.10 / [0.15] / 0.20 m/s held for 0.5 s (0.18 m/s is added because 0.20 m/s is the
-cruise target itself). Falls and crashes do not depend on any of these.
+the recovery; resume = at least 0.10 / [0.15] / 0.18 / 0.20 m/s held for 0.5 s. 0.20 m/s is the cruise target itself:
+a controller passes only if it cruises at or above the target, which the hand designs (just below it) never do;
+0.18 m/s is added as an intermediate value. The window also decides which encounters count: an encounter is scored
+only if its window fits in the 12 s rollout, so the 10 s window keeps about half of the encounters (the earliest).
+Falls and crashes do not depend on any of these.
 
 A comparison is "A against B": the success of an arm is the mean over its seeds of the per-seed per-encounter
 success (a seed with no valid encounter counts as 0, as in every table); the difference has a 95 % two-way cluster
-bootstrap interval over the shared instance x pose grid (5000 draws, one fixed generator per comparison). For each comparison the report says whether a variant flips the sign of the default difference or
-moves it in or out of significance (interval excluding 0).
+bootstrap interval over the shared instance x pose grid (10000 draws, one fixed generator per comparison, the same
+draws for every variant of that comparison). A
+comparison is reported only when every seed of both arms (as the sweep definitions list them) is finished and
+scored. For each comparison the report says whether a variant flips the sign of the default difference or moves it
+in or out of significance (interval excluding 0); a verdict whose interval bound is within 0.005 of 0 is marked
+borderline (the bound moves by about that much with the bootstrap draws).
 """
 
 import json
@@ -32,8 +41,9 @@ import final_items as fi  # noqa: E402
 OUT = Path("docs/results/criterion_sensitivity.md")
 OUT_PAIRED = Path("docs/results/paired_all.md")
 CACHE = Path("runs/_rescore")
-N_BOOT = 5000
+N_BOOT = 10000
 SEED = 20261128
+BORDER = 0.005        # an interval bound closer to 0 than this is within the bootstrap's own noise
 
 VARIANTS = {
     "default": {},
@@ -165,25 +175,71 @@ def cache_path(run):
     return CACHE / f"{Path(run).parent.name}__{Path(run).name}.npz"
 
 
+def fresh(run):
+    """True while the cache entry of a run still holds the verdicts the run directory has now."""
+    from reflexbot.rescore import stored
+    c = cache_path(run)
+    if not c.exists():
+        return False
+    if run not in _FRESH:
+        d, st = np.load(c), stored(run)
+        _FRESH[run] = all(f"default/{k}" in d.files and np.array_equal(d[f"default/{k}"].astype(bool), st[k].astype(bool)) for k in st)
+    return _FRESH[run]
+
+
+_FRESH = {}
+
+
 def score(shard=None):
     from reflexbot.rescore import score as rescore, stored, trajectories
     runs = sorted({str(r) for _, _, _, a, b in comparisons() for s in (a, b) for _, r in find(s)})
-    todo = [r for r in runs if not cache_path(r).exists()]
+    todo = [r for r in runs if not fresh(r)]
     if shard:
         i, n = map(int, shard.split("/"))
         todo = [r for k, r in enumerate(todo) if k % n == i]
     CACHE.mkdir(parents=True, exist_ok=True)
     print(f"{len(runs)} circuits, {len(todo)} to score in this shard", flush=True)
+    bad = 0
     for k, run in enumerate(todo):
         trajs, ctx = trajectories(run)
         out = rescore(trajs, ctx, VARIANTS)
         st = stored(run)
         if not all(np.array_equal(out["default"][key].astype(bool), st[key].astype(bool)) for key in st):
             print(f"MISMATCH with the saved verdicts, not cached: {run}", flush=True)
+            cache_path(run).unlink(missing_ok=True)
+            bad += 1
             continue
         np.savez_compressed(cache_path(run), **{f"{v}/{key}": a.astype(np.uint8) for v, res in out.items() for key, a in res.items()})
+        _FRESH[run] = True
         print(f"[{k + 1}/{len(todo)}] {run}", flush=True)
-    print("SCORE DONE", flush=True)
+    print("SCORE DONE" + (f" ({bad} run(s) could not be reproduced)" if bad else ""), flush=True)
+    return bad
+
+
+_EXPECTED = {}
+
+
+def expected(s):
+    """Number of runs the sweep definition lists for an arm (None when the definition is not found)."""
+    from reflexbot.sweep import expand
+    name = s["src"] or Path(s["dir"]).name
+    f = Path("configs/sweeps") / f"{name}.json"
+    if not f.exists():
+        return None
+    if name not in _EXPECTED:
+        _EXPECTED[name] = [(r["variant"], r["config"].to_dict()) for r in expand(json.loads(f.read_text()))]
+    n = 0
+    for variant, cfg in _EXPECTED[name]:
+        if variant != s["variant"]:
+            continue
+        ok = True
+        for k, v in (s["where"] or {}).items():
+            x = cfg
+            for part in k.split("."):
+                x = x[part]
+            ok &= abs(float(x) - v) < 1e-9
+        n += ok
+    return n
 
 
 def load(run, variant):
@@ -192,11 +248,10 @@ def load(run, variant):
             "fell": d["default/fell"].astype(float)}
 
 
-def diff(a_runs, b_runs, variant, label):
-    """(success A, success B, Δ, lo, hi) and the same for falls in points: reflexbot-wide convention of final_items.arm_difference
-    (success of an arm = mean over its seeds of the per-seed per-encounter success, a seed with no valid encounter counting as 0)."""
-    rng = np.random.default_rng([SEED, zlib.crc32(label.encode())])
-    falls, rec, (sa, sb) = fi.arm_difference([load(r, variant) for _, r in a_runs], [load(r, variant) for _, r in b_runs], rng, N_BOOT)
+def diff(a_runs, b_runs, variant, weights):
+    """(success A, success B, Δ, lo, hi) and the same for falls in points, by final_items.arm_difference (success of an
+    arm = mean over its seeds of the per-seed per-encounter success, a seed with no valid encounter counting as 0)."""
+    falls, rec, (sa, sb) = fi.arm_difference([load(r, variant) for _, r in a_runs], [load(r, variant) for _, r in b_runs], weights=weights)
     fa = 100 * np.mean([load(r, variant)["fell"].mean() for _, r in a_runs]); fb = 100 * np.mean([load(r, variant)["fell"].mean() for _, r in b_runs])
     return (sa, sb, rec[0], rec[1][0], rec[1][1]), (fa, fb, falls[0], falls[1][0], falls[1][1])
 
@@ -243,35 +298,47 @@ def report():
     rows, missing = [], []
     for group, label, level, a, b in comparisons():
         A, B = find(a), find(b)
-        A = [(s, r) for s, r in A if cache_path(r).exists()]; B = [(s, r) for s, r in B if cache_path(r).exists()]
-        if not A or not B:
-            missing.append((group, label, level))
+        A = [(s, r) for s, r in A if fresh(r)]; B = [(s, r) for s, r in B if fresh(r)]
+        ea, eb = expected(a), expected(b)
+        if not A or not B or (ea is not None and len(A) != ea) or (eb is not None and len(B) != eb):
+            missing.append((group, label, level, f"{len(A)} of {ea if ea is not None else '?'} and {len(B)} of {eb if eb is not None else '?'} runs scored"))
             continue
-        both = {v: diff(A, B, v, f"{group}|{label}|{level}|{v}") for v in VARIANTS}
+        shape = load(A[0][1], "default")["fell"].shape
+        weights = fi.boot_weights(np.random.default_rng([SEED, zlib.crc32(f"{group}|{label}|{level}".encode())]), *shape, N_BOOT)
+        both = {v: diff(A, B, v, weights) for v in VARIANTS}       # the same draws for every variant of a comparison
         res = {v: both[v][0] for v in VARIANTS}
         res["falls"] = both["default"][1]
         rows.append((group, label, level, len(A), len(B), res))
+    border = lambda r: (0 < r[3] < BORDER) or (-BORDER < r[4] < 0)
     flips, lost, gained = [], [], []
+    per_variant = {v: [0, 0, 0] for v in VARIANTS if v != "default"}
     for group, label, level, na, nb, res in rows:
         d0 = verdict(*res["default"][2:])
-        for v in VARIANTS:
-            if v in ("default", "cruise 0.20 m/s"):
-                continue
+        for v in per_variant:
             dv = verdict(*res[v][2:])
-            s0, sv = np.sign(res["default"][2]), np.sign(res[v][2])
+            item = (group, label, level, v, res["default"], res[v])
             if {d0, dv} == {"A > B", "A < B"}:
-                flips.append((group, label, level, v, res["default"], res[v]))
+                flips.append(item); per_variant[v][0] += 1
             elif d0 != "not separated" and dv == "not separated":
-                lost.append((group, label, level, v, res["default"], res[v]))
+                lost.append(item); per_variant[v][1] += 1
             elif d0 == "not separated" and dv not in ("not separated", "n/a"):
-                gained.append((group, label, level, v, res["default"], res[v]))
-    f = lambda r: f"{r[2]:+.2f} ({r[3]:+.2f} to {r[4]:+.2f})"
+                gained.append(item); per_variant[v][2] += 1
+    # valid encounters per variant over every circuit used, relative to the default
+    used = sorted({r for _, _, _, a, b in comparisons() for sp in (a, b) for _, r in find(sp) if fresh(r)})
+    valid = {v: sum(int(np.load(cache_path(r))[f"{v}/encounter_valid"].sum()) for r in used) for v in VARIANTS}
+    f = lambda r: f"{r[2]:+.2f} ({r[3]:+.2f} to {r[4]:+.2f})" + (" *" if border(r) else "")
+    n_border = sum(border(r0) or border(rv) for *_, r0, rv in flips + lost + gained)
     md += ["## Summary", "",
-           f"{len(rows)} comparisons scored, {len(missing)} waiting for runs. Under the nine non-degenerate variants "
-           "(the 0.20 m/s threshold equals the cruise target: no controller is ever judged to have resumed, every success is 0.00, and it is left out of the counts):", "",
-           f"* comparisons whose verdict reverses (A > B becomes A < B or the reverse): **{len(flips)}**",
+           f"{len(rows)} comparisons scored, {len(missing)} waiting for runs; {len(used)} circuits. Over the nine variants:", "",
+           f"* comparison-variant pairs whose verdict reverses (A > B becomes A < B or the reverse): **{len(flips)}**",
            f"* comparison-variant pairs that lose significance: **{len(lost)}**",
-           f"* comparison-variant pairs that gain significance: **{len(gained)}**", ""]
+           f"* comparison-variant pairs that gain significance: **{len(gained)}**",
+           f"* of these, pairs in which one of the two intervals has a bound within {BORDER} of 0 (marked *; such a verdict is inside the bootstrap's own noise): **{n_border}**", "",
+           "| variant | reversals | lose significance | gain significance | valid encounters, % of default |", "|---|---|---|---|---|"]
+    md += [f"| {v} | {c[0]} | {c[1]} | {c[2]} | {100 * valid[v] / max(valid['default'], 1):.0f} |" for v, c in per_variant.items()]
+    md += ["", "At 0.20 m/s (the cruise target itself) the hand designs score 0.00 because they cruise just below the target, and a trained circuit "
+               "passes only if it cruises at or above it, so that column measures the cruise speed more than the reflex. The 10 s window keeps "
+               "only the encounters whose window fits in the 12 s rollout (the earliest ones).", ""]
     for title, items in (("Reversals", flips), ("Loses significance", lost), ("Gains significance", gained)):
         if not items:
             continue
@@ -297,7 +364,7 @@ def report():
         pa.append("")
     wall_avoidance(pa)
     if missing:
-        pa += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv}" for g, l, lv in missing] + [""]
+        pa += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv} ({why})" for g, l, lv, why in missing] + [""]
     OUT_PAIRED.write_text("\n".join(pa) + "\n")
     md += ["## Every comparison under every variant", "",
            "Cells: success of A / success of B, Δ (95 % CI).", ""]
@@ -310,7 +377,7 @@ def report():
             md.append(f"| {label} | {level} | {na} / {nb} | " + " | ".join(cells) + " |")
         md.append("")
     if missing:
-        md += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv}" for g, l, lv in missing] + [""]
+        md += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv} ({why})" for g, l, lv, why in missing] + [""]
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT, f"({len(rows)} comparisons, {len(missing)} missing; {len(flips)} reversals, {len(lost)} lose, {len(gained)} gain)")
 
@@ -318,6 +385,6 @@ def report():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "report"
     if cmd == "score":
-        score(sys.argv[sys.argv.index("--shard") + 1] if "--shard" in sys.argv else None)
+        sys.exit(1 if score(sys.argv[sys.argv.index("--shard") + 1] if "--shard" in sys.argv else None) else 0)
     else:
         report()

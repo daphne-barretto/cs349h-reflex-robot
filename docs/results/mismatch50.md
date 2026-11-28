@@ -11,7 +11,7 @@ Three-cell circuit: 18 quantities have a mismatch factor (3 cell gains, 6 sensor
 | 0.3 | 0.04 % | 0.8 % | 0.9 % | 0 of 32 | 0 of 32 |
 | 0.5 | 2.28 % | 33.9 % | 38.3 % | 9 of 32 | 7 of 32 |
 
-The hand timer has fewer flips because nine of its eighteen couplings are zero (a zero coupling cannot change sign).
+A factor on a zero coupling cannot change anything, and a flip is counted only on a non-zero quantity. The hand timer has 9 non-zero couplings of 15 (12 quantities that can flip with its cell gains), the trained circuit 15 of 15 (18); this is why fewer instances have a flip for the hand timer.
 
 Flipped quantities on the held-out instances at 50 % (three-cell circuit; the same factors apply to every trained seed):
 
@@ -91,28 +91,28 @@ Falls against the smallest factor on a cell gain or a strong coupling of the ins
 
 ## (b) Training and evaluating with positive factors (|f|), 50 % mismatch
 
-Success is the per-encounter success, falls are over all 2048 rollouts; per seed in seed order. Δ falls against the hand timer on the same instances (paired, two-way cluster bootstrap, pooled over seeds as in `paired_stats.py`).
+Success is the per-encounter success, falls are over all 2048 rollouts; per seed in seed order. Δ falls against the hand timer on the same instances (paired: mean over the seeds per (instance, pose) cell, two-way cluster bootstrap over the 32 instances and 64 poses, as in `paired_stats.py`).
 
 | circuit | trained with | evaluated on | seeds | success per seed | falls % per seed | mean falls % | hand timer falls % | Δ falls vs hand timer, points (95 % CI) |
 |---|---|---|---|---|---|---|---|---|
-| three cells (T1) | standard factors | standard | 5 | 0.00 / 0.00 / 0.00 / 0.01 / 0.00 | 28.6 / 28.8 / 38.9 / 40.9 / 34.7 | 34.4 | 18.9 | +15.5 (-0.2 to +30.1) |
-| three cells (T1) | standard factors | positive | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 28.5 / 29.7 / 40.0 / 41.1 / 34.7 | 34.8 | 13.0 | +21.8 (+8.0 to +34.5) |
-| three cells (T1p) | positive factors | positive | 5 | 0.01 / 0.03 / 0.00 / 0.04 / 0.00 | 14.3 / 13.9 / 13.1 / 14.1 / 12.3 | 13.5 | 13.0 | +0.5 (-8.9 to +10.4) |
-| three cells (T1p) | positive factors | standard | 5 | 0.01 / 0.03 / 0.00 / 0.04 / 0.00 | 14.7 / 13.8 / 13.0 / 15.7 / 12.9 | 14.0 | 18.9 | -4.9 (-15.8 to +5.7) |
-| two cells (T0p) | positive factors | positive | 3 | 0.53 / 0.10 / 0.09 | 11.5 / 10.4 / 8.7 | 10.2 | 13.0 | -2.8 (-13.0 to +6.0) |
-| two cells (T0p) | positive factors | standard | 3 | 0.52 / 0.10 / 0.09 | 14.6 / 12.7 / 11.8 | 13.1 | 18.9 | -5.8 (-16.2 to +3.2) |
-| three cells, curriculum 5 → 30 → 50 % (T1) | standard factors | standard | 5 | 0.58 / 0.42 / 0.55 / 0.27 / 0.55 | 15.1 / 14.9 / 13.2 / 13.6 / 11.5 | 13.7 | 18.9 | -5.2 (-13.3 to +1.7) |
-| three cells, curriculum 5 → 30 → 50 % (T1) | standard factors | positive | 5 | 0.61 / 0.45 / 0.55 / 0.27 / 0.55 | 13.1 / 11.7 / 10.8 / 11.0 / 10.8 | 11.5 | 13.0 | -1.6 (-9.4 to +5.6) |
-| three cells, curriculum (T1cp) | positive factors at 50 % | positive | 5 | 0.45 / 0.54 / 0.37 / 0.56 / 0.42 | 14.7 / 6.7 / 11.7 / 10.4 / 7.0 | 10.1 | 13.0 | -2.9 (-10.8 to +4.2) |
-| three cells, curriculum (T1cp) | positive factors at 50 % | standard | 5 | 0.41 / 0.53 / 0.37 / 0.55 / 0.42 | 16.5 / 12.1 / 14.0 / 12.1 / 7.8 | 12.5 | 18.9 | -6.4 (-14.4 to +0.1) |
-| two cells, curriculum 5 → 30 → 50 % (T0) | standard factors | standard | 5 | 0.67 / 0.67 / 0.70 / 0.16 / 0.27 | 11.3 / 12.5 / 10.4 / 8.9 / 9.2 | 10.5 | 18.9 | -8.4 (-18.8 to +1.6) |
-| two cells, curriculum 5 → 30 → 50 % (T0) | standard factors | positive | 5 | 0.67 / 0.70 / 0.73 / 0.16 / 0.27 | 9.1 / 9.7 / 9.2 / 7.6 / 7.9 | 8.7 | 13.0 | -4.4 (-16.1 to +6.7) |
-| two cells, curriculum (T0cp) | positive factors at 50 % | positive | 5 | 0.67 / 0.67 / 0.60 / 0.58 / 0.70 | 9.5 / 9.0 / 9.2 / 8.9 / 9.0 | 9.1 | 13.0 | -3.9 (-16.1 to +8.0) |
-| two cells, curriculum (T0cp) | positive factors at 50 % | standard | 5 | 0.64 / 0.66 / 0.60 / 0.57 / 0.70 | 10.6 / 10.5 / 10.0 / 10.5 / 10.5 | 10.4 | 18.9 | -8.5 (-19.7 to +2.2) |
-| three cells, trainable τ, curriculum 5 → 30 → 50 % (T1r) | standard factors | standard | 5 | 0.52 / 0.34 / 0.46 / 0.40 / 0.23 | 21.9 / 22.8 / 21.9 / 23.5 / 22.0 | 22.4 | 18.9 | +3.5 (-8.1 to +16.1) |
-| three cells, trainable τ, curriculum 5 → 30 → 50 % (T1r) | standard factors | positive | 5 | 0.56 / 0.32 / 0.47 / 0.40 / 0.23 | 12.8 / 19.7 / 19.1 / 20.8 / 13.2 | 17.1 | 13.0 | +4.1 (-8.7 to +17.4) |
-| three cells, trainable τ, curriculum (T1rcp) | positive factors at 50 % | positive | 5 | 0.52 / 0.05 / 0.48 / 0.53 / 0.46 | 11.3 / 13.1 / 15.3 / 15.1 / 15.0 | 14.0 | 13.0 | +1.0 (-11.8 to +13.8) |
-| three cells, trainable τ, curriculum (T1rcp) | positive factors at 50 % | standard | 5 | 0.45 / 0.05 / 0.47 / 0.51 / 0.43 | 20.4 / 18.9 / 23.3 / 22.3 / 22.1 | 21.4 | 18.9 | +2.5 (-10.0 to +15.5) |
+| three cells (T1) | standard factors | standard | 5 | 0.00 / 0.00 / 0.00 / 0.01 / 0.00 | 28.6 / 28.8 / 38.9 / 40.9 / 34.7 | 34.4 | 18.9 | +15.5 (-0.4 to +30.2) |
+| three cells (T1) | standard factors | positive | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 28.5 / 29.7 / 40.0 / 41.1 / 34.7 | 34.8 | 13.0 | +21.8 (+7.8 to +34.7) |
+| three cells (T1p) | positive factors | positive | 5 | 0.01 / 0.03 / 0.00 / 0.04 / 0.00 | 14.3 / 13.9 / 13.1 / 14.1 / 12.3 | 13.5 | 13.0 | +0.5 (-9.3 to +10.2) |
+| three cells (T1p) | positive factors | standard | 5 | 0.01 / 0.03 / 0.00 / 0.04 / 0.00 | 14.7 / 13.8 / 13.0 / 15.7 / 12.9 | 14.0 | 18.9 | -4.9 (-16.0 to +5.7) |
+| two cells (T0p) | positive factors | positive | 3 | 0.53 / 0.10 / 0.09 | 11.5 / 10.4 / 8.7 | 10.2 | 13.0 | -2.8 (-13.3 to +5.9) |
+| two cells (T0p) | positive factors | standard | 3 | 0.52 / 0.10 / 0.09 | 14.6 / 12.7 / 11.8 | 13.1 | 18.9 | -5.8 (-16.1 to +2.9) |
+| three cells, curriculum 5 → 30 → 50 % (T1) | standard factors | standard | 5 | 0.58 / 0.42 / 0.55 / 0.27 / 0.55 | 15.1 / 14.9 / 13.2 / 13.6 / 11.5 | 13.7 | 18.9 | -5.2 (-13.1 to +1.7) |
+| three cells, curriculum 5 → 30 → 50 % (T1) | standard factors | positive | 5 | 0.61 / 0.45 / 0.55 / 0.27 / 0.55 | 13.1 / 11.7 / 10.8 / 11.0 / 10.8 | 11.5 | 13.0 | -1.6 (-9.5 to +5.6) |
+| three cells, curriculum (T1cp) | positive factors at 50 % | positive | 5 | 0.45 / 0.54 / 0.37 / 0.56 / 0.42 | 14.7 / 6.7 / 11.7 / 10.4 / 7.0 | 10.1 | 13.0 | -2.9 (-11.1 to +4.1) |
+| three cells, curriculum (T1cp) | positive factors at 50 % | standard | 5 | 0.41 / 0.53 / 0.37 / 0.55 / 0.42 | 16.5 / 12.1 / 14.0 / 12.1 / 7.8 | 12.5 | 18.9 | -6.4 (-14.4 to +0.2) |
+| two cells, curriculum 5 → 30 → 50 % (T0) | standard factors | standard | 5 | 0.67 / 0.67 / 0.70 / 0.16 / 0.27 | 11.3 / 12.5 / 10.4 / 8.9 / 9.2 | 10.5 | 18.9 | -8.4 (-18.8 to +1.4) |
+| two cells, curriculum 5 → 30 → 50 % (T0) | standard factors | positive | 5 | 0.67 / 0.70 / 0.73 / 0.16 / 0.27 | 9.1 / 9.7 / 9.2 / 7.6 / 7.9 | 8.7 | 13.0 | -4.4 (-15.7 to +7.3) |
+| two cells, curriculum (T0cp) | positive factors at 50 % | positive | 5 | 0.67 / 0.67 / 0.60 / 0.58 / 0.70 | 9.5 / 9.0 / 9.2 / 8.9 / 9.0 | 9.1 | 13.0 | -3.9 (-16.3 to +8.1) |
+| two cells, curriculum (T0cp) | positive factors at 50 % | standard | 5 | 0.64 / 0.66 / 0.60 / 0.57 / 0.70 | 10.6 / 10.5 / 10.0 / 10.5 / 10.5 | 10.4 | 18.9 | -8.5 (-19.8 to +2.4) |
+| three cells, trainable τ, curriculum 5 → 30 → 50 % (T1r) | standard factors | standard | 5 | 0.52 / 0.34 / 0.46 / 0.40 / 0.23 | 21.9 / 22.8 / 21.9 / 23.5 / 22.0 | 22.4 | 18.9 | +3.5 (-8.5 to +16.3) |
+| three cells, trainable τ, curriculum 5 → 30 → 50 % (T1r) | standard factors | positive | 5 | 0.56 / 0.32 / 0.47 / 0.40 / 0.23 | 12.8 / 19.7 / 19.1 / 20.8 / 13.2 | 17.1 | 13.0 | +4.1 (-8.9 to +17.5) |
+| three cells, trainable τ, curriculum (T1rcp) | positive factors at 50 % | positive | 5 | 0.52 / 0.05 / 0.48 / 0.53 / 0.46 | 11.3 / 13.1 / 15.3 / 15.1 / 15.0 | 14.0 | 13.0 | +1.0 (-11.5 to +13.8) |
+| three cells, trainable τ, curriculum (T1rcp) | positive factors at 50 % | standard | 5 | 0.45 / 0.05 / 0.47 / 0.51 / 0.43 | 20.4 / 18.9 / 23.3 / 22.3 / 22.1 | 21.4 | 18.9 | +2.5 (-10.3 to +15.9) |
 
 What training produced in the 50 % cell (three cells, per seed): the strongest sensor coupling into a motor cell, the motor biases, and the behaviour on the instances it was trained for.
 

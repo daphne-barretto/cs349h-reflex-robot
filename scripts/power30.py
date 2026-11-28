@@ -5,7 +5,8 @@ paired interval for the fall-rate difference against the hand timer includes 0 t
 instances (seed range used nowhere else: not in training, validation or ledge_v1) on the same 64 held-out poses.
 The saved circuits are re-evaluated on it without retraining (scripts/reeval.py --set eval.eval_set=ledge_power_v1
 -> runs/ledge_power30) and compared with the hand analog timer on identical (instance, pose) cells: two-way cluster
-bootstrap over instances and poses, per seed and pooled over seeds.
+bootstrap over instances and poses, per seed and for the arm (falls: mean over seeds per cell; recovery: mean over
+seeds of the per-seed per-encounter success, as in scripts/final_items.py).
 """
 
 import sys
