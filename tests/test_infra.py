@@ -426,3 +426,23 @@ def test_hardware_positive_flag_reaches_the_controller_and_the_cache_key():
     assert cfg.eval_hw.positive and not cfg.train_hw.positive
     assert build_analog(cfg, cfg.eval_hw).nominal_model is not None and build_analog(cfg, cfg.train_hw).nominal_model is None
     assert _cache_key(cfg, cfg.eval_hw, "eval") != _cache_key(cfg, HardwareCfg(mismatch_rstd=0.5), "eval")
+
+
+def test_score_points_judges_on_a_common_time_grid():
+    """A rollout saved four times more finely and judged on 61 points gives the metrics of the 61-point rollout."""
+    from reflexbot.methods import metrics_fn
+    cfg = RunConfig()
+    ctrl = build_analog(cfg, cfg.eval_hw)
+    arena, robot = Arena(), RobotParams()
+    p = hand_params(ctrl, 2.0)
+    s0 = jnp.array([0.5, 0.2, 0.3])
+    coarse = make_rollout(ctrl, arena, robot, SimConfig(duration=6.0, n_save=61))(with_params(ctrl.model, p), s0, 7)
+    fine = make_rollout(ctrl, arena, robot, SimConfig(duration=6.0, n_save=241))(with_params(ctrl.model, p), s0, 7)
+    m_coarse = metrics_fn(cfg)(coarse, arena, robot, cfg.task)
+    m_fine = metrics_fn(cfg.with_overrides(["eval.score_points=61"]))(fine, arena, robot, cfg.task)
+    for k in m_coarse:
+        assert np.allclose(np.asarray(m_coarse[k], dtype=float), np.asarray(m_fine[k], dtype=float), atol=1e-9, equal_nan=True), k
+    with pytest.raises(ValueError):
+        metrics_fn(cfg.with_overrides(["eval.score_points=50"]))(fine, arena, robot, cfg.task)
+    from reflexbot.experiment import _cache_key
+    assert _cache_key(cfg, cfg.eval_hw, "eval") != _cache_key(cfg.with_overrides(["eval.score_points=61"]), cfg.eval_hw, "eval")

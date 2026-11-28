@@ -1,0 +1,152 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_P2",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "sim.dt": 0.003125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "eval.eval_set": "ledge_v1",
+    "eval.score_points": 241,
+    "method": "sampled",
+    "sampled.hidden": 3,
+    "train.steps": 150,
+    "train.finetune": true,
+    "train.batch_offset": 300,
+    "ledge.w_turn": 20.0
+  },
+  "variants": {
+    "p3q0": {
+      "set": {
+        "sampled.period": 0.003125,
+        "sim.n_save": 3841,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p3q0__s{seed}/params.npz"
+    },
+    "p3q8": {
+      "set": {
+        "sampled.period": 0.003125,
+        "sim.n_save": 3841,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p3q8__s{seed}/params.npz"
+    },
+    "p6q0": {
+      "set": {
+        "sampled.period": 0.00625,
+        "sim.n_save": 1921,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p6q0__s{seed}/params.npz"
+    },
+    "p6q8": {
+      "set": {
+        "sampled.period": 0.00625,
+        "sim.n_save": 1921,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p6q8__s{seed}/params.npz"
+    },
+    "p12q0": {
+      "set": {
+        "sampled.period": 0.0125,
+        "sim.n_save": 961,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p12q0__s{seed}/params.npz"
+    },
+    "p12q8": {
+      "set": {
+        "sampled.period": 0.0125,
+        "sim.n_save": 961,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p12q8__s{seed}/params.npz"
+    },
+    "p25q0": {
+      "set": {
+        "sampled.period": 0.025,
+        "sim.n_save": 481,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p25q0__s{seed}/params.npz"
+    },
+    "p25q8": {
+      "set": {
+        "sampled.period": 0.025,
+        "sim.n_save": 481,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p25q8__s{seed}/params.npz"
+    },
+    "p50q0": {
+      "set": {
+        "sampled.period": 0.05,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p50q0__s{seed}/params.npz"
+    },
+    "p50q8": {
+      "set": {
+        "sampled.period": 0.05,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p50q8__s{seed}/params.npz"
+    },
+    "p100q0": {
+      "set": {
+        "sampled.period": 0.1,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      },
+      "params_from": "runs/ledge_P1/p100q0__s{seed}/params.npz"
+    },
+    "p100q8": {
+      "set": {
+        "sampled.period": 0.1,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      },
+      "params_from": "runs/ledge_P1/p100q8__s{seed}/params.npz"
+    }
+  }
+}

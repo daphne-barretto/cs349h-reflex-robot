@@ -1,0 +1,266 @@
+"""Sensitivity of every comparison to the recovery criterion -> docs/results/criterion_sensitivity.md.
+
+    python scripts/criterion_sweep.py score [--shard i/n]     # re-score every saved circuit once (cached under runs/_rescore/)
+    python scripts/criterion_sweep.py report                  # tables from the cache
+
+No retraining: each finished run's final circuit is rebuilt from its config and parameters, its held-out set is
+simulated once, and the rollouts are judged under each criterion (reflexbot.rescore). The default criterion must
+reproduce the verdicts the run saved; `score` checks this for every run and refuses to cache a run that does not.
+
+Criterion variants, one change at a time (default in brackets): resume heading at least 90 / [100] / 110 degrees away
+from the edge; outcome judged within 6 / [8] / 10 s of the onset; a new onset within 1 / [2] / 3 s of resuming undoes
+the recovery; resume = at least 0.10 / [0.15] / 0.20 m/s held for 0.5 s (0.18 m/s is added because 0.20 m/s is the
+cruise target itself). Falls and crashes do not depend on any of these.
+
+A comparison is "A against B": the difference of the per-encounter success pooled over the seeds of each arm, with a
+95 % two-way cluster bootstrap interval over the shared instance x pose grid (5000 draws, one fixed generator per
+comparison). For each comparison the report says whether a variant flips the sign of the default difference or
+moves it in or out of significance (interval excluding 0).
+"""
+
+import json
+import sys
+import zlib
+from pathlib import Path
+
+import numpy as np
+
+OUT = Path("docs/results/criterion_sensitivity.md")
+CACHE = Path("runs/_rescore")
+N_BOOT = 5000
+SEED = 20261128
+
+VARIANTS = {
+    "default": {},
+    "turn 90°": {"heading_ok_deg": 90.0}, "turn 110°": {"heading_ok_deg": 110.0},
+    "window 6 s": {"episode_window": 6.0}, "window 10 s": {"episode_window": 10.0},
+    "re-encounter 1 s": {"reonset_window": 1.0}, "re-encounter 3 s": {"reonset_window": 3.0},
+    "cruise 0.10 m/s": {"reaction_speed": 0.10}, "cruise 0.18 m/s": {"reaction_speed": 0.18}, "cruise 0.20 m/s": {"reaction_speed": 0.20},
+}
+
+M = lambda r, n=0.0: {"eval_hw.mismatch_rstd": r, "eval_hw.noise_std": n}
+tag = lambda m: f"m{int(round(100 * m))}"
+
+
+def spec(sweep, variant, where=None, src=None):
+    return {"dir": f"runs/{sweep}", "variant": variant, "where": where, "src": src}
+
+
+def comparisons():
+    """[(group, label, level text, arm A spec, arm B spec)] for every comparison of the timed reflexes."""
+    C = []
+    led_hand = lambda m: spec("ledge_C", "A1", M(m))
+    t1 = lambda m: spec("ledge_C2", "T1", M(m))
+    t1r = lambda m: spec("ledge_E6tau2", "T1r") if abs(m - 0.05) < 1e-9 else spec("ledge_E6c2", f"T1r_{tag(m)}")
+    t0 = lambda m: spec("ledge_B2", "T0") if abs(m - 0.05) < 1e-9 else spec("ledge_C5b", "T0", M(m))
+    for m in (0.0, 0.05, 0.1, 0.2, 0.3, 0.5):
+        C.append(("T2 robustness", "three cells trained in cell (T1) vs hand timer", f"{m:.0%}", t1(m), led_hand(m)))
+    for m in (0.1, 0.2, 0.3, 0.5):
+        C.append(("T2 robustness", "trained in cell (T1) vs trained ideally (T1d)", f"{m:.0%}", t1(m), spec("ledge_C4", "T1d", M(m))))
+    for m in (0.05, 0.1, 0.2, 0.3):
+        C.append(("T2 trainable τ", "trainable τ (T1r) vs fixed τ (T1)", f"{m:.0%}", t1r(m), t1(m)))
+        C.append(("T2 trainable τ", "trainable τ (T1r) vs hand timer", f"{m:.0%}", t1r(m), led_hand(m)))
+        C.append(("T2 size", "two cells (T0) vs hand timer", f"{m:.0%}", t0(m), led_hand(m)))
+    C.append(("T2 size", "two cells (T0) vs three cells (T1)", "5%", spec("ledge_B2", "T0"), spec("ledge_B2", "T1")))
+    C.append(("T2 size", "four cells (T2) vs three cells (T1)", "5%", spec("ledge_B2", "T2"), spec("ledge_B2", "T1")))
+    C.append(("T2 size", "six cells (T3) vs three cells (T1)", "5%", spec("ledge_E2n6b", "T3"), spec("ledge_B2", "T1")))
+    C.append(("T2 baselines", "three cells (T1) vs digital timer (D1)", "5%", spec("ledge_B2", "T1"), spec("ledge_C", "D1")))
+    for v, lab in (("p12q0", "12.5 ms"), ("p50q0", "50 ms"), ("p12q8", "12.5 ms, 8 bit")):
+        C.append(("T2 baselines", f"sampled digital B4 ({lab}) vs three cells (T1)", "5%", spec("ledge_B4t2", v), spec("ledge_B2", "T1")))
+    for b in (6, 4, 3, 2):
+        C.append(("T2 bits", f"rounded to {b} bits vs continuous (T1)", "5%", spec("ledge_E4_round", f"b{b}"), spec("ledge_B2", "T1")))
+    for b in (4, 3, 2):
+        C.append(("T2 bits", f"trained at {b} bits vs continuous control", "5%", spec("ledge_E4_train", f"b{b}"), spec("ledge_E4_cont", "b0")))
+    for v in ("T0nr", "T0nr_r"):
+        C.append(("T2 recurrence", f"no recurrence ({v}) vs two cells with recurrence (T0)", "5%", spec("ledge_E6r2", v), spec("ledge_B2", "T0")))
+        C.append(("T2 recurrence", f"no recurrence ({v}) vs hand timer", "5%", spec("ledge_E6r2", v), led_hand(0.05)))
+        for m in (0.1, 0.2, 0.3):
+            C.append(("T2 recurrence", f"no recurrence, random start ({v}) vs hand timer", f"{m:.0%}", spec("ledge_E6rc2", f"{v}_{tag(m)}"), led_hand(m)))
+            C.append(("T2 recurrence", f"no recurrence, adapted ({v}) vs hand timer", f"{m:.0%}", spec("ledge_E6rc3", f"{v}_w_{tag(m)}"), led_hand(m)))
+    for v, rnd in (("T0", t0), ("T1", t1), ("T1r", t1r)):
+        for m in (0.1, 0.2, 0.3):
+            C.append(("T2 warm start", f"5 % circuit adapted in cell ({v}) vs hand timer", f"{m:.0%}", spec("ledge_E6rc4", f"{v}_w_{tag(m)}"), led_hand(m)))
+            C.append(("T2 warm start", f"adapted ({v}) vs random start ({v})", f"{m:.0%}", spec("ledge_E6rc4", f"{v}_w_{tag(m)}"), rnd(m)))
+    for v in ("T0min", "T0min_r"):
+        C.append(("T2 minimal", f"trained bias-free ({v}) vs hand timer", "5%", spec("ledge_E6z2", v), led_hand(0.05)))
+    for v in ("T0nr", "T0nr_r"):
+        C.append(("T2 minimal", f"biases removed ({v}) vs hand timer", "5%", spec("ledge_zeroz", v, None, "ledge_E6r2"), led_hand(0.05)))
+        C.append(("T2 minimal", f"biases removed ({v}) vs with biases ({v})", "5%", spec("ledge_zeroz", v, None, "ledge_E6r2"), spec("ledge_E6r2", v)))
+    for m in (0.0, 0.05, 0.3):
+        for n in (0.2, 0.5):
+            C.append(("T2 noise", "trained in noise (T1n) vs hand timer", f"{m:.0%}, noise {n}", spec("ledge_C2", "T1n", M(m, n)), spec("ledge_C", "A1n", M(m, n))))
+            C.append(("T2 noise", "trained in noise (T1n) vs trained without (T1dn)", f"{m:.0%}, noise {n}", spec("ledge_C2", "T1n", M(m, n)), spec("ledge_C4", "T1dn", M(m, n))))
+    for m in (0.05, 0.2):
+        for n in (0.2, 0.5):
+            t = f"{tag(m)}_n{int(round(10 * n))}"
+            C.append(("T2 noise", "trainable τ (T1r) vs fixed τ (T1f), both stages in noise", f"{m:.0%}, noise {n}", spec("ledge_E6n2", f"T1r_{t}"), spec("ledge_E6nf2", f"T1f_{t}")))
+    # ---- bump escape, 4 cm
+    b_hand = lambda m: spec("bump_H", "A1", {"eval_hw.mismatch_rstd": m})
+    for v in ("T0", "T1", "T1r"):
+        C.append(("T3 bump, 4 cm", f"trained ({v}) vs hand timer", "5%", spec("bump_B2", v), b_hand(0.05)))
+        for m in (0.1, 0.2, 0.3):
+            rnd = spec("bump_Cm2", f"T0_{tag(m)}") if v == "T0" else spec("bump_C2", f"{v}_{tag(m)}")
+            C.append(("T3 bump, 4 cm", f"trained in cell ({v}) vs hand timer", f"{m:.0%}", rnd, b_hand(m)))
+            C.append(("T3 bump, 4 cm", f"5 % circuit adapted in cell ({v}) vs hand timer", f"{m:.0%}", spec("bump_Cw", f"{v}_w_{tag(m)}"), b_hand(m)))
+            C.append(("T3 bump, 4 cm", f"adapted ({v}) vs random start ({v})", f"{m:.0%}", spec("bump_Cw", f"{v}_w_{tag(m)}"), rnd))
+    for v in ("T0nr", "T0nr_r"):
+        C.append(("T3 bump, 4 cm", f"no recurrence ({v}) vs hand timer", "5%", spec("bump_E6r2", v), b_hand(0.05)))
+    for v in ("T0min", "T0min_r"):
+        C.append(("T3 bump, 4 cm", f"trained bias-free ({v}) vs hand timer", "5%", spec("bump_E6z2", v), b_hand(0.05)))
+    for v in ("p12q0", "p50q0", "p12q8"):
+        C.append(("T3 bump, 4 cm", f"sampled digital B4 ({v}) vs three cells (T1)", "5%", spec("bump_B4t2", v), spec("bump_B2", "T1")))
+    for b in (6, 4, 3, 2):
+        C.append(("T3 bump, 4 cm", f"rounded to {b} bits vs continuous (T1)", "5%", spec("bump_E4_round", f"b{b}"), spec("bump_B2", "T1")))
+    # ---- bump escape, 2 cm (fixed 2 cm criterion as the default; variants on top of it)
+    for v in ("T0", "T1", "T1r"):
+        C.append(("T3 bump, 2 cm", f"curriculum ({v}) vs hand timer", "5%", spec("bump_test_2cm", v, None, "bump_F4s"),
+                  spec("bump_test_2cm", "A1", {"eval_hw.mismatch_rstd": 0.05}, "bump_H")))
+    return C
+
+
+def find(s):
+    out = []
+    d = Path(s["dir"])
+    if not d.is_dir():
+        return out
+    for run in sorted(d.glob("*")):
+        if not (run / "DONE").exists() or (s["src"] and not run.name.startswith(s["src"] + "__")):
+            continue
+        meta = json.loads((run / "metrics.json").read_text())
+        cfg = meta["config"]
+        if meta.get("variant") != s["variant"]:
+            continue
+        if s["where"]:
+            ok = True
+            for k, v in s["where"].items():
+                x = cfg
+                for part in k.split("."):
+                    x = x[part]
+                ok &= abs(float(x) - v) < 1e-9
+            if not ok:
+                continue
+        out.append((cfg["seed"], run))
+    return sorted(out)
+
+
+def cache_path(run):
+    return CACHE / f"{Path(run).parent.name}__{Path(run).name}.npz"
+
+
+def score(shard=None):
+    from reflexbot.rescore import score as rescore, stored, trajectories
+    runs = sorted({str(r) for _, _, _, a, b in comparisons() for s in (a, b) for _, r in find(s)})
+    todo = [r for r in runs if not cache_path(r).exists()]
+    if shard:
+        i, n = map(int, shard.split("/"))
+        todo = [r for k, r in enumerate(todo) if k % n == i]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    print(f"{len(runs)} circuits, {len(todo)} to score in this shard", flush=True)
+    for k, run in enumerate(todo):
+        trajs, ctx = trajectories(run)
+        out = rescore(trajs, ctx, VARIANTS)
+        st = stored(run)
+        if not all(np.array_equal(out["default"][key].astype(bool), st[key].astype(bool)) for key in st):
+            print(f"MISMATCH with the saved verdicts, not cached: {run}", flush=True)
+            continue
+        np.savez_compressed(cache_path(run), **{f"{v}/{key}": a.astype(np.uint8) for v, res in out.items() for key, a in res.items()})
+        print(f"[{k + 1}/{len(todo)}] {run}", flush=True)
+    print("SCORE DONE", flush=True)
+
+
+def load(run, variant):
+    d = np.load(cache_path(run))
+    return {k: d[f"{variant}/{k}"].astype(float) for k in ("recovered", "encounter_valid")}
+
+
+def pooled(runs, variant):
+    """Sums over the seeds of an arm: recovered and valid counts per (instance, pose) cell."""
+    A = [load(r, variant) for _, r in runs]
+    rec = np.sum([a["recovered"] * (a["encounter_valid"] > 0.5) for a in A], axis=0)
+    val = np.sum([a["encounter_valid"] > 0.5 for a in A], axis=0).astype(float)
+    return rec, val
+
+
+def diff(a_runs, b_runs, variant, label):
+    ra, va = pooled(a_runs, variant); rb, vb = pooled(b_runs, variant)
+    s = lambda r, v: r.sum() / v.sum() if v.sum() else np.nan
+    rng = np.random.default_rng([SEED, zlib.crc32(label.encode())])
+    n_i, n_p = ra.shape
+    boot = []
+    for _ in range(N_BOOT):
+        sub = np.ix_(rng.integers(0, n_i, n_i), rng.integers(0, n_p, n_p))
+        boot.append(s(ra[sub], va[sub]) - s(rb[sub], vb[sub]))
+    lo, hi = np.nanpercentile(boot, [2.5, 97.5])
+    return s(ra, va), s(rb, vb), s(ra, va) - s(rb, vb), lo, hi
+
+
+def verdict(d, lo, hi):
+    if np.isnan(d):
+        return "n/a"
+    return ("A > B" if lo > 0 else "A < B" if hi < 0 else "not separated")
+
+
+def report():
+    md = ["# Sensitivity of the comparisons to the recovery criterion", "",
+          "Generated by `scripts/criterion_sweep.py` (docstring: method and variants). Held-out sets, no retraining: every saved circuit "
+          "re-simulated once and judged under each criterion. Δ = success of A minus success of B (per-encounter success pooled over seeds), "
+          "95 % paired cluster bootstrap interval. *Verdict* is A > B or A < B when the interval excludes 0. Falls and crashes are not "
+          "affected by any of these settings.", ""]
+    rows, missing = [], []
+    for group, label, level, a, b in comparisons():
+        A, B = find(a), find(b)
+        A = [(s, r) for s, r in A if cache_path(r).exists()]; B = [(s, r) for s, r in B if cache_path(r).exists()]
+        if not A or not B:
+            missing.append((group, label, level))
+            continue
+        res = {v: diff(A, B, v, f"{group}|{label}|{level}|{v}") for v in VARIANTS}
+        rows.append((group, label, level, len(A), len(B), res))
+    flips, lost, gained = [], [], []
+    for group, label, level, na, nb, res in rows:
+        d0 = verdict(*res["default"][2:])
+        for v in VARIANTS:
+            if v in ("default", "cruise 0.20 m/s"):
+                continue
+            dv = verdict(*res[v][2:])
+            s0, sv = np.sign(res["default"][2]), np.sign(res[v][2])
+            if {d0, dv} == {"A > B", "A < B"}:
+                flips.append((group, label, level, v, res["default"], res[v]))
+            elif d0 != "not separated" and dv == "not separated":
+                lost.append((group, label, level, v, res["default"], res[v]))
+            elif d0 == "not separated" and dv not in ("not separated", "n/a"):
+                gained.append((group, label, level, v, res["default"], res[v]))
+    f = lambda r: f"{r[2]:+.2f} ({r[3]:+.2f} to {r[4]:+.2f})"
+    md += ["## Summary", "",
+           f"{len(rows)} comparisons scored, {len(missing)} waiting for runs. Under the nine non-degenerate variants "
+           "(the 0.20 m/s threshold equals the cruise target: no controller is ever judged to have resumed, every success is 0.00, and it is left out of the counts):", "",
+           f"* comparisons whose verdict reverses (A > B becomes A < B or the reverse): **{len(flips)}**",
+           f"* comparison-variant pairs that lose significance: **{len(lost)}**",
+           f"* comparison-variant pairs that gain significance: **{len(gained)}**", ""]
+    for title, items in (("Reversals", flips), ("Loses significance", lost), ("Gains significance", gained)):
+        if not items:
+            continue
+        md += [f"### {title}", "", "| group | comparison (A vs B) | level | variant | Δ default (95 % CI) | Δ variant (95 % CI) |", "|---|---|---|---|---|---|"]
+        md += [f"| {g} | {l} | {lv} | {v} | {f(r0)} | {f(rv)} |" for g, l, lv, v, r0, rv in items]
+        md.append("")
+    md += ["## Every comparison under every variant", "",
+           "Cells: success of A / success of B, Δ (95 % CI).", ""]
+    for group in dict.fromkeys(r[0] for r in rows):
+        md += [f"### {group}", "", "| comparison (A vs B) | level | seeds A / B | " + " | ".join(VARIANTS) + " |", "|---|---|---|" + "---|" * len(VARIANTS)]
+        for g, label, level, na, nb, res in rows:
+            if g != group:
+                continue
+            cells = [f"{res[v][0]:.2f} / {res[v][1]:.2f}, {f(res[v])}" for v in VARIANTS]
+            md.append(f"| {label} | {level} | {na} / {nb} | " + " | ".join(cells) + " |")
+        md.append("")
+    if missing:
+        md += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv}" for g, l, lv in missing] + [""]
+    OUT.write_text("\n".join(md) + "\n")
+    print("wrote", OUT, f"({len(rows)} comparisons, {len(missing)} missing; {len(flips)} reversals, {len(lost)} lose, {len(gained)} gain)")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "report"
+    if cmd == "score":
+        score(sys.argv[sys.argv.index("--shard") + 1] if "--shard" in sys.argv else None)
+    else:
+        report()

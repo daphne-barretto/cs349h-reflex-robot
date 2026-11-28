@@ -55,6 +55,7 @@ class HandCfg:
     G: float = 4.0                # a1: cliff -> hidden pump
     A: float = 5.0                # a1: hidden -> right motor (strong reverse drive)
     B: float = 1.3                # a1: hidden -> left motor (weak reverse drive)
+    z_h: float = 0.0              # a1: bias of the hidden latch cell (shifts the latch threshold; 0 in the original design)
     w_LL: float = 0.0             # a0w: motor self-couplings
     w_RR: float = 0.0
     k_r: float = 4.0              # digital memoryless (D0)
@@ -91,6 +92,8 @@ class EvalCfg:
     n_inst: Optional[int] = None         # use only the first n hardware instances (tests)
     n_pose: Optional[int] = None         # use only the first n start poses (tests)
     save_trajectories: int = 8           # rollouts of instance 0 saved for plots/videos
+    score_points: int = 0                # > 0: judge every rollout on this many equally spaced saved points (a common
+                                         # time grid for controllers saved at different rates); 0 = all saved points
 
 
 @dataclass(frozen=True)

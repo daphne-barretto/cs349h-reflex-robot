@@ -87,7 +87,8 @@ def load(name: str, directory=EVALSET_DIR) -> EvalSet:
 def standard_sets():
     from .seeds import (BUMP_EVAL_CHIP_BASE, BUMP_EVAL_NOISE_BASE, BUMP_EVAL_POSE_KEY, BUMP_VAL_CHIP_BASE,
                         BUMP_VAL_NOISE_BASE, BUMP_VAL_POSE_KEY, EVAL_CHIP_BASE, EVAL_NOISE_BASE, EVAL_POSE_KEY,
-                        LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE, LEDGE_EVAL_POSE_KEY, LEDGE_VAL_CHIP_BASE,
+                        LEDGE_EVAL_CHIP_BASE, LEDGE_EVAL_NOISE_BASE, LEDGE_EVAL_POSE_KEY, LEDGE_POWER_CHIP_BASE,
+                        LEDGE_POWER_NOISE_BASE, LEDGE_VAL_CHIP_BASE,
                         LEDGE_VAL_NOISE_BASE, LEDGE_VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE, VAL_POSE_KEY)
     return [make_eval_set("wall_avoid_v1", 64, 32, EVAL_POSE_KEY, EVAL_CHIP_BASE, EVAL_NOISE_BASE),
             make_eval_set("wall_avoid_val_v1", 16, 16, VAL_POSE_KEY, VAL_CHIP_BASE, VAL_NOISE_BASE),
@@ -98,7 +99,10 @@ def standard_sets():
             make_eval_set("bump_v1", 32, 64, BUMP_EVAL_POSE_KEY, BUMP_EVAL_CHIP_BASE, BUMP_EVAL_NOISE_BASE,
                           task=BumpTask()),
             make_eval_set("bump_val_v1", 16, 16, BUMP_VAL_POSE_KEY, BUMP_VAL_CHIP_BASE, BUMP_VAL_NOISE_BASE,
-                          task=BumpTask())]
+                          task=BumpTask()),
+            # eight times the instances of ledge_v1 on the same held-out poses, from an instance range used nowhere else
+            make_eval_set("ledge_power_v1", 256, 64, LEDGE_EVAL_POSE_KEY, LEDGE_POWER_CHIP_BASE, LEDGE_POWER_NOISE_BASE,
+                          task=LedgeTask())]
 
 
 def main():

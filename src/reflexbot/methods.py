@@ -36,7 +36,19 @@ def loss_fn(cfg: RunConfig):
 
 
 def metrics_fn(cfg: RunConfig):
-    return ledge_metrics if cfg.task_name in TIMED_TASKS else wall_avoid_metrics
+    base = ledge_metrics if cfg.task_name in TIMED_TASKS else wall_avoid_metrics
+    n = cfg.eval.score_points
+    if not n:
+        return base
+
+    def on_common_grid(traj, arena, robot, task):
+        """Judge the rollout on n equally spaced points of its saved grid (the same instants for every save rate)."""
+        T = traj["t"].shape[0]
+        if (T - 1) % (n - 1) != 0:
+            raise ValueError(f"eval.score_points={n} does not divide the {T} saved points of the rollout")
+        stride = (T - 1) // (n - 1)
+        return base({k: v[::stride] for k, v in traj.items()}, arena, robot, task)
+    return on_common_grid
 
 
 def metric_names(cfg: RunConfig):
@@ -95,6 +107,8 @@ def hand_params_ledge(names, hand, sens=("cliffL", "cliffR")) -> np.ndarray:
     elif hand.kind == "a1":
         put(f"g[{sL}->hidden0]", hand.G); put(f"g[{sR}->hidden0]", hand.G)
         put("w[hidden0->hidden0]", hand.w_hh); put("w[hidden0->motorL]", -hand.B); put("w[hidden0->motorR]", -hand.A)
+        if hand.z_h:
+            put("z[hidden0]", hand.z_h)
     elif hand.kind != "a0":
         raise ValueError(f"unknown hand kind {hand.kind!r}")
     return np.array([v[n] for n in names])

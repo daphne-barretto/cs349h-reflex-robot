@@ -1,0 +1,137 @@
+{
+  "base": "configs/wall_avoid_base.json",
+  "out": "runs/ledge_P1",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "common": {
+    "task_name": "ledge",
+    "robot.sensor_angles": "",
+    "robot.cliff_sensors": "(0.04,0.08),(0.04,-0.08)",
+    "sim.dt": 0.003125,
+    "sim.n_save": 241,
+    "train_hw.noise_std": 0.0,
+    "eval_hw.noise_std": 0.0,
+    "train_hw.mismatch_rstd": 0.05,
+    "eval_hw.mismatch_rstd": 0.05,
+    "eval.eval_set": "ledge_v1",
+    "eval.score_points": 241,
+    "method": "sampled",
+    "sampled.hidden": 3,
+    "train.steps": 300
+  },
+  "variants": {
+    "p3q0": {
+      "set": {
+        "sampled.period": 0.003125,
+        "sim.n_save": 3841,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p3q8": {
+      "set": {
+        "sampled.period": 0.003125,
+        "sim.n_save": 3841,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    },
+    "p6q0": {
+      "set": {
+        "sampled.period": 0.00625,
+        "sim.n_save": 1921,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p6q8": {
+      "set": {
+        "sampled.period": 0.00625,
+        "sim.n_save": 1921,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    },
+    "p12q0": {
+      "set": {
+        "sampled.period": 0.0125,
+        "sim.n_save": 961,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p12q8": {
+      "set": {
+        "sampled.period": 0.0125,
+        "sim.n_save": 961,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    },
+    "p25q0": {
+      "set": {
+        "sampled.period": 0.025,
+        "sim.n_save": 481,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p25q8": {
+      "set": {
+        "sampled.period": 0.025,
+        "sim.n_save": 481,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    },
+    "p50q0": {
+      "set": {
+        "sampled.period": 0.05,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p50q8": {
+      "set": {
+        "sampled.period": 0.05,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    },
+    "p100q0": {
+      "set": {
+        "sampled.period": 0.1,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 0,
+        "sampled.dac_bits": 0,
+        "sampled.weight_bits": 0
+      }
+    },
+    "p100q8": {
+      "set": {
+        "sampled.period": 0.1,
+        "sim.n_save": 241,
+        "sampled.adc_bits": 8,
+        "sampled.dac_bits": 8,
+        "sampled.weight_bits": 8
+      }
+    }
+  }
+}
