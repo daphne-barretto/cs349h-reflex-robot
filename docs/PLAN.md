@@ -2175,16 +2175,95 @@ in the cell minus tuned: falls +0.91 points (+0.10 to +1.75), recovery
 and −0.018 (−0.060 to +0.027); adapted two cells +0.63 (−0.62 to +1.97)
 and +0.027 (−0.023 to +0.076).
 
+**Bump escape at a 2 cm crash tolerance: paired intervals
+(`runs/bump_test_2cm`, `runs/bump_val_2cm`; `scripts/final_items.py` →
+`docs/results/final_items.md`, section 2; Nov 28).** The curriculum
+circuits (`bump_F1` → `F2` → `F3` → `F4s`) regenerated from the committed
+sweeps give the Nov 14 values again. Held-out, 5 % mismatch, the fixed
+2 cm criterion, five seeds: two cells 0.88–0.91 success with 2.2–5.2 %
+crashes, three cells 0.85–0.94 with 0.8–15.3 %, three cells with
+trainable τ 0.85–0.96 with 1.6–6.0 %; hand timer 0.65 with 8.4 %. Arm
+against the hand timer on identical cells (mean over seeds, 95 % two-way
+cluster bootstrap): recovery +0.25 (+0.12 to +0.38), +0.24 (+0.12 to
++0.37), +0.25 (+0.14 to +0.38); crashes −4.5 points (−8.8 to +0.2), −3.7
+(−7.7 to +0.1), −4.6 (−8.4 to −1.1). The recovery advantage is separated
+for all three families; the crash advantage only for trainable τ.
+Validation-selected seed: T0 seed 0, 0.90 with 5.2 % crashes; T1 seed 2,
+0.94 with 3.3 %; T1r seed 1, 0.96 with 4.5 %; recovery +0.25 (+0.13 to
++0.39), +0.29 (+0.16 to +0.42), +0.31 (+0.19 to +0.44); crashes −3.2
+(−8.0 to +2.1), −5.1 (−10.0 to +0.7), −3.9 (−8.5 to +1.4), none
+separated. PASS under the five-part criterion fixed before the held-out
+run: 4, 3 and 3 of 5. The 4 cm circuits scored at 2 cm without the
+curriculum: success 0.05–0.63, 0.11–0.80, 0.00–0.77 with 37–96 %, 63–97 %
+and 27–100 % crashes. Caveat from the criterion re-scoring (partial at
+this date): against the fixed hand timer these recovery differences
+depend on the resume-speed threshold; at 0.18 m/s the T1r difference
+reverses, because the curriculum circuits cruise at 0.17–0.19 m/s.
+
+**No-recurrence two-cell circuits at 10, 20 and 30 % mismatch: paired
+intervals (`ledge_E6rc2`, `ledge_E6rc3`, `runs/ledge_val_cells`;
+`docs/results/final_items.md`, section 3; Nov 28).** Regenerated runs
+give the Nov 14 per-seed values. Arm (five seeds) against the fixed hand
+timer, recovery; every arm except the 30 % trainable-τ random start has
+0 falls on all seeds, so its fall difference is the hand timer's fall
+rate (−1.7 points, −5.7 to +0.0, at 10 %; −8.2, −16.9 to −1.7, at 20 %;
+−6.2, −13.8 to −0.2, at 30 %).
+10 %: fixed τ random start 0.79–0.95, +0.14 (+0.00 to +0.29); trainable
+τ random start 0.00–0.96, +0.03 (−0.10 to +0.16); fixed τ adapted
+0.00–0.94, −0.17 (−0.30 to −0.03); trainable τ adapted 0.00–0.95, +0.02
+(−0.10 to +0.16); recurrent three cells 0.03–0.96, +0.01 (−0.11 to
++0.16).
+20 %: 0.23–0.73, −0.06 (−0.21 to +0.10); 0.00 on five seeds, −0.59
+(−0.72 to −0.45); adapted 0.00–0.81, −0.11 (−0.26 to +0.05); adapted
+with trainable τ 0.00–0.92, +0.14 (−0.00 to +0.28); recurrent three
+cells 0.00–0.96, +0.16 (+0.03 to +0.31).
+30 %: 0.02–0.64, −0.20 (−0.37 to −0.05); 0.00–0.07 with 0.5–7.9 % falls,
+−0.41 (−0.56 to −0.27); adapted 0.00–0.69, −0.01 (−0.18 to +0.15);
+adapted with trainable τ 0.00–0.86, +0.06 (−0.12 to +0.23); recurrent
+three cells 0.11–0.86, +0.15 (−0.03 to +0.32).
+As an arm, no feed-forward variant is separated above the fixed hand
+timer at 20 or 30 %: each loses one to three seeds. The
+validation-selected seed is: adapted with trainable τ 0.94 / 0.92 / 0.86
+at 10 / 20 / 30 %, +0.21 (+0.09 to +0.35), +0.33 (+0.19 to +0.48), +0.44
+(+0.25 to +0.61); adapted with fixed τ 0.93 / 0.81 / 0.69, +0.20, +0.22
+(+0.02 to +0.41), +0.26 (+0.05 to +0.46); random start with fixed τ 0.95
+/ 0.60 / 0.64; random start with trainable τ 0.96 / 0.00 / 0.07;
+recurrent three cells 0.96 / 0.96 / 0.86, +0.23, +0.38, +0.43. So the
+feed-forward circuit holds the reflex under mismatch only when adapted
+from its 5 % solution with trained time constants and selected on the
+validation set, and a seed is lost in every cell.
+
+**Minimal two-cell circuits without recurrence and without biases:
+paired intervals (`ledge_E6z2`, `bump_E6z2`, `runs/ledge_zeroz`,
+`runs/bump_zeroz`; `docs/results/final_items.md`, section 4; Nov 28).**
+5 % mismatch, five seeds, against the fixed hand timer.
+Ledge: trained bias-free, success 0.00 on every seed with 55.4–57.7 %
+falls (+56.6 points, +45.4 to +67.5); with trainable τ 0.47–0.48 with
+46.9–49.9 % falls (+48.3, +36.1 to +60.3). Biases removed after
+training: 0.88 / 0.94 / 0.93 / 0.97 / 0.00, no fall; with trainable τ
+0.95 / 1.00 / 0.97 / 0.98 / 0.00, no fall; the fifth seed has no reflex
+with its biases either. As arms they are below the hand timer because of
+that seed (−0.16, −0.22 to −0.07; −0.12, −0.18 to −0.04).
+Bump: trained bias-free 0.84–0.85 with no crash on any seed (crashes
+−1.8 points, −3.2 to −0.7; recovery +0.17, +0.03 to +0.32); with
+trainable τ 0.77–0.92 with 0.1–4.7 % crashes (+0.4, −1.1 to +1.8; +0.19,
++0.08 to +0.32). Biases removed: 0.73–0.85, no crash (+0.13, −0.01 to
++0.28); with trainable τ 0.94–0.98, at most 0.8 % (+0.29, +0.18 to
++0.41).
+So four couplings are enough for the bump reflex trained from scratch;
+on the ledge the four-coupling circuit works when the biases are removed
+after training and fails when it is trained without them (it drives off
+the edge on about half the rollouts on every seed).
+
 **State on Nov 28 and what is left.** Finished and committed: the 50 %
 diagnosis (above), the tuned hand timer, the 30 % power check, the
 solver-step convergence check (no value of a reported controller moves
 by more than 0.0020 in success at 6.25 or 3.125 ms; the sampled
 controller B4 does not change at all; one first-stage intermediate on
 ideal hardware moves by 0.0204, one of its 49 distinct encounters;
-`docs/results/b4_period.md`). Tables with paired intervals exist for the
-2 cm bump curriculum, the no-recurrence circuits at 10–30 % and the
-minimal circuits (`docs/results/final_items.md`, sections 2–4); their
-entries here and in the manifest are still to be written. In progress:
+`docs/results/b4_period.md`), and the paired intervals for the 2 cm
+bump curriculum, the no-recurrence circuits at 10–30 % and the minimal
+circuits (entries above). In progress:
 the B4 sampling-period sweep at a 3.125 ms solver step (`ledge_P1` →
 `ledge_P2`), the regeneration of every sweep (needed for the criterion
 re-scoring of all comparisons, `docs/results/criterion_sensitivity.md`
