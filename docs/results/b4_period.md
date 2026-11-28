@@ -12,8 +12,8 @@ Each row compares the same circuits at the finer step with their values at 12.5 
 | trained analog circuits (T0, T1, T1r at 5 %; T1 in the six mismatch cells) | 3.125 | 75 | 0.0204 | 0.00 | 1: ledge_C__T1__rstd0.0__noise0.0__s2 |
 | hand analog timer (six mismatch levels) and digital timer | 6.25 | 7 | 0.0020 | 0.24 | 0 |
 | hand analog timer (six mismatch levels) and digital timer | 3.125 | 7 | 0.0018 | 0.29 | 0 |
-| sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 6.25 | not run | | | |
-| sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 3.125 | not run | | | |
+| sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 6.25 | 15 | 0.0000 | 0.00 | 0 |
+| sampled digital controller B4 (12.5 ms, 12.5 ms with 8 bits, 50 ms) | 3.125 | 15 | 0.0000 | 0.00 | 0 |
 
 Largest change of any success value at a finer step: 0.0204.
 

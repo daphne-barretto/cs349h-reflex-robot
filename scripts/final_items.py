@@ -64,26 +64,51 @@ def rng_txt(vals, nd=2, scale=1.0):
     return f"{min(v):.{nd}f}–{max(v):.{nd}f}" if len(v) > 1 else f"{v[0]:.{nd}f}"
 
 
+def seed_success(rec, val):
+    """Per-encounter success of each run of an arm; a run with no valid encounter counts as 0, as in every table.
+    rec, val: recovered and valid counts per run, shape (..., seeds)."""
+    return np.where(val > 0, rec / np.maximum(val, 1), 0.0)
+
+
+def stack(loaded):
+    """(recovered masked by valid, valid) stacked over the runs of an arm: (seeds, instances, poses)."""
+    val = np.stack([(a["encounter_valid"] > 0.5).astype(float) for a in loaded])
+    return np.stack([a["recovered"] for a in loaded]) * val, val
+
+
+def arm_difference(A, B, rng, n_boot=None):
+    """Arm A against arm B (lists of loaded runs, each on the same instance x pose grid).
+
+    Falls: mean over the seeds of each arm per cell, A minus B, in points. Recovery: mean over the seeds of A of the
+    per-seed per-encounter success minus the same for B (a seed with no valid encounter counts as 0). Both with a
+    95 % two-way cluster bootstrap interval that resamples instances and poses together for both arms (each draw is
+    a pair of multiplicity vectors, one over instances and one over poses).
+    Returns (Δ falls, (lo, hi)), (Δ recovery, (lo, hi)), (success A, success B).
+    """
+    n_boot = n_boot or N_BOOT
+    fall = 100 * (np.mean([a["fell"] for a in A], axis=0) - np.mean([b["fell"] for b in B], axis=0))
+    ra, va = stack(A); rb, vb = stack(B)
+    n_i, n_p = fall.shape
+    C = np.stack([np.bincount(rng.integers(0, n_i, n_i), minlength=n_i) for _ in range(n_boot)]).astype(float)
+    D = np.stack([np.bincount(rng.integers(0, n_p, n_p), minlength=n_p) for _ in range(n_boot)]).astype(float)
+    tot = lambda X: np.einsum("bi,sip,bp->bs", C, X, D, optimize=True)        # resampled sums per draw and seed
+    bf = np.einsum("bi,ip,bp->b", C, fall, D, optimize=True) / (n_i * n_p)
+    br = seed_success(tot(ra), tot(va)).mean(axis=1) - seed_success(tot(rb), tot(vb)).mean(axis=1)
+    ci = lambda x: tuple(np.percentile(x, [2.5, 97.5]))
+    sa = seed_success(ra.sum(axis=(1, 2)), va.sum(axis=(1, 2))).mean(); sb = seed_success(rb.sum(axis=(1, 2)), vb.sum(axis=(1, 2))).mean()
+    return (fall.mean(), ci(bf)), (sa - sb, ci(br)), (sa, sb)
+
+
 def paired_pooled(runs, hand_run, rng=None):
-    """Pooled over the seeds of an arm against one hand run: (Δ falls points, CI), (Δ recovery, CI), per-seed ranges."""
+    """The seeds of an arm against one hand run: (Δ falls points, CI), (Δ recovery, CI), per-seed ranges of both."""
     rng = rng_for(*[r for _, r in runs], hand_run)
     h = ps.load(hand_run)
     A = [ps.load(r) for _, r in runs]
-    d_fall = np.mean([a["fell"] - h["fell"] for a in A], axis=0)
-    both = [(a["encounter_valid"] > 0.5) & (h["encounter_valid"] > 0.5) for a in A]
-    d_rec = np.sum([np.where(b, a["recovered"] - h["recovered"], 0.0) for a, b in zip(A, both)], axis=0)
-    w = np.sum(both, axis=0).astype(float)
-    n_i, n_p = d_fall.shape
-    bf, br = [], []
-    for _ in range(N_BOOT):
-        sub = np.ix_(rng.integers(0, n_i, n_i), rng.integers(0, n_p, n_p))
-        bf.append(100 * d_fall[sub].mean())
-        ws = w[sub].sum()
-        br.append(d_rec[sub].sum() / ws if ws else np.nan)
-    ci = lambda x: (np.nanpercentile(x, 2.5), np.nanpercentile(x, 97.5))
+    falls, rec, _ = arm_difference(A, [h], rng)
+    one = lambda a: float(seed_success(*[x.sum() for x in stack([a])]))
     per_f = [100 * (a["fell"].mean() - h["fell"].mean()) for a in A]
-    per_r = [np.where(b, a["recovered"] - h["recovered"], 0.0).sum() / max(b.sum(), 1) for a, b in zip(A, both)]
-    return (100 * d_fall.mean(), ci(bf)), (d_rec.sum() / w.sum() if w.sum() else np.nan, ci(br)), (min(per_f), max(per_f)), (min(per_r), max(per_r))
+    per_r = [one(a) - one(h) for a in A]
+    return falls, rec, (min(per_f), max(per_f)), (min(per_r), max(per_r))
 
 
 HEAD = ("| controller | seeds | success per seed | success range | {bad} % per seed | {bad} % range | Δ {bad} vs hand timer, points (95 % CI) "

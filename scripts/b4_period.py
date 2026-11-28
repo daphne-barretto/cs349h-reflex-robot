@@ -9,7 +9,8 @@ at 3.125, 6.25, 12.5, 25, 50 and 100 ms, with continuous values and with 8-bit c
 (configs/sweeps/ledge_P1.json -> ledge_P2.json). Every rollout is judged on the same 241 instants
 (eval.score_points), whatever the save rate. Each arm is compared with the three-cell analog circuit evaluated at
 the same solver step (runs/ledge_conv_dt3): paired difference in falls and in recovery on identical (instance, pose)
-cells, pooled over seeds, two-way cluster bootstrap. B4 "matches" the circuit when both intervals include 0.
+cells (success of an arm = mean over its seeds of the per-seed per-encounter success, a seed with no valid encounter
+counting as 0), two-way cluster bootstrap. B4 "matches" the circuit when both intervals include 0.
 """
 
 import json
@@ -76,21 +77,8 @@ def period(md):
                 md.append(f"| {ms:g} | {qlab} | not run | | | | | | | |")
                 continue
             R = [fi.res(r) for _, r in runs]
-            # pooled paired difference against the mean circuit: B4 seeds vs the five circuit seeds
-            rng = fi.rng_for("b4", tagp, q)
-            A = [fi.ps.load(r) for _, r in runs]; B = [fi.ps.load(r) for _, r in ref]
-            mean = lambda xs, k: np.mean([x[k] for x in xs], axis=0)
-            d_fall = mean(A, "fell") - mean(B, "fell")
-            ra = np.sum([a["recovered"] * (a["encounter_valid"] > 0.5) for a in A], 0); va = np.sum([a["encounter_valid"] > 0.5 for a in A], 0)
-            rb = np.sum([b["recovered"] * (b["encounter_valid"] > 0.5) for b in B], 0); vb = np.sum([b["encounter_valid"] > 0.5 for b in B], 0)
-            s = lambda r, v: r.sum() / v.sum() if v.sum() else np.nan
-            n_i, n_p = d_fall.shape
-            bf, br = [], []
-            for _ in range(fi.N_BOOT):
-                sub = np.ix_(rng.integers(0, n_i, n_i), rng.integers(0, n_p, n_p))
-                bf.append(100 * d_fall[sub].mean()); br.append(s(ra[sub], va[sub]) - s(rb[sub], vb[sub]))
-            cf, cr = np.nanpercentile(bf, [2.5, 97.5]), np.nanpercentile(br, [2.5, 97.5])
-            dr = s(ra, va) - s(rb, vb)
+            # B4 seeds against the five circuit seeds on identical (instance, pose) cells
+            (df, cf), (dr, cr), _ = fi.arm_difference([fi.ps.load(r) for _, r in runs], [fi.ps.load(r) for _, r in ref], fi.rng_for("b4", tagp, q))
             match = cf[0] <= 0 <= cf[1] and cr[0] <= 0 <= cr[1]
             if match:
                 best[q] = ms
@@ -99,7 +87,7 @@ def period(md):
             if run is not None:
                 rr = fi.res(run); sel = f"seed {seed}: {fi.val(rr['encounter_success']):.2f} ({100 * fi.val(rr['failure_rate']):.1f})"
             md.append(f"| {ms:g} | {qlab} | {len(runs)} | {fi.seeds_txt([r['encounter_success'] for r in R])} | {fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} | "
-                      f"{fi.seeds_txt([r['encounter_stalled'] for r in R])} | {100 * d_fall.mean():+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | "
+                      f"{fi.seeds_txt([r['encounter_stalled'] for r in R])} | {df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | "
                       f"{dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | {'yes' if match else 'no'} | {sel} |")
     R = [fi.res(r) for _, r in ref]
     md += ["", f"Reference, three-cell circuit T1 at a 3.125 ms solver step: success {fi.seeds_txt([r['encounter_success'] for r in R])}, "

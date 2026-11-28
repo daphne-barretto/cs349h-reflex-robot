@@ -8,21 +8,21 @@ Held-out set `bump_v1`, 5 % mismatch, one fixed 2 cm criterion for every row (`r
 
 | controller | seeds | success per seed | success range | crashes % per seed | crashes % range | Δ crashes vs hand timer, points (95 % CI) | PASS | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|---|
-| curriculum, two cells (T0) | 5 | 0.90 / 0.91 / 0.90 / 0.88 / 0.89 | 0.88–0.91 | 5.2 / 2.2 / 4.9 / 4.2 / 3.2 | 2.2–5.2 | -4.5 (-8.9 to +0.2) | 4 of 5 | +0.25 (+0.12 to +0.38) |
-| curriculum, three cells (T1) | 5 | 0.85 / 0.91 / 0.94 / 0.88 / 0.87 | 0.85–0.94 | 15.3 / 0.8 / 3.3 / 1.6 / 2.7 | 0.8–15.3 | -3.7 (-7.6 to +0.1) | 3 of 5 | +0.24 (+0.12 to +0.37) |
-| curriculum, three cells, trainable τ (T1r) | 5 | 0.89 / 0.96 / 0.93 / 0.88 / 0.85 | 0.85–0.96 | 2.7 / 4.5 / 6.0 / 4.3 / 1.6 | 1.6–6.0 | -4.6 (-8.3 to -1.1) | 3 of 5 | +0.25 (+0.14 to +0.38) |
-| 4 cm circuit, no curriculum, two cells (T0) | 5 | 0.09 / 0.41 / 0.05 / 0.54 / 0.63 | 0.05–0.63 | 91.4 / 71.8 / 95.9 / 45.2 / 37.3 | 37.3–95.9 | +59.9 (+53.0 to +67.3) | 0 of 5 | -0.31 (-0.45 to -0.15) |
-| 4 cm circuit, no curriculum, three cells (T1) | 5 | 0.80 / 0.19 / 0.34 / 0.16 / 0.11 | 0.11–0.80 | 62.5 / 94.5 / 82.6 / 91.2 / 96.7 | 62.5–96.7 | +77.1 (+71.7 to +82.1) | 0 of 5 | -0.33 (-0.45 to -0.20) |
-| 4 cm circuit, no curriculum, three cells, trainable τ (T1r) | 5 | 0.75 / 0.44 / 0.00 / 0.77 / 0.71 | 0.00–0.77 | 30.1 / 71.7 / 100.0 / 26.6 / 51.4 | 26.6–100.0 | +47.6 (+41.6 to +53.4) | 0 of 5 | -0.12 (-0.25 to +0.02) |
+| curriculum, two cells (T0) | 5 | 0.90 / 0.91 / 0.90 / 0.88 / 0.89 | 0.88–0.91 | 5.2 / 2.2 / 4.9 / 4.2 / 3.2 | 2.2–5.2 | -4.5 (-8.8 to +0.2) | 4 of 5 | +0.25 (+0.12 to +0.38) |
+| curriculum, three cells (T1) | 5 | 0.85 / 0.91 / 0.94 / 0.88 / 0.87 | 0.85–0.94 | 15.3 / 0.8 / 3.3 / 1.6 / 2.7 | 0.8–15.3 | -3.7 (-7.7 to +0.1) | 3 of 5 | +0.24 (+0.12 to +0.37) |
+| curriculum, three cells, trainable τ (T1r) | 5 | 0.89 / 0.96 / 0.93 / 0.88 / 0.85 | 0.85–0.96 | 2.7 / 4.5 / 6.0 / 4.3 / 1.6 | 1.6–6.0 | -4.6 (-8.4 to -1.1) | 3 of 5 | +0.25 (+0.14 to +0.38) |
+| 4 cm circuit, no curriculum, two cells (T0) | 5 | 0.09 / 0.41 / 0.05 / 0.54 / 0.63 | 0.05–0.63 | 91.4 / 71.8 / 95.9 / 45.2 / 37.3 | 37.3–95.9 | +59.9 (+52.8 to +67.1) | 0 of 5 | -0.31 (-0.45 to -0.15) |
+| 4 cm circuit, no curriculum, three cells (T1) | 5 | 0.80 / 0.19 / 0.34 / 0.16 / 0.11 | 0.11–0.80 | 62.5 / 94.5 / 82.6 / 91.2 / 96.7 | 62.5–96.7 | +77.1 (+71.6 to +82.1) | 0 of 5 | -0.33 (-0.45 to -0.19) |
+| 4 cm circuit, no curriculum, three cells, trainable τ (T1r) | 5 | 0.75 / 0.44 / 0.00 / 0.77 / 0.71 | 0.00–0.77 | 30.1 / 71.7 / 100.0 / 26.6 / 51.4 | 26.6–100.0 | +47.6 (+41.8 to +53.4) | 0 of 5 | -0.12 (-0.25 to +0.02) |
 | hand analog timer (A1) | 1 | 0.65 | | 8.4 | | reference | 0 of 1 | reference |
 
 Validation-selected circuit of each curriculum arm (selected on `runs/bump_val_2cm`, same criterion) on the held-out set, against the hand timer:
 
 | arm | selected seed | success | first-encounter crashes % | crashes % | Δ crashes, points (95 % CI) | Δ recovery (95 % CI) |
 |---|---|---|---|---|---|---|
-| T0 | 0 | 0.90 | 0.7 | 5.2 | -3.2 (-8.1 to +2.0) | +0.25 (+0.13 to +0.39) |
-| T1 | 2 | 0.94 | 2.4 | 3.3 | -5.1 (-10.2 to +0.6) | +0.29 (+0.17 to +0.42) |
-| T1r | 1 | 0.96 | 3.0 | 4.5 | -3.9 (-8.5 to +1.3) | +0.31 (+0.19 to +0.44) |
+| T0 | 0 | 0.90 | 0.7 | 5.2 | -3.2 (-8.0 to +2.1) | +0.25 (+0.13 to +0.39) |
+| T1 | 2 | 0.94 | 2.4 | 3.3 | -5.1 (-10.0 to +0.7) | +0.29 (+0.16 to +0.42) |
+| T1r | 1 | 0.96 | 3.0 | 4.5 | -3.9 (-8.5 to +1.4) | +0.31 (+0.19 to +0.44) |
 
 ## 3. Two-cell circuits without recurrent couplings at 10, 20 and 30 % mismatch (ledge)
 
@@ -33,53 +33,53 @@ Held-out set `ledge_v1`. *Random start*: two-stage training in the cell. *Adapte
 | controller | seeds | success per seed | success range | falls % per seed | falls % range | Δ falls vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|
 | hand analog timer (A1) | 1 | 0.73 | | 1.7 | | reference | reference |
-| three cells, recurrent, random start (T1) | 5 | 0.85 / 0.96 / 0.93 / 0.03 / 0.94 | 0.03–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.6 to +0.0) | +0.05 (-0.08 to +0.19) |
-| two cells, no recurrence, random start (T0nr) | 5 | 0.91 / 0.79 / 0.95 / 0.81 / 0.88 | 0.79–0.95 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.4 to +0.0) | +0.13 (-0.01 to +0.28) |
-| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.92 / 0.00 / 0.95 / 0.96 / 0.94 | 0.00–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.6 to +0.0) | +0.11 (-0.01 to +0.25) |
-| two cells, no recurrence, adapted (T0nr) | 5 | 0.00 / 0.93 / 0.92 / 0.94 / 0.00 | 0.00–0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.7 to +0.0) | -0.01 (-0.14 to +0.13) |
-| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.95 / 0.92 / 0.94 / 0.94 / 0.00 | 0.00–0.95 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.6 to +0.0) | +0.16 (+0.03 to +0.29) |
+| three cells, recurrent, random start (T1) | 5 | 0.85 / 0.96 / 0.93 / 0.03 / 0.94 | 0.03–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.7 to +0.0) | +0.01 (-0.11 to +0.16) |
+| two cells, no recurrence, random start (T0nr) | 5 | 0.91 / 0.79 / 0.95 / 0.81 / 0.88 | 0.79–0.95 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.6 to +0.0) | +0.14 (+0.00 to +0.29) |
+| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.92 / 0.00 / 0.95 / 0.96 / 0.94 | 0.00–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.7 to +0.0) | +0.03 (-0.10 to +0.16) |
+| two cells, no recurrence, adapted (T0nr) | 5 | 0.00 / 0.93 / 0.92 / 0.94 / 0.00 | 0.00–0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.6 to +0.0) | -0.17 (-0.30 to -0.03) |
+| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.95 / 0.92 / 0.94 / 0.94 / 0.00 | 0.00–0.95 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.7 (-5.7 to +0.0) | +0.02 (-0.10 to +0.16) |
 
 ### 20 % mismatch
 
 | controller | seeds | success per seed | success range | falls % per seed | falls % range | Δ falls vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|
 | hand analog timer (A1) | 1 | 0.59 | | 8.2 | | reference | reference |
-| three cells, recurrent, random start (T1) | 5 | 0.95 / 0.96 / 0.00 / 0.91 / 0.93 | 0.00–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-17.0 to -1.7) | +0.22 (+0.09 to +0.36) |
-| two cells, no recurrence, random start (T0nr) | 5 | 0.60 / 0.66 / 0.73 / 0.23 / 0.44 | 0.23–0.73 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.6 to -1.8) | -0.05 (-0.20 to +0.11) |
-| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00–0.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.8 to -1.7) | -0.62 (-0.75 to -0.48) |
-| two cells, no recurrence, adapted (T0nr) | 5 | 0.13 / 0.81 / 0.80 / 0.67 / 0.00 | 0.00–0.81 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.6 to -1.7) | -0.07 (-0.22 to +0.09) |
-| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.90 / 0.92 / 0.92 / 0.90 / 0.00 | 0.00–0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.9 to -1.7) | +0.21 (+0.07 to +0.35) |
+| three cells, recurrent, random start (T1) | 5 | 0.95 / 0.96 / 0.00 / 0.91 / 0.93 | 0.00–0.96 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.9 to -1.7) | +0.16 (+0.03 to +0.31) |
+| two cells, no recurrence, random start (T0nr) | 5 | 0.60 / 0.66 / 0.73 / 0.23 / 0.44 | 0.23–0.73 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.7 to -1.7) | -0.06 (-0.21 to +0.10) |
+| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00–0.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.5 to -1.8) | -0.59 (-0.72 to -0.45) |
+| two cells, no recurrence, adapted (T0nr) | 5 | 0.13 / 0.81 / 0.80 / 0.67 / 0.00 | 0.00–0.81 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.5 to -1.8) | -0.11 (-0.26 to +0.05) |
+| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.90 / 0.92 / 0.92 / 0.90 / 0.00 | 0.00–0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -8.2 (-16.9 to -1.8) | +0.14 (-0.00 to +0.28) |
 
 ### 30 % mismatch
 
 | controller | seeds | success per seed | success range | falls % per seed | falls % range | Δ falls vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|
 | hand analog timer (A1) | 1 | 0.43 | | 6.2 | | reference | reference |
-| three cells, recurrent, random start (T1) | 5 | 0.63 / 0.59 / 0.86 / 0.71 / 0.11 | 0.11–0.86 | 2.2 / 0.0 / 0.3 / 2.9 / 1.4 | 0.0–2.9 | -4.8 (-13.0 to +1.7) | +0.18 (-0.00 to +0.35) |
-| two cells, no recurrence, random start (T0nr) | 5 | 0.18 / 0.04 / 0.02 / 0.64 / 0.24 | 0.02–0.64 | 0.0 / 0.0 / 0.2 / 0.0 / 0.0 | 0.0–0.2 | -6.2 (-13.8 to -0.2) | -0.17 (-0.33 to -0.02) |
-| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.00 / 0.00 / 0.07 / 0.00 / 0.00 | 0.00–0.07 | 7.0 / 7.4 / 5.8 / 7.9 / 0.5 | 0.5–7.9 | -0.5 (-10.2 to +8.9) | -0.42 (-0.58 to -0.27) |
-| two cells, no recurrence, adapted (T0nr) | 5 | 0.69 / 0.13 / 0.65 / 0.61 / 0.00 | 0.00–0.69 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -6.2 (-13.8 to -0.2) | +0.01 (-0.16 to +0.17) |
-| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.86 / 0.47 / 0.84 / 0.28 / 0.00 | 0.00–0.86 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -6.2 (-13.7 to -0.2) | +0.09 (-0.09 to +0.27) |
+| three cells, recurrent, random start (T1) | 5 | 0.63 / 0.59 / 0.86 / 0.71 / 0.11 | 0.11–0.86 | 2.2 / 0.0 / 0.3 / 2.9 / 1.4 | 0.0–2.9 | -4.8 (-13.2 to +1.7) | +0.15 (-0.03 to +0.32) |
+| two cells, no recurrence, random start (T0nr) | 5 | 0.18 / 0.04 / 0.02 / 0.64 / 0.24 | 0.02–0.64 | 0.0 / 0.0 / 0.2 / 0.0 / 0.0 | 0.0–0.2 | -6.2 (-13.7 to -0.1) | -0.20 (-0.37 to -0.05) |
+| two cells, no recurrence, trainable τ, random start (T0nr_r) | 5 | 0.00 / 0.00 / 0.07 / 0.00 / 0.00 | 0.00–0.07 | 7.0 / 7.4 / 5.8 / 7.9 / 0.5 | 0.5–7.9 | -0.5 (-10.0 to +8.7) | -0.41 (-0.56 to -0.27) |
+| two cells, no recurrence, adapted (T0nr) | 5 | 0.69 / 0.13 / 0.65 / 0.61 / 0.00 | 0.00–0.69 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -6.2 (-13.7 to -0.2) | -0.01 (-0.18 to +0.15) |
+| two cells, no recurrence, trainable τ, adapted (T0nr_r) | 5 | 0.86 / 0.47 / 0.84 / 0.28 / 0.00 | 0.00–0.86 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -6.2 (-13.8 to -0.2) | +0.06 (-0.12 to +0.23) |
 
 Validation-selected circuit per arm (selected on `runs/ledge_val_cells`), held-out, against the hand timer:
 
 | arm | mismatch | selected seed | success | falls % | Δ falls, points (95 % CI) | Δ recovery (95 % CI) |
 |---|---|---|---|---|---|---|
 | T1, random start | 10 % | 1 | 0.96 | 0.0 | -1.7 (-5.6 to +0.0) | +0.23 (+0.10 to +0.37) |
-| T0nr, random start | 10 % | 2 | 0.95 | 0.0 | -1.7 (-5.6 to +0.0) | +0.20 (+0.08 to +0.35) |
-| T0nr_r, random start | 10 % | 3 | 0.96 | 0.0 | -1.7 (-5.7 to +0.0) | +0.23 (+0.11 to +0.37) |
-| T0nr, adapted | 10 % | 1 | 0.93 | 0.0 | -1.7 (-5.7 to +0.0) | +0.19 (+0.06 to +0.34) |
-| T0nr_r, adapted | 10 % | 2 | 0.94 | 0.0 | -1.7 (-5.6 to +0.0) | +0.20 (+0.08 to +0.34) |
-| T1, random start | 20 % | 1 | 0.96 | 0.0 | -8.2 (-16.6 to -1.7) | +0.38 (+0.24 to +0.52) |
-| T0nr, random start | 20 % | 0 | 0.60 | 0.0 | -8.2 (-16.8 to -1.7) | +0.01 (-0.17 to +0.19) |
-| T0nr_r, random start | 20 % | 0 | 0.00 | 0.0 | -8.2 (-16.6 to -1.7) | -0.60 (-0.73 to -0.46) |
-| T0nr, adapted | 20 % | 1 | 0.81 | 0.0 | -8.2 (-16.8 to -1.8) | +0.21 (+0.02 to +0.40) |
-| T0nr_r, adapted | 20 % | 2 | 0.92 | 0.0 | -8.2 (-16.8 to -1.7) | +0.33 (+0.19 to +0.47) |
-| T1, random start | 30 % | 2 | 0.86 | 0.3 | -5.9 (-13.5 to +0.0) | +0.43 (+0.25 to +0.60) |
-| T0nr, random start | 30 % | 3 | 0.64 | 0.0 | -6.2 (-13.7 to -0.2) | +0.21 (+0.01 to +0.41) |
-| T0nr_r, random start | 30 % | 2 | 0.07 | 5.8 | -0.4 (-10.0 to +9.4) | -0.36 (-0.53 to -0.20) |
-| T0nr, adapted | 30 % | 0 | 0.69 | 0.0 | -6.2 (-13.7 to -0.2) | +0.26 (+0.06 to +0.46) |
-| T0nr_r, adapted | 30 % | 0 | 0.86 | 0.0 | -6.2 (-13.9 to -0.2) | +0.43 (+0.25 to +0.61) |
+| T0nr, random start | 10 % | 2 | 0.95 | 0.0 | -1.7 (-5.6 to +0.0) | +0.22 (+0.09 to +0.36) |
+| T0nr_r, random start | 10 % | 3 | 0.96 | 0.0 | -1.7 (-5.6 to +0.0) | +0.23 (+0.11 to +0.37) |
+| T0nr, adapted | 10 % | 1 | 0.93 | 0.0 | -1.7 (-5.6 to +0.0) | +0.20 (+0.07 to +0.35) |
+| T0nr_r, adapted | 10 % | 2 | 0.94 | 0.0 | -1.7 (-5.7 to +0.0) | +0.21 (+0.09 to +0.35) |
+| T1, random start | 20 % | 1 | 0.96 | 0.0 | -8.2 (-16.7 to -1.7) | +0.38 (+0.23 to +0.52) |
+| T0nr, random start | 20 % | 0 | 0.60 | 0.0 | -8.2 (-17.1 to -1.8) | +0.02 (-0.16 to +0.20) |
+| T0nr_r, random start | 20 % | 0 | 0.00 | 0.0 | -8.2 (-16.9 to -1.7) | -0.59 (-0.72 to -0.45) |
+| T0nr, adapted | 20 % | 1 | 0.81 | 0.0 | -8.2 (-16.7 to -1.7) | +0.22 (+0.02 to +0.41) |
+| T0nr_r, adapted | 20 % | 2 | 0.92 | 0.0 | -8.2 (-16.9 to -1.7) | +0.33 (+0.19 to +0.48) |
+| T1, random start | 30 % | 2 | 0.86 | 0.3 | -5.9 (-13.4 to +0.1) | +0.43 (+0.25 to +0.60) |
+| T0nr, random start | 30 % | 3 | 0.64 | 0.0 | -6.2 (-13.8 to -0.2) | +0.22 (+0.00 to +0.42) |
+| T0nr_r, random start | 30 % | 2 | 0.07 | 5.8 | -0.4 (-10.2 to +9.4) | -0.35 (-0.52 to -0.19) |
+| T0nr, adapted | 30 % | 0 | 0.69 | 0.0 | -6.2 (-13.8 to -0.2) | +0.26 (+0.05 to +0.46) |
+| T0nr_r, adapted | 30 % | 0 | 0.86 | 0.0 | -6.2 (-13.8 to -0.2) | +0.44 (+0.25 to +0.61) |
 
 ## 4. Minimal two-cell circuits: no recurrent couplings and no biases (5 % mismatch)
 
@@ -90,24 +90,24 @@ Validation-selected circuit per arm (selected on `runs/ledge_val_cells`), held-o
 | controller | seeds | success per seed | success range | falls % per seed | falls % range | Δ falls vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|
 | hand analog timer (A1) | 1 | 0.90 | | 0.0 | | reference | reference |
-| no recurrence, with biases (T0nr) | 5 | 0.94 / 0.34 / 0.94 / 0.87 / 0.00 | 0.00–0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | -0.13 (-0.21 to -0.05) |
-| no recurrence, with biases, trainable τ (T0nr_r) | 5 | 0.95 / 0.98 / 1.00 / 0.96 / 0.00 | 0.00–1.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | +0.06 (+0.00 to +0.15) |
-| trained bias-free (T0min) | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00–0.00 | 56.6 / 56.5 / 57.7 / 55.4 / 56.8 | 55.4–57.7 | +56.6 (+45.3 to +67.5) | -0.90 (-0.96 to -0.82) |
-| trained bias-free, trainable τ (T0min_r) | 5 | 0.48 / 0.48 / 0.48 / 0.48 / 0.47 | 0.47–0.48 | 46.9 / 49.9 / 48.4 / 46.9 / 49.4 | 46.9–49.9 | +48.3 (+36.3 to +60.3) | -0.42 (-0.56 to -0.29) |
-| biases removed after training (T0nr) | not run | | | | | | |
-| biases removed after training, trainable τ (T0nr_r) | not run | | | | | | |
+| no recurrence, with biases (T0nr) | 5 | 0.94 / 0.34 / 0.94 / 0.87 / 0.00 | 0.00–0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | -0.28 (-0.36 to -0.20) |
+| no recurrence, with biases, trainable τ (T0nr_r) | 5 | 0.95 / 0.98 / 1.00 / 0.96 / 0.00 | 0.00–1.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | -0.12 (-0.18 to -0.04) |
+| trained bias-free (T0min) | 5 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.00–0.00 | 56.6 / 56.5 / 57.7 / 55.4 / 56.8 | 55.4–57.7 | +56.6 (+45.4 to +67.5) | -0.90 (-0.96 to -0.82) |
+| trained bias-free, trainable τ (T0min_r) | 5 | 0.48 / 0.48 / 0.48 / 0.48 / 0.47 | 0.47–0.48 | 46.9 / 49.9 / 48.4 / 46.9 / 49.4 | 46.9–49.9 | +48.3 (+36.1 to +60.3) | -0.42 (-0.56 to -0.28) |
+| biases removed after training (T0nr) | 5 | 0.88 / 0.94 / 0.93 / 0.97 / 0.00 | 0.00–0.97 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | -0.16 (-0.22 to -0.07) |
+| biases removed after training, trainable τ (T0nr_r) | 5 | 0.95 / 1.00 / 0.97 / 0.98 / 0.00 | 0.00–1.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | +0.0 (+0.0 to +0.0) | -0.12 (-0.18 to -0.04) |
 
 ### Bump escape (`bump_v1`)
 
 | controller | seeds | success per seed | success range | crashes % per seed | crashes % range | Δ crashes vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
 |---|---|---|---|---|---|---|---|
 | hand analog timer (A1) | 1 | 0.67 | | 1.8 | | reference | reference |
-| no recurrence, with biases (T0nr) | 5 | 0.86 / 0.86 / 0.90 / 0.88 / 0.85 | 0.85–0.90 | 0.0 / 0.0 / 1.2 / 0.0 / 0.0 | 0.0–1.2 | -1.6 (-3.1 to -0.4) | +0.19 (+0.05 to +0.33) |
-| no recurrence, with biases, trainable τ (T0nr_r) | 5 | 0.96 / 0.95 / 0.68 / 0.95 / 0.93 | 0.68–0.96 | 0.0 / 1.1 / 1.3 / 0.0 / 0.0 | 0.0–1.3 | -1.3 (-2.9 to -0.0) | +0.22 (+0.11 to +0.34) |
-| trained bias-free (T0min) | not run | | | | | | |
-| trained bias-free, trainable τ (T0min_r) | not run | | | | | | |
-| biases removed after training (T0nr) | not run | | | | | | |
-| biases removed after training, trainable τ (T0nr_r) | not run | | | | | | |
+| no recurrence, with biases (T0nr) | 5 | 0.86 / 0.86 / 0.90 / 0.88 / 0.85 | 0.85–0.90 | 0.0 / 0.0 / 1.2 / 0.0 / 0.0 | 0.0–1.2 | -1.6 (-3.1 to -0.4) | +0.19 (+0.06 to +0.33) |
+| no recurrence, with biases, trainable τ (T0nr_r) | 5 | 0.96 / 0.95 / 0.68 / 0.95 / 0.93 | 0.68–0.96 | 0.0 / 1.1 / 1.3 / 0.0 / 0.0 | 0.0–1.3 | -1.3 (-2.9 to -0.0) | +0.22 (+0.11 to +0.35) |
+| trained bias-free (T0min) | 5 | 0.85 / 0.84 / 0.85 / 0.85 / 0.85 | 0.84–0.85 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.8 (-3.2 to -0.7) | +0.17 (+0.03 to +0.32) |
+| trained bias-free, trainable τ (T0min_r) | 5 | 0.90 / 0.92 / 0.83 / 0.77 / 0.90 | 0.77–0.92 | 3.4 / 0.1 / 0.3 / 4.7 / 2.3 | 0.1–4.7 | +0.4 (-1.1 to +1.8) | +0.19 (+0.08 to +0.32) |
+| biases removed after training (T0nr) | 5 | 0.82 / 0.82 / 0.82 / 0.85 / 0.73 | 0.73–0.85 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.0–0.0 | -1.8 (-3.3 to -0.7) | +0.13 (-0.01 to +0.28) |
+| biases removed after training, trainable τ (T0nr_r) | 5 | 0.96 / 0.96 / 0.98 / 0.94 / 0.95 | 0.94–0.98 | 0.0 / 0.0 / 0.8 / 0.0 / 0.0 | 0.0–0.8 | -1.6 (-3.2 to -0.5) | +0.29 (+0.18 to +0.41) |
 
 ## 5. Bits per parameter (E4) and the sampled digital controller (B4) on bump escape (4 cm, 5 % mismatch)
 
