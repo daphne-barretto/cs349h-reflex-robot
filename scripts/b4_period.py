@@ -11,8 +11,9 @@ at 3.125, 6.25, 12.5, 25, 50 and 100 ms, with continuous values and with 8-bit c
 the same solver step (runs/ledge_conv_dt3): paired difference in falls and in recovery on identical (instance, pose)
 cells (success of an arm = mean over its seeds of the per-seed per-encounter success, a seed with no valid encounter
 counting as 0), two-way cluster bootstrap; once for all five seeds of both, once for the validation-selected seed of
-each (B4 selected on runs/ledge_P_val, the circuit on runs/ledge_val_5pct). B4 "matches" the circuit when the
-intervals of both differences include 0.
+each (B4 selected on runs/ledge_P_val, the circuit on runs/ledge_val_5pct). B4 is "below" the circuit when it falls
+more or recovers less with an interval that excludes 0, "above" when it recovers more with an interval that excludes
+0, and "matches" otherwise; the slowest period at which it is not below is reported for both comparisons.
 """
 
 import json
@@ -71,9 +72,10 @@ def period(md):
            "with a 95 % two-way cluster bootstrap interval. *All seeds*: the mean over the five B4 seeds against the mean over the five circuit "
            "seeds (a seed that lost the reflex counts with its own success). *Selected seed*: the B4 seed chosen on the validation set against "
            "the circuit seed chosen on the validation set (rule of `scripts/val_select.py`), i.e. the controllers one would deploy. "
-           "B4 *matches* when the interval of the fall difference and the interval of the recovery difference both include 0.", "",
+           "Verdict per comparison: *below* when B4 falls more or recovers less with an interval that excludes 0, *above* when it recovers "
+           "more with an interval that excludes 0 (and does not fall more), *matches* otherwise.", "",
            "| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | all seeds: Δ falls, points (95 % CI) | "
-           "all seeds: Δ recovery (95 % CI) | matches | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | matches |",
+           "all seeds: Δ recovery (95 % CI) | verdict | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | verdict |",
            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     ref = fi.find("runs/ledge_conv_dt3", "T1", None, "ledge_B2")
     if not ref:
@@ -84,7 +86,7 @@ def period(md):
     ref_sel = [r for s_, r in ref if s_ == rseed]
     best = {"all": {}, "sel": {}}
     ran = set()
-    inc = lambda c: c[0] <= 0 <= c[1]
+    verdict = lambda cf, cr: "below" if (cf[0] > 0 or cr[1] < 0) else "above" if cr[0] > 0 else "matches"
     for q, qlab in (("q0", "continuous"), ("q8", "8 bit")):
         for tagp, ms in PERIODS:
             runs = fi.find("runs/ledge_P2", f"{tagp}{q}")
@@ -99,21 +101,21 @@ def period(md):
                 continue
             ran.add(q)
             (df, cf), (dr, cr), _ = fi.arm_difference([fi.ps.load(r) for _, r in runs], [fi.ps.load(r) for _, r in ref], fi.rng_for("b4", tagp, q))
-            m_all = inc(cf) and inc(cr)
-            if m_all:
+            v_all = verdict(cf, cr)
+            if v_all != "below":
                 best["all"][q] = ms
-            row += f"{df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | {'yes' if m_all else 'no'} | "
+            row += f"{df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | {v_all} | "
             seed, run = fi.pick_by_validation("runs/ledge_P_val", "ledge_P2", f"{tagp}{q}", runs)
             if run is None or not ref_sel:
                 md.append(row + "validation runs missing | | |")
                 continue
             rr = fi.res(run)
             (df2, cf2), (dr2, cr2), _ = fi.arm_difference([fi.ps.load(run)], [fi.ps.load(ref_sel[0])], fi.rng_for("b4sel", tagp, q))
-            m_sel = inc(cf2) and inc(cr2)
-            if m_sel:
+            v_sel = verdict(cf2, cr2)
+            if v_sel != "below":
                 best["sel"][q] = ms
             md.append(row + f"seed {seed}: {fi.val(rr['encounter_success']):.2f} ({100 * fi.val(rr['failure_rate']):.1f}) | "
-                            f"{dr2:+.2f} ({cr2[0]:+.2f} to {cr2[1]:+.2f}) | {'yes' if m_sel else 'no'} |")
+                            f"{dr2:+.2f} ({cr2[0]:+.2f} to {cr2[1]:+.2f}) | {v_sel} |")
     R = [fi.res(r) for _, r in ref]
     line = (f"Reference, three-cell circuit T1 at a 3.125 ms solver step: success {fi.seeds_txt([r['encounter_success'] for r in R])}, "
             f"falls {fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} %")
@@ -126,8 +128,8 @@ def period(md):
         md += [f"The sweep is in progress: {n_done} of {2 * len(PERIODS)} arms have all their seeds; no conclusion yet.", ""]
         return
     for key, lab in (("all", "all seeds"), ("sel", "selected seed")):
-        md.append(f"Slowest period that matches the circuit, {lab}: "
-                  + "; ".join(f"{name[q]}: " + (f"{best[key][q]:g} ms" if q in best[key] else "no period matches" if q in ran else "not run") for q in ("q0", "q8")) + ".")
+        md.append(f"Slowest period at which B4 is not below the circuit, {lab}: "
+                  + "; ".join(f"{name[q]}: " + (f"{best[key][q]:g} ms" if q in best[key] else "none" if q in ran else "not run") for q in ("q0", "q8")) + ".")
     md.append("")
 
 

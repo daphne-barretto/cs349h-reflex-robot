@@ -21,24 +21,25 @@ Largest change of a success value of a reported controller at a finer step: 0.00
 
 ## B4 against its control period, solver step 3.125 ms (ledge, 5 % mismatch for the circuit, held-out set)
 
-Two stages (300 + 150 steps), five seeds. B4 has no mismatch model: its rollouts are the same on every instance (64 distinct rollouts). Two comparisons with the three-cell circuit T1 evaluated at the same solver step, both paired on identical (instance, pose) cells with a 95 % two-way cluster bootstrap interval. *All seeds*: the mean over the five B4 seeds against the mean over the five circuit seeds (a seed that lost the reflex counts with its own success). *Selected seed*: the B4 seed chosen on the validation set against the circuit seed chosen on the validation set (rule of `scripts/val_select.py`), i.e. the controllers one would deploy. B4 *matches* when the interval of the fall difference and the interval of the recovery difference both include 0.
+Two stages (300 + 150 steps), five seeds. B4 has no mismatch model: its rollouts are the same on every instance (64 distinct rollouts). Two comparisons with the three-cell circuit T1 evaluated at the same solver step, both paired on identical (instance, pose) cells with a 95 % two-way cluster bootstrap interval. *All seeds*: the mean over the five B4 seeds against the mean over the five circuit seeds (a seed that lost the reflex counts with its own success). *Selected seed*: the B4 seed chosen on the validation set against the circuit seed chosen on the validation set (rule of `scripts/val_select.py`), i.e. the controllers one would deploy. Verdict per comparison: *below* when B4 falls more or recovers less with an interval that excludes 0, *above* when it recovers more with an interval that excludes 0 (and does not fall more), *matches* otherwise.
 
-| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | all seeds: Δ falls, points (95 % CI) | all seeds: Δ recovery (95 % CI) | matches | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | matches |
+| period (ms) | converters and weights | seeds | success per seed | falls % per seed | stalled per seed | all seeds: Δ falls, points (95 % CI) | all seeds: Δ recovery (95 % CI) | verdict | selected seed: success (falls %) | selected: Δ recovery (95 % CI) | verdict |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 3.125 | continuous | 5 | 0.92 / 0.96 / 1.00 / 0.00 / 0.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 0.00 / 1.00 / 1.00 | +0.0 (+0.0 to +0.0) | -0.30 (-0.35 to -0.26) | no | validation runs missing | | |
-| 6.25 | continuous | 5 | 0.94 / 0.92 / 0.00 / 0.93 / 0.91 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 1.00 / 0.00 / 0.02 | +0.0 (+0.0 to +0.0) | -0.14 (-0.18 to -0.09) | no | validation runs missing | | |
-| 12.5 | continuous | 5 | 0.95 / – / 0.82 / 0.98 / 0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / – / 0.03 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.20 to -0.08) | no | validation runs missing | | |
-| 25 | continuous | 5 | 0.00 / 0.00 / 0.00 / 0.98 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 1.00 / 1.00 / 0.02 / 0.00 | +0.0 (+0.0 to +0.0) | -0.50 (-0.55 to -0.45) | no | validation runs missing | | |
-| 50 | continuous | 1 | 0.00 | 0.0 | 1.00 | 1 of 5 seeds finished | | | | | |
-| 100 | continuous | not run | | | | | | | | | |
-| 3.125 | 8 bit | 5 | 0.96 / 0.00 / 0.89 / 0.93 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 1.00 / 0.00 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.19 to -0.08) | no | validation runs missing | | |
-| 6.25 | 8 bit | 5 | 0.00 / – / – / 0.96 / 0.87 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / – / – / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.51 (-0.56 to -0.46) | no | validation runs missing | | |
-| 12.5 | 8 bit | 5 | 1.00 / 0.88 / – / 0.00 / 0.93 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / – / 1.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.32 (-0.36 to -0.28) | no | validation runs missing | | |
-| 25 | 8 bit | 4 | 0.00 / 0.96 / 0.93 / 0.00 | 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 0.00 / 0.00 / 1.00 | 4 of 5 seeds finished | | | | | |
-| 50 | 8 bit | not run | | | | | | | | | |
-| 100 | 8 bit | not run | | | | | | | | | |
+| 3.125 | continuous | 5 | 0.92 / 0.96 / 1.00 / 0.00 / 0.00 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 0.00 / 1.00 / 1.00 | +0.0 (+0.0 to +0.0) | -0.30 (-0.35 to -0.26) | below | seed 2: 1.00 (0.0) | +0.13 (+0.05 to +0.22) | above |
+| 6.25 | continuous | 5 | 0.94 / 0.92 / 0.00 / 0.93 / 0.91 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / 1.00 / 0.00 / 0.02 | +0.0 (+0.0 to +0.0) | -0.14 (-0.18 to -0.09) | below | seed 3: 0.93 (0.0) | +0.06 (-0.06 to +0.18) | matches |
+| 12.5 | continuous | 5 | 0.95 / – / 0.82 / 0.98 / 0.94 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / – / 0.03 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.20 to -0.08) | below | seed 3: 0.98 (0.0) | +0.11 (+0.02 to +0.21) | above |
+| 25 | continuous | 5 | 0.00 / 0.00 / 0.00 / 0.98 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 1.00 / 1.00 / 0.02 / 0.00 | +0.0 (+0.0 to +0.0) | -0.50 (-0.55 to -0.45) | below | seed 3: 0.98 (0.0) | +0.11 (+0.01 to +0.21) | above |
+| 50 | continuous | 5 | 0.00 / 0.00 / – / 0.00 / – | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 1.00 / – / 1.00 / – | +0.0 (+0.0 to +0.0) | -0.88 (-0.93 to -0.83) | below | seed 0: 0.00 (0.0) | -0.87 (-0.95 to -0.78) | below |
+| 100 | continuous | 5 | 0.00 / – / – / 0.00 / – | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / – / – / 1.00 / – | +0.0 (+0.0 to +0.0) | -0.88 (-0.93 to -0.83) | below | seed 0: 0.00 (0.0) | -0.87 (-0.95 to -0.78) | below |
+| 3.125 | 8 bit | 5 | 0.96 / 0.00 / 0.89 / 0.93 / 0.92 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 1.00 / 0.00 / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.14 (-0.19 to -0.08) | below | seed 2: 0.89 (0.0) | +0.02 (-0.08 to +0.11) | matches |
+| 6.25 | 8 bit | 5 | 0.00 / – / – / 0.96 / 0.87 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / – / – / 0.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.51 (-0.56 to -0.46) | below | seed 3: 0.96 (0.0) | +0.09 (+0.00 to +0.18) | above |
+| 12.5 | 8 bit | 5 | 1.00 / 0.88 / – / 0.00 / 0.93 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.00 / 0.00 / – / 1.00 / 0.00 | +0.0 (+0.0 to +0.0) | -0.32 (-0.36 to -0.28) | below | seed 0: 1.00 (0.0) | +0.13 (+0.04 to +0.22) | above |
+| 25 | 8 bit | 5 | 0.00 / 0.96 / 0.93 / 0.00 / – | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 1.00 / 0.00 / 0.00 / 1.00 / – | +0.0 (+0.0 to +0.0) | -0.50 (-0.55 to -0.45) | below | seed 1: 0.96 (0.0) | +0.09 (-0.02 to +0.20) | matches |
+| 50 | 8 bit | 5 | 0.96 / – / – / 0.79 / – | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | 0.02 / – / – / 0.00 / – | +0.0 (+0.0 to +0.0) | -0.53 (-0.58 to -0.47) | below | seed 0: 0.96 (0.0) | +0.09 (-0.02 to +0.20) | matches |
+| 100 | 8 bit | 5 | 0.00 / 0.00 / – / – / 0.00 | 3.1 / 0.0 / 1.6 / 0.0 / 0.0 | 0.86 / 1.00 / – / – / 1.00 | +0.9 (+0.0 to +2.2) | -0.88 (-0.93 to -0.83) | below | seed 1: 0.00 (0.0) | -0.87 (-0.95 to -0.78) | below |
 
-Reference, three-cell circuit T1 at a 3.125 ms solver step: success 0.90 / 0.87 / 0.90 / 0.87 / 0.86, falls 0.0 / 0.0 / 0.0 / 0.0 / 0.0 %.
+Reference, three-cell circuit T1 at a 3.125 ms solver step: success 0.90 / 0.87 / 0.90 / 0.87 / 0.86, falls 0.0 / 0.0 / 0.0 / 0.0 / 0.0 %; validation-selected seed 1: 0.87 (0.0 % falls).
 
-The sweep is in progress: 7 of 12 arms have all their seeds; no conclusion yet.
+Slowest period at which B4 is not below the circuit, all seeds: continuous: none; 8 bit: none.
+Slowest period at which B4 is not below the circuit, selected seed: continuous: 25 ms; 8 bit: 50 ms.
 
