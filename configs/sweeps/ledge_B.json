@@ -58,10 +58,7 @@
         "ctrl.n_hidden": 1,
         "train.steps": 600
       },
-      "seeds": [
-        0,
-        1
-      ]
+      "seeds": [0, 1, 2, 3, 4]
     },
     "T2": {
       "set": {

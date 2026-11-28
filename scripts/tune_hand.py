@@ -7,8 +7,10 @@
 The fixed hand timer of the paper (B1) was chosen once from twelve settings on ideal hardware and 5 % mismatch. Here
 its constants are searched separately at 5, 10, 20 and 30 % mismatch on the same validation sets the trained circuits
 use for seed selection: latch self-coupling w_hh, latch input gain G, reversal gains A (right motor) and B (left
-motor), stop gain g0 and a bias z_h on the latch cell: 6 x 2 x 3 x 3 x 2 x 3 = 648 settings per level, against five
-seeds for a trained circuit, so the selection budget favours the hand timer.
+motor), stop gain g0 and a bias z_h on the latch cell: 8 x 2 x 3 x 6 x 2 x 3 = 1728 settings per level, against five
+seeds for a trained circuit, so the selection budget favours the hand timer. (A first grid of 648 settings had its
+optimum at the lowest w_hh and B, and a second of 1152 at the lowest B again; the grid was extended downward twice,
+to w_hh 0.3 and to B 0, so that the selected setting is not cut off by the grid.)
 
 Selection rule per level (the trained circuits' rule): highest validation success rounded to the nearest 0.005,
 then the lower validation fall or crash rate, then the setting closest to the fixed design. The selected settings are
@@ -23,8 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
-GRID = {"w_hh": (0.6, 0.7, 0.8, 0.85, 0.9, 0.95), "G": (4.0, 8.0), "A": (3.0, 5.0, 7.0), "B": (0.8, 1.3, 2.0), "g0": (6.0, 10.0),
-        "z_h": (-0.5, 0.0, 0.5)}
+GRID = {"w_hh": (0.3, 0.45, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95), "G": (4.0, 8.0), "A": (3.0, 5.0, 7.0), "B": (0.0, 0.2, 0.4, 0.8, 1.3, 2.0),
+        "g0": (6.0, 10.0), "z_h": (-0.5, 0.0, 0.5)}
 LEVELS = (0.05, 0.1, 0.2, 0.3)
 FIXED = {"ledge": {"w_hh": 0.8, "G": 8.0, "A": 5.0, "B": 1.3, "g0": 10.0, "z_h": 0.0},
          "bump": {"w_hh": 0.85, "G": 8.0, "A": 5.0, "B": 1.3, "g0": 10.0, "z_h": 0.0}}

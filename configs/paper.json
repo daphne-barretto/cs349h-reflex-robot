@@ -1,0 +1,1515 @@
+{
+ "about": "Frozen pipeline for the results of the paper: every sweep in dependency order, every re-evaluation with its overrides, and every report script with the files it writes. Run with scripts/reproduce.py.",
+ "environment": {
+  "python": "3.12",
+  "packages": {
+   "jax": "0.7.2",
+   "jaxlib": "0.7.2",
+   "diffrax": "0.7.0",
+   "equinox": "0.13.8",
+   "optax": "0.2.5",
+   "lineax": "0.1.0",
+   "optimistix": "0.1.0",
+   "jaxtyping": "0.3.2",
+   "numpy": "2.5.5",
+   "scipy": "1.18.1",
+   "sympy": "1.14.0",
+   "networkx": "3.7",
+   "matplotlib": "3.11.2"
+  },
+  "ark": "git+https://github.com/WangYuNeng/Ark.git@b7c92449685b4e4be2abc4f50157dd766304ccf2",
+  "setup": "bash scripts/setup_env.sh",
+  "precision": "float64, CPU"
+ },
+ "checkpoints": "checkpoints/",
+ "steps": [
+  {
+   "sweep": "configs/sweeps/bump_A.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_A2cm.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B3v1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B3v2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B4t1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_B4t2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_C1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_C2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Cm1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Cm2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_CmF1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_CmF2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_CmF3.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_CmF4s.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Cw.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_D1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_D2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_D3.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_D4.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_D5.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E4_cont.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E4_round.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E4_train.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E6r1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E6r2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E6z1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_E6z2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F3.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F4.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F4l.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F4s.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F5.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_F6.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Fz1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Fz2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Fz3.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Fz4.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_G1.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_G2.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_H.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_A.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B3.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B3b.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B3v1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B3v2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4d1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4d2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4p1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4p2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4q1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4t1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4t2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4v1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B4v2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5_s2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5b.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5c.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5d1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_B5d.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C4.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C5.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C5b.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_C5d.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E2n6.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E2n6b.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E4_cont.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E4_round.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E4_train.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5a1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5a2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5d1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5d2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5w2v.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5w3v.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E5w4v.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6c1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6c2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6n1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6n2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6nf1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6nf2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6tau1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6tau2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6nw.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6r1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6r2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc3.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc3v.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc4.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6rc5.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6z1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_E6z2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_P1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_P2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_S1.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_S2.json"
+  },
+  {
+   "sweep": "configs/sweeps/ledge_S3.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase2_hand_gain.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase2_noise_confirm.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase2_tier1.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase2_tier2.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase2_val.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase3_ideal.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase3_core.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase3_ext.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase3_matched.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase4_quant.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase4_quant_train.json"
+  },
+  {
+   "sweep": "configs/sweeps/phase4_quant_train2.json"
+  },
+  {
+   "run": [
+    "python",
+    "scripts/tune_hand.py",
+    "grid",
+    "ledge",
+    "bump"
+   ],
+   "writes": [
+    "runs/_hand_grid"
+   ]
+  },
+  {
+   "run": [
+    "python",
+    "scripts/tune_hand.py",
+    "select"
+   ],
+   "writes": [
+    "configs/sweeps/ledge_Ht.json",
+    "configs/sweeps/bump_Ht.json"
+   ]
+  },
+  {
+   "sweep": "configs/sweeps/ledge_Ht.json"
+  },
+  {
+   "sweep": "configs/sweeps/bump_Ht.json"
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_val_5pct",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6r2",
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "eval.eval_set=ledge_val_v1"
+    ],
+    "variants": "T0,T1,T1r,T0nr,T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_val_5pct",
+    "sources": [
+     "runs/bump_B2",
+     "runs/bump_E6r2"
+    ],
+    "set": [
+     "eval.eval_set=bump_val_v1"
+    ],
+    "variants": "T0,T1,T1r,T0nr,T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_val_cells",
+    "sources": [
+     "runs/ledge_C2",
+     "runs/ledge_E6c2",
+     "runs/ledge_E6rc2",
+     "runs/ledge_E6rc3",
+     "runs/ledge_E6rc4",
+     "runs/ledge_E6rc5"
+    ],
+    "set": [
+     "eval.eval_set=ledge_val_v1"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_val_cells",
+    "sources": [
+     "runs/ledge_C5b"
+    ],
+    "set": [
+     "eval.eval_set=ledge_val_v1"
+    ],
+    "variants": "T0"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_val_cells",
+    "sources": [
+     "runs/bump_C2",
+     "runs/bump_Cm2",
+     "runs/bump_Cw"
+    ],
+    "set": [
+     "eval.eval_set=bump_val_v1"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_val_noise",
+    "sources": [
+     "runs/ledge_E6n2",
+     "runs/ledge_E6nf2",
+     "runs/ledge_E6nw"
+    ],
+    "set": [
+     "eval.eval_set=ledge_val_v1"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_E5w_test",
+    "sources": [
+     "runs/ledge_E5w2v",
+     "runs/ledge_E5w3v",
+     "runs/ledge_E5w4v"
+    ],
+    "set": [
+     "eval.eval_set=ledge_v1"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_transfer_mm0.1",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6tau2",
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "eval_hw.mismatch_rstd=0.1"
+    ],
+    "variants": "T0,T1,T1r,T0nr,T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_transfer_mm0.2",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6tau2",
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "eval_hw.mismatch_rstd=0.2"
+    ],
+    "variants": "T0,T1,T1r,T0nr,T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_transfer_mm0.3",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6tau2",
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "eval_hw.mismatch_rstd=0.3"
+    ],
+    "variants": "T0,T1,T1r,T0nr,T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_dt_half",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_dt_half",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_dt_half",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_dt_half",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_long36",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "sim.duration=36",
+     "sim.n_save=721"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_long36",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "sim.duration=36",
+     "sim.n_save=721"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_long36",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "sim.duration=36",
+     "sim.n_save=721"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_long36",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "sim.duration=36",
+     "sim.n_save=721"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L095",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.95,1.05"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L095",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.95,1.05"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L095",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.95,1.05"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L095",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.wheel_gain=0.95,1.05"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R095",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.05,0.95"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R095",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.05,0.95"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R095",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.05,0.95"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R095",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.wheel_gain=1.05,0.95"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L090",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.9,1.1"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L090",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.9,1.1"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L090",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.wheel_gain=0.9,1.1"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_L090",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.wheel_gain=0.9,1.1"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R090",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.1,0.9"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R090",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.1,0.9"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R090",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.wheel_gain=1.1,0.9"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_wheel_R090",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.wheel_gain=1.1,0.9"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_half",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.cliff_len=0.005"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_half",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.cliff_len=0.005"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_half",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.cliff_len=0.005"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_half",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.cliff_len=0.005"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_double",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.cliff_len=0.02"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_double",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.cliff_len=0.02"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_double",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.cliff_len=0.02"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_ramp_double",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.cliff_len=0.02"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_3cm",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.03,0.08),(0.03,-0.08)"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_3cm",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.03,0.08),(0.03,-0.08)"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_3cm",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.03,0.08),(0.03,-0.08)"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_3cm",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.03,0.08),(0.03,-0.08)"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_5cm",
+    "sources": [
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.05,0.08),(0.05,-0.08)"
+    ],
+    "variants": "T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_5cm",
+    "sources": [
+     "runs/ledge_E6tau2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.05,0.08),(0.05,-0.08)"
+    ],
+    "variants": "T1r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_5cm",
+    "sources": [
+     "runs/ledge_E6r2"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.05,0.08),(0.05,-0.08)"
+    ],
+    "variants": "T0nr_r"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_derisk_sensor_5cm",
+    "sources": [
+     "runs/ledge_C"
+    ],
+    "set": [
+     "robot.cliff_sensors=(0.05,0.08),(0.05,-0.08)"
+    ],
+    "variants": "A1,D1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.05"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_val_2cm",
+    "sources": [
+     "runs/bump_B2",
+     "runs/bump_F1",
+     "runs/bump_F2",
+     "runs/bump_F3",
+     "runs/bump_F4",
+     "runs/bump_F4l",
+     "runs/bump_F4s",
+     "runs/bump_F5",
+     "runs/bump_F6",
+     "runs/bump_Fz3",
+     "runs/bump_Fz4",
+     "runs/bump_G2",
+     "runs/bump_A2cm",
+     "runs/bump_H"
+    ],
+    "set": [
+     "eval.eval_set=bump_val_v1",
+     "bump.crash_depth=0.02",
+     "bump.fall_margin=0.0",
+     "bump.gate_onset=0.08",
+     "bump.onset_margin=0.08",
+     "bump.onset_rearm=0.13",
+     "bump.resume_margin=0.0",
+     "bump.quiet_margin=0.23",
+     "bump.edge_follow_margin=0.0"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_test_2cm",
+    "sources": [
+     "runs/bump_B2",
+     "runs/bump_F4s",
+     "runs/bump_H"
+    ],
+    "set": [
+     "eval.eval_set=bump_v1",
+     "bump.crash_depth=0.02",
+     "bump.fall_margin=0.0",
+     "bump.gate_onset=0.08",
+     "bump.onset_margin=0.08",
+     "bump.onset_rearm=0.13",
+     "bump.resume_margin=0.0",
+     "bump.quiet_margin=0.23",
+     "bump.edge_follow_margin=0.0"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_test_2cm_cells",
+    "sources": [
+     "runs/bump_CmF4s",
+     "runs/bump_Cm2"
+    ],
+    "set": [
+     "eval.eval_set=bump_v1",
+     "bump.crash_depth=0.02",
+     "bump.fall_margin=0.0",
+     "bump.gate_onset=0.08",
+     "bump.onset_margin=0.08",
+     "bump.onset_rearm=0.13",
+     "bump.resume_margin=0.0",
+     "bump.quiet_margin=0.23",
+     "bump.edge_follow_margin=0.0"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_zeroz",
+    "sources": [
+     "runs/ledge_E6r2",
+     "runs/ledge_B2"
+    ],
+    "set": [
+     "ctrl.z_range=0,0"
+    ],
+    "variants": "T0nr,T0nr_r,T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_zeroz",
+    "sources": [
+     "runs/bump_E6r2",
+     "runs/bump_B2"
+    ],
+    "set": [
+     "ctrl.z_range=0,0"
+    ],
+    "variants": "T0nr,T0nr_r,T0,T1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_S_std_on_pos",
+    "sources": [
+     "runs/ledge_C2"
+    ],
+    "set": [
+     "eval_hw.positive=true"
+    ],
+    "variants": "T1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.5"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_S_pos_on_std",
+    "sources": [
+     "runs/ledge_S2"
+    ],
+    "set": [
+     "eval_hw.positive=false"
+    ],
+    "variants": "T1p,T0p"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_S_cur_on_pos",
+    "sources": [
+     "runs/ledge_E6rc5"
+    ],
+    "set": [
+     "eval_hw.positive=true"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_S_curpos_on_std",
+    "sources": [
+     "runs/ledge_S3"
+    ],
+    "set": [
+     "eval_hw.positive=false"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_conv_dt6",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6tau2",
+     "runs/ledge_C",
+     "runs/ledge_C2"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ],
+    "variants": "T0,T1,T1r,A1,D1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_conv_dt3",
+    "sources": [
+     "runs/ledge_B2",
+     "runs/ledge_E6tau2",
+     "runs/ledge_C",
+     "runs/ledge_C2"
+    ],
+    "set": [
+     "sim.dt=0.003125"
+    ],
+    "variants": "T0,T1,T1r,A1,D1"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_conv_dt6",
+    "sources": [
+     "runs/ledge_B4t2"
+    ],
+    "set": [
+     "sim.dt=0.00625"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_conv_dt3",
+    "sources": [
+     "runs/ledge_B4t2"
+    ],
+    "set": [
+     "sim.dt=0.003125"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_P_val",
+    "sources": [
+     "runs/ledge_P2"
+    ],
+    "set": [
+     "eval.eval_set=ledge_val_v1"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_power30",
+    "sources": [
+     "runs/ledge_C2",
+     "runs/ledge_C"
+    ],
+    "set": [
+     "eval.eval_set=ledge_power_v1"
+    ],
+    "variants": "T1,A1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.3"
+    ]
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_power30",
+    "sources": [
+     "runs/ledge_E6rc4"
+    ],
+    "set": [
+     "eval.eval_set=ledge_power_v1"
+    ],
+    "variants": "T1_w_m30,T0_w_m30"
+   }
+  },
+  {
+   "reeval": {
+    "out": "runs/bump_val_e45",
+    "sources": [
+     "runs/bump_E4_round",
+     "runs/bump_E4_train",
+     "runs/bump_E4_cont",
+     "runs/bump_B4t2",
+     "runs/bump_B2"
+    ],
+    "set": [
+     "eval.eval_set=bump_val_v1"
+    ]
+   }
+  },
+  {
+   "run": [
+    "python",
+    "scripts/criterion_sweep.py",
+    "score"
+   ],
+   "writes": [
+    "runs/_rescore"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/analyze_phase2.py"
+   ],
+   "writes": [
+    "docs/results/phase2_objective.md",
+    "docs/results/phase2_tier1.png",
+    "docs/results/phase2_tier2.png"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/analyze_phase3.py"
+   ],
+   "writes": [
+    "docs/results/phase3_robustness.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/analyze_phase4.py"
+   ],
+   "writes": [
+    "docs/results/phase4_fewbit.md",
+    "docs/results/phase4_fewbit.png"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/ledge_calibrate.py"
+   ],
+   "writes": [
+    "docs/results/ledge_calibration.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/analyze_ledge.py"
+   ],
+   "writes": [
+    "docs/results/ledge_results.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/analyze_bump.py"
+   ],
+   "writes": [
+    "docs/results/bump_results.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/bump2cm_score.py",
+    "runs/bump_val_2cm",
+    "--heldout",
+    "runs/bump_test_2cm"
+   ],
+   "writes": [
+    "docs/results/bump_2cm.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/val_select.py",
+    "runs/ledge_val_5pct",
+    "runs/bump_val_5pct",
+    "runs/ledge_val_cells",
+    "runs/bump_val_cells",
+    "runs/ledge_val_noise"
+   ],
+   "writes": [
+    "docs/results/val_selection.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/paired_stats.py"
+   ],
+   "writes": [
+    "docs/results/paired_stats.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/derisk_table.py"
+   ],
+   "writes": [
+    "docs/results/derisk.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/wr4_tables.py"
+   ],
+   "writes": [
+    "docs/results/wr4_tables.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/paper_figures.py"
+   ],
+   "writes": [
+    "docs/results/paper/"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/system_figure.py"
+   ],
+   "writes": [
+    "docs/results/system_figure.pdf",
+    "docs/results/system_figure.png"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/mismatch50.py"
+   ],
+   "writes": [
+    "docs/results/mismatch50.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/final_items.py"
+   ],
+   "writes": [
+    "docs/results/final_items.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/criterion_sweep.py",
+    "report"
+   ],
+   "writes": [
+    "docs/results/criterion_sensitivity.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/b4_period.py"
+   ],
+   "writes": [
+    "docs/results/b4_period.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/tune_hand.py",
+    "report"
+   ],
+   "writes": [
+    "docs/results/hand_tuning.md"
+   ]
+  },
+  {
+   "report": [
+    "python",
+    "scripts/power30.py"
+   ],
+   "writes": [
+    "docs/results/power30.md"
+   ]
+  }
+ ]
+}

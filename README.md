@@ -136,6 +136,24 @@ python scripts/paper_figures.py                  # figures and LaTeX tables unde
 `docs/results/manifest.md` maps every reported number, table and figure
 to its sweep config, variants and seeds.
 
+## Reproducing every number, table and figure
+
+```bash
+python scripts/reproduce.py --list       # the frozen pipeline: sweeps, re-evaluations, report scripts
+python scripts/reproduce.py              # from the checkpoints in checkpoints/: no training
+python scripts/reproduce.py --retrain    # train every sweep again from its definition
+python scripts/reproduce.py --check      # generated tables against the committed versions
+```
+
+`configs/paper.json` freezes the pipeline: package versions, every sweep
+definition in dependency order, every re-evaluation with its overrides and
+every report script with the files it writes. Run directories are not kept
+in git; `checkpoints/` holds the parameters, config and headline numbers of
+every finished run (`scripts/checkpoints.py pack | unpack | list`). The
+default mode unpacks them, evaluates each run again from its own parameters
+under its own config (`scripts/sweep.py run <sweep> --restore`) and compares
+the result with the stored numbers; a deviation above 1e-6 is reported.
+
 ## Videos of any run
 
 ```bash
@@ -191,7 +209,16 @@ scripts/
   val_select.py         validation-selected seed per cell and its held-out result
   paired_stats.py       paired comparisons with cluster bootstrap intervals
   bump2cm_score.py      bump escape at a 2 cm crash tolerance under one fixed criterion
-configs/                base config and sweep definitions (configs/sweeps/)
+  reproduce.py          run the frozen pipeline of configs/paper.json (from checkpoints or by retraining)
+  checkpoints.py        pack finished runs into checkpoints/ and unpack them again
+  mismatch50.py         50 % mismatch: falls split by sign flips, training with positive factors
+  criterion_sweep.py    every comparison re-scored under other recovery criteria, with paired intervals
+  b4_period.py          solver-step convergence and the sampling period of the sampled digital controller
+  tune_hand.py          hand analog timer tuned per mismatch level on the validation sets
+  power30.py            30 % mismatch on a larger held-out set
+  final_items.py        2 cm bump curriculum, no-recurrence and minimal circuits, bits and sampling on the bump task
+configs/                base config, sweep definitions (configs/sweeps/) and the frozen pipeline (paper.json)
+checkpoints/            parameters, configs and headline numbers of the finished runs
 tests/                  test_smoke.py, test_video.py, test_infra.py, test_ledge.py, test_bump.py, test_mlp.py, test_sampled.py
 docs/PLAN.md            project plan, decisions, findings (including negative results), milestones
 docs/results/           result documents, figures and the results manifest

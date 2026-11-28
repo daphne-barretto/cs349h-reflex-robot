@@ -194,6 +194,18 @@ def diff(a_runs, b_runs, variant, label):
     return s(ra, va), s(rb, vb), s(ra, va) - s(rb, vb), lo, hi
 
 
+def diff_falls(a_runs, b_runs, label):
+    """Fall (or crash) rate of A minus B in points, over all rollouts, seed-averaged per (instance, pose) cell."""
+    fa = np.mean([np.load(cache_path(r))["default/fell"].astype(float) for _, r in a_runs], axis=0)
+    fb = np.mean([np.load(cache_path(r))["default/fell"].astype(float) for _, r in b_runs], axis=0)
+    d = 100 * (fa - fb)
+    rng = np.random.default_rng([SEED, zlib.crc32((label + "|falls").encode())])
+    n_i, n_p = d.shape
+    boot = [d[np.ix_(rng.integers(0, n_i, n_i), rng.integers(0, n_p, n_p))].mean() for _ in range(N_BOOT)]
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    return 100 * fa.mean(), 100 * fb.mean(), d.mean(), lo, hi
+
+
 def verdict(d, lo, hi):
     if np.isnan(d):
         return "n/a"
@@ -214,6 +226,7 @@ def report():
             missing.append((group, label, level))
             continue
         res = {v: diff(A, B, v, f"{group}|{label}|{level}|{v}") for v in VARIANTS}
+        res["falls"] = diff_falls(A, B, f"{group}|{label}|{level}")
         rows.append((group, label, level, len(A), len(B), res))
     flips, lost, gained = [], [], []
     for group, label, level, na, nb, res in rows:
@@ -241,6 +254,18 @@ def report():
             continue
         md += [f"### {title}", "", "| group | comparison (A vs B) | level | variant | Δ default (95 % CI) | Δ variant (95 % CI) |", "|---|---|---|---|---|---|"]
         md += [f"| {g} | {l} | {lv} | {v} | {f(r0)} | {f(rv)} |" for g, l, lv, v, r0, rv in items]
+        md.append("")
+    md += ["## Every comparison under the paper's criterion: paired intervals for success and for falls", "",
+           "Falls (crashes on the bump task) are over all rollouts, in points, seed-averaged per (instance, pose) cell; same bootstrap.", ""]
+    for group in dict.fromkeys(r[0] for r in rows):
+        md += [f"### {group}", "", "| comparison (A vs B) | level | seeds A / B | success A / B | Δ success (95 % CI) | verdict | falls % A / B | Δ falls, points (95 % CI) | verdict |",
+               "|---|---|---|---|---|---|---|---|---|"]
+        for g, label, level, na, nb, res in rows:
+            if g != group:
+                continue
+            r, q = res["default"], res["falls"]
+            md.append(f"| {label} | {level} | {na} / {nb} | {r[0]:.2f} / {r[1]:.2f} | {f(r)} | {verdict(*r[2:])} | {q[0]:.1f} / {q[1]:.1f} | "
+                      f"{q[2]:+.1f} ({q[3]:+.1f} to {q[4]:+.1f}) | {verdict(*q[2:]).replace('A > B', 'A falls more').replace('A < B', 'A falls less')} |")
         md.append("")
     md += ["## Every comparison under every variant", "",
            "Cells: success of A / success of B, Δ (95 % CI).", ""]

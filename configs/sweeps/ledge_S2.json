@@ -39,11 +39,7 @@
       "set": {
         "ctrl.n_hidden": 0
       },
-      "seeds": [
-        0,
-        1,
-        2
-      ],
+      "seeds": [0, 1, 2, 3, 4],
       "params_from": "runs/ledge_S1/T0p__s{seed}/params.npz"
     }
   }

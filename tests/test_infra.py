@@ -213,6 +213,56 @@ def test_run_experiment_end_to_end_and_deterministic(tmp_path):
     assert mh["params"]["trained"]["g[sensL->motorL]"] == 3.0 and (tmp_path / "h" / "DONE").exists()
 
 
+@pytest.mark.slow
+def test_restore_evaluates_a_run_again_from_its_saved_parameters(tmp_path):
+    """restore=True: no training, the saved parameters are evaluated under the run's own config and give the same
+    numbers (plain, two-stage and few-bit runs); the check against the checkpoint's stored numbers flags a change."""
+    import shutil
+    from pathlib import Path
+    from reflexbot.experiment import _check_restored, main
+    from reflexbot.sweep import mark_restorable
+    quiet = lambda *a: None
+    a = RunConfig().with_overrides(TINY + ["name=a"])
+    ma = run_experiment(a, tmp_path / "a", log=quiet)
+    stage2 = a.with_overrides([f"params_from={tmp_path / 'a' / 'params.npz'}", "train.finetune=true", "train.steps=2",
+                               "train.batch_offset=3", "name=f"])
+    bits = RunConfig().with_overrides(TINY + ["ctrl.train_bits=3", "name=q"])
+    jobs = []
+    for cfg, name, m in ((a, "a", ma), (stage2, "f", None), (bits, "q", None)):
+        m = m or run_experiment(cfg, tmp_path / name, log=quiet)
+        new = tmp_path / (name + "_restored")
+        new.mkdir()
+        for f in ("config.json", "params.npz"):
+            shutil.copy(tmp_path / name / f, new / f)
+        (new / "CHECKPOINT").write_text(json.dumps({s: {"failure_rate": m["results"][s]["failure_rate"],
+                                                        "collision_rate": m["results"][s]["collision_rate"]}
+                                                    for s in ("initial", "trained")}))
+        if name == "f":
+            (tmp_path / "a" / "params.npz").rename(tmp_path / "a" / "moved.npz")     # a restore does not read the source run
+        r = run_experiment(cfg, new, log=quiet, restore=True)
+        if name == "f":
+            (tmp_path / "a" / "moved.npz").rename(tmp_path / "a" / "params.npz")
+        assert r["results"] == m["results"] and r["params"] == m["params"], name
+        assert len(open(new / "history.csv").read().strip().splitlines()) <= 1, name      # no training step ran
+        assert _check_restored(new, r) == 0.0 and (new / "RESTORED").exists() and not (new / "MISMATCH").exists()
+        jobs.append({"name": name, "variant": "x", "out": str(new), "config": cfg})
+    # the sweep runner restores only runs with a checkpoint whose config is the one the sweep expands to
+    todo = [dict(j) for j in jobs]
+    for j in todo:
+        (Path(j["out"]) / "DONE").unlink()
+    assert mark_restorable(todo) == 3 and all(j["restore"] for j in todo)
+    with pytest.raises(ValueError, match="differs from the sweep definition"):
+        mark_restorable([{**jobs[0], "config": a.with_overrides(["train.steps=7"])}])
+    # the worker checks the restored numbers against the stored ones and reports a mismatch
+    wrong = tmp_path / "a_restored"
+    (wrong / "CHECKPOINT").write_text(json.dumps({"trained": {"failure_rate": ma["results"]["trained"]["failure_rate"] + 0.25}}))
+    (tmp_path / "g.json").write_text(json.dumps([{"name": "a", "variant": "x", "out": str(wrong), "config": a.to_dict(),
+                                                  "restore": True}]))
+    with pytest.raises(SystemExit):
+        main(["--group", str(tmp_path / "g.json")])
+    assert (wrong / "MISMATCH").exists() and (wrong / "DONE").exists()
+
+
 def test_quantize_params_grid():
     from reflexbot.controller import dac_grid
     p = jnp.array([-10.0, -3.0, 0.0, 0.4, 6.0, 9.99, 12.0])

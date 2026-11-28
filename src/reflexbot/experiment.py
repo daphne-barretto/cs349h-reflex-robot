@@ -100,7 +100,17 @@ def _trainable_digital(cfg: RunConfig, robot):
             f"Sampled digital RNN ({c.hidden} cells, {1000 * c.period:.0f} ms, {c.adc_bits}/{c.dac_bits}/{c.weight_bits} bit)")
 
 
-def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
+def _saved_params(out, names):
+    """(initial, trained) parameter vectors a finished run stored in its params.npz."""
+    d = np.load(Path(out) / "params.npz", allow_pickle=True)
+    if [str(n) for n in d["names"]] != [str(n) for n in names]:
+        raise ValueError(f"{out}/params.npz: parameter names do not match this controller")
+    return np.asarray(d["initial"]), np.asarray(d["analog"])
+
+
+def run_experiment(cfg: RunConfig, out, variant: str = "", log=print, restore: bool = False) -> dict:
+    """Train and evaluate one run. restore=True: no training; the run is evaluated again from the parameters it
+    saved earlier (out/params.npz, e.g. unpacked from a checkpoint bundle) under its own config."""
     out = Path(out); out.mkdir(parents=True, exist_ok=True)
     for stale in ("DONE",):
         (out / stale).unlink(missing_ok=True)
@@ -145,7 +155,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                            else np.asarray(fresh.a_trainable))
             model = with_params(train["ctrl"].model, init_params)
 
-        if cfg.params_from:
+        if cfg.params_from and not restore:
             loaded, loaded_names = load_params(cfg.params_from)
             if loaded_names != names:
                 raise ValueError(f"params_from {cfg.params_from}: names {loaded_names} != {names}")
@@ -159,7 +169,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                 if cfg.train.finetune:   # stage 2 of a two-stage run: "initial" is the stage-1 result
                     init_params = np.asarray(loaded)
                 log(f"  loaded parameters from {cfg.params_from}" + (" (fine-tuning)" if cfg.train.finetune else ""))
-        if cfg.train.steps > 0 and (bits > 0 or not cfg.params_from or cfg.train.finetune):
+        if cfg.train.steps > 0 and not restore and (bits > 0 or not cfg.params_from or cfg.train.finetune):
             import equinox as eqx
             opt_state = train["opt"].init(eqx.filter(model, eqx.is_array))
             t0 = time.time()
@@ -183,6 +193,9 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         if cfg.ctrl.quant_bits > 0:      # programmed through b-bit converters: evaluate the rounded values
             init_params = np.asarray(quantize_params(init_params, cfg.ctrl.quant_bits))
             trained_params = np.asarray(quantize_params(trained_params, cfg.ctrl.quant_bits))
+        if restore:
+            init_params, trained_params = _saved_params(out, names)
+            log(f"  restored parameters from {out / 'params.npz'} (evaluation only)")
         params = {"initial": init_params, "trained": trained_params, "names": names}
 
         t0 = time.time()
@@ -223,7 +236,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         mlp, names, to_vec, from_vec, rollout, trained_title = _trainable_digital(cfg, robot)
         mlp_to_vector, mlp_from_vector = to_vec, from_vec
         init_params = np.asarray(mlp_to_vector(mlp))
-        if cfg.params_from:
+        if cfg.params_from and not restore:
             loaded, loaded_names = load_params(cfg.params_from)
             if loaded_names != names:
                 raise ValueError(f"params_from {cfg.params_from}: parameter names do not match this controller")
@@ -234,7 +247,7 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
         opt, step_fn, evaluate = make_policy_train_fns(rollout, loss_fn(cfg), metrics_fn(cfg), task_of(cfg), arena, robot,
                                                        cfg.train.lr, cfg.train.clip)
         timing["build"] = time.time() - t0
-        if cfg.train.steps > 0 and (not cfg.params_from or cfg.train.finetune):
+        if cfg.train.steps > 0 and not restore and (not cfg.params_from or cfg.train.finetune):
             opt_state = opt.init(eqx.filter(mlp, eqx.is_array))
             t0 = time.time()
             for step in range(cfg.train.steps):
@@ -251,6 +264,9 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
                     log(f"  [{time.time() - t_start:6.1f}s] step {step:4d}  loss {loss:.4f}")
             timing["train"] = time.time() - t0
         trained_params = np.asarray(mlp_to_vector(mlp))
+        if restore:
+            init_params, trained_params = _saved_params(out, names)
+            log(f"  restored parameters from {out / 'params.npz'} (evaluation only)")
         params = {"initial": init_params, "trained": trained_params, "names": names}
         t0 = time.time()
         rollouts, plots = {}, {}
@@ -305,6 +321,31 @@ def run_experiment(cfg: RunConfig, out, variant: str = "", log=print) -> dict:
     return m
 
 
+RESTORE_TOL = 1e-6
+
+
+def _check_restored(out, metrics) -> float:
+    """Largest deviation of the restored run's headline numbers from those stored with its checkpoint (CHECKPOINT
+    marker written by scripts/checkpoints.py unpack); writes RESTORED (and MISMATCH when above RESTORE_TOL)."""
+    out = Path(out)
+    marker = out / "CHECKPOINT"
+    stored = json.loads(marker.read_text()) if marker.exists() else {}
+    worst, lines = 0.0, []
+    for stage in ("initial", "trained"):
+        for k, v in (stored.get(stage) or {}).items():
+            new = (metrics.get("results", {}).get(stage) or {}).get(k)
+            if v is None or new is None or (isinstance(v, float) and np.isnan(v) and np.isnan(new)):
+                continue
+            dev = abs(float(new) - float(v))
+            lines.append(f"{stage}.{k}: stored {v!r}, restored {new!r}")
+            worst = max(worst, dev if np.isfinite(dev) else np.inf)
+    (out / "RESTORED").write_text(f"largest deviation {worst:.3g}\n" + "\n".join(lines) + "\n")
+    (out / "MISMATCH").unlink(missing_ok=True)
+    if worst > RESTORE_TOL:
+        (out / "MISMATCH").write_text("\n".join(lines) + "\n")
+    return worst
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="Run one experiment or a group of experiments in this process.")
     p.add_argument("config", nargs="?", help="config.json (RunConfig)")
@@ -323,7 +364,11 @@ def main(argv=None):
                 print(f"skip {j['out']} (DONE)"); continue
             print(f"run  {j['out']}")
             try:
-                run_experiment(cfg, j["out"], variant=j.get("variant", ""))
+                m = run_experiment(cfg, j["out"], variant=j.get("variant", ""), restore=bool(j.get("restore")))
+                if j.get("restore"):
+                    worst = _check_restored(j["out"], m)
+                    if worst > RESTORE_TOL:
+                        failed.append(j["out"]); print(f"MISMATCH {j['out']}: largest deviation {worst:.3g}", flush=True)
             except Exception:              # one failing run must not take the rest of the worker's jobs with it
                 failed.append(j["out"]); traceback.print_exc()
                 print(f"FAILED {j['out']}", flush=True)

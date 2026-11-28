@@ -1,11 +1,7 @@
 {
   "base": "configs/wall_avoid_base.json",
   "out": "runs/ledge_B4q1",
-  "seeds": [
-    0,
-    1,
-    2
-  ],
+  "seeds": [0, 1, 2, 3, 4],
   "common": {
     "task_name": "ledge",
     "robot.sensor_angles": "",

@@ -1,11 +1,7 @@
 {
   "base": "configs/wall_avoid_base.json",
   "out": "runs/bump_G1",
-  "seeds": [
-    0,
-    1,
-    2
-  ],
+  "seeds": [0, 1, 2, 3, 4],
   "common": {
     "task_name": "bump",
     "robot.sensor_angles": "",
