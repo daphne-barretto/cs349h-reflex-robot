@@ -1,4 +1,5 @@
-"""Sensitivity of every comparison to the recovery criterion -> docs/results/criterion_sensitivity.md.
+"""Every comparison with paired intervals -> docs/results/paired_all.md, and its sensitivity to the recovery
+criterion -> docs/results/criterion_sensitivity.md.
 
     python scripts/criterion_sweep.py score [--shard i/n]     # re-score every saved circuit once (cached under runs/_rescore/)
     python scripts/criterion_sweep.py report                  # tables from the cache
@@ -26,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 OUT = Path("docs/results/criterion_sensitivity.md")
+OUT_PAIRED = Path("docs/results/paired_all.md")
 CACHE = Path("runs/_rescore")
 N_BOOT = 5000
 SEED = 20261128
@@ -90,10 +92,23 @@ def comparisons():
         for n in (0.2, 0.5):
             C.append(("T2 noise", "trained in noise (T1n) vs hand timer", f"{m:.0%}, noise {n}", spec("ledge_C2", "T1n", M(m, n)), spec("ledge_C", "A1n", M(m, n))))
             C.append(("T2 noise", "trained in noise (T1n) vs trained without (T1dn)", f"{m:.0%}, noise {n}", spec("ledge_C2", "T1n", M(m, n)), spec("ledge_C4", "T1dn", M(m, n))))
+    for m in (0.0, 0.05, 0.3):
+        for n in (0.2, 0.5):
+            C.append(("T2 noise", "two cells trained in noise (T0n) vs hand timer", f"{m:.0%}, noise {n}", spec("ledge_C5b", "T0n", M(m, n)), spec("ledge_C", "A1n", M(m, n))))
     for m in (0.05, 0.2):
         for n in (0.2, 0.5):
             t = f"{tag(m)}_n{int(round(10 * n))}"
             C.append(("T2 noise", "trainable τ (T1r) vs fixed τ (T1f), both stages in noise", f"{m:.0%}, noise {n}", spec("ledge_E6n2", f"T1r_{t}"), spec("ledge_E6nf2", f"T1f_{t}")))
+            C.append(("T2 noise", "trainable τ (T1r) vs fixed τ (T1), noise-free circuit adapted in noise", f"{m:.0%}, noise {n}", spec("ledge_E6nw", f"T1r_w_{t}"), spec("ledge_E6nw", f"T1_w_{t}")))
+    for n in (0.2, 0.5):
+        C.append(("T2 noise", "noise-free circuit adapted in noise (T1) vs hand timer", f"5%, noise {n}", spec("ledge_E6nw", f"T1_w_m5_n{int(round(10 * n))}"), spec("ledge_C", "A1n", M(0.05, n))))
+    for v in ("T0", "T1", "T1r"):
+        C.append(("T2 at 50 %", f"curriculum 5 → 30 → 50 % ({v}) vs hand timer", "50%", spec("ledge_E6rc5", f"{v}_w_m50"), led_hand(0.5)))
+    for k in (2, 3, 4):
+        for v in ("T1", "T0"):
+            C.append(("T2 speed (E5)", f"{v} vs sampled digital B4, time-scale warm start", f"k = {k}",
+                      spec("ledge_E5w_test", f"{v}_k{k}", None, f"ledge_E5w{k}v"), spec("ledge_E5w_test", f"p12q0_k{k}", None, f"ledge_E5w{k}v")))
+        C.append(("T2 speed (E5)", "T1 vs sampled digital B4, random start", f"k = {k}", spec("ledge_E5a2", f"T1_k{k}"), spec("ledge_E5d2", f"p12q0_k{k}")))
     # ---- bump escape, 4 cm
     b_hand = lambda m: spec("bump_H", "A1", {"eval_hw.mismatch_rstd": m})
     for v in ("T0", "T1", "T1r"):
@@ -206,6 +221,33 @@ def diff_falls(a_runs, b_runs, label):
     return 100 * fa.mean(), 100 * fb.mean(), d.mean(), lo, hi
 
 
+def wall_avoidance(md):
+    """E1 (wall avoidance, 64 instances x 32 poses): paired difference of the collision rate, from the runs' own rollouts."""
+    def runs(variant, m):
+        for sw in ("phase3_core", "phase3_ext"):
+            r = find(spec(sw, variant, M(m)))
+            if r:
+                return r
+        return []
+    md += ["### T1 wall avoidance (E1), collisions over all rollouts", "",
+           "| comparison (A vs B) | mismatch | seeds A / B | collisions % A / B | Δ collisions, points (95 % CI) | verdict |", "|---|---|---|---|---|---|"]
+    for a, b, label in (("trained", "ideal_then", "trained under mismatch vs trained ideally"), ("trained", "hand_g6", "trained under mismatch vs hand circuit")):
+        for m in (0.2, 0.3, 0.4, 0.5):
+            A, B = runs(a, m), runs(b, m)
+            if not A or not B:
+                md.append(f"| {label} | {m:.0%} | not run | | | |")
+                continue
+            col = lambda R: np.mean([np.load(Path(r) / "eval_rollouts.npz")["collided"].astype(float) for _, r in R], axis=0)
+            d = 100 * (col(A) - col(B))
+            rng = np.random.default_rng([SEED, zlib.crc32(f"wall|{label}|{m}".encode())])
+            n_i, n_p = d.shape
+            boot = [d[np.ix_(rng.integers(0, n_i, n_i), rng.integers(0, n_p, n_p))].mean() for _ in range(N_BOOT)]
+            lo, hi = np.percentile(boot, [2.5, 97.5])
+            v = "A collides more" if lo > 0 else "A collides less" if hi < 0 else "not separated"
+            md.append(f"| {label} | {m:.0%} | {len(A)} / {len(B)} | {100 * col(A).mean():.2f} / {100 * col(B).mean():.2f} | {d.mean():+.2f} ({lo:+.2f} to {hi:+.2f}) | {v} |")
+    md.append("")
+
+
 def verdict(d, lo, hi):
     if np.isnan(d):
         return "n/a"
@@ -255,18 +297,26 @@ def report():
         md += [f"### {title}", "", "| group | comparison (A vs B) | level | variant | Δ default (95 % CI) | Δ variant (95 % CI) |", "|---|---|---|---|---|---|"]
         md += [f"| {g} | {l} | {lv} | {v} | {f(r0)} | {f(rv)} |" for g, l, lv, v, r0, rv in items]
         md.append("")
-    md += ["## Every comparison under the paper's criterion: paired intervals for success and for falls", "",
-           "Falls (crashes on the bump task) are over all rollouts, in points, seed-averaged per (instance, pose) cell; same bootstrap.", ""]
+    pa = ["# Paired intervals for every comparison", "",
+          "Generated by `scripts/criterion_sweep.py report`. Held-out sets, the paper's recovery criterion. A and B are compared on identical "
+          "(instance, pose) cells: success is the per-encounter success pooled over the seeds of each arm, falls (crashes on the bump task) are "
+          "over all rollouts, seed-averaged per cell, in points; 95 % two-way cluster bootstrap over instances and poses "
+          f"({N_BOOT} draws, one fixed generator per comparison). An interval that excludes 0 separates the two arms. "
+          "The same comparisons under other recovery criteria: `criterion_sensitivity.md`.", ""]
     for group in dict.fromkeys(r[0] for r in rows):
-        md += [f"### {group}", "", "| comparison (A vs B) | level | seeds A / B | success A / B | Δ success (95 % CI) | verdict | falls % A / B | Δ falls, points (95 % CI) | verdict |",
+        pa += [f"### {group}", "", "| comparison (A vs B) | level | seeds A / B | success A / B | Δ success (95 % CI) | verdict | falls % A / B | Δ falls, points (95 % CI) | verdict |",
                "|---|---|---|---|---|---|---|---|---|"]
         for g, label, level, na, nb, res in rows:
             if g != group:
                 continue
             r, q = res["default"], res["falls"]
-            md.append(f"| {label} | {level} | {na} / {nb} | {r[0]:.2f} / {r[1]:.2f} | {f(r)} | {verdict(*r[2:])} | {q[0]:.1f} / {q[1]:.1f} | "
+            pa.append(f"| {label} | {level} | {na} / {nb} | {r[0]:.2f} / {r[1]:.2f} | {f(r)} | {verdict(*r[2:])} | {q[0]:.1f} / {q[1]:.1f} | "
                       f"{q[2]:+.1f} ({q[3]:+.1f} to {q[4]:+.1f}) | {verdict(*q[2:]).replace('A > B', 'A falls more').replace('A < B', 'A falls less')} |")
-        md.append("")
+        pa.append("")
+    wall_avoidance(pa)
+    if missing:
+        pa += ["## Waiting for runs", ""] + [f"* {g}: {l}, {lv}" for g, l, lv in missing] + [""]
+    OUT_PAIRED.write_text("\n".join(pa) + "\n")
     md += ["## Every comparison under every variant", "",
            "Cells: success of A / success of B, Δ (95 % CI).", ""]
     for group in dict.fromkeys(r[0] for r in rows):

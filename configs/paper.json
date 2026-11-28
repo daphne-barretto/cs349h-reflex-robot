@@ -1480,7 +1480,8 @@
     "report"
    ],
    "writes": [
-    "docs/results/criterion_sensitivity.md"
+    "docs/results/criterion_sensitivity.md",
+    "docs/results/paired_all.md"
    ]
   },
   {
