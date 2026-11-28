@@ -2021,6 +2021,80 @@ value in the mismatch cells. (8) The selection rule rounds validation
 success to the nearest 0.005; its earlier wording ("ties within 0.005")
 differs from that in 3 of 89 cells.
 
+## Experiments left open in the WR3 draft (Nov 27 onward)
+
+The run directories of Nov 14 were lost with the machine (they are not in
+git). The environment was rebuilt from `scripts/setup_env.sh` and the
+sweeps are being regenerated from the committed configs; every value
+checked so far is identical to the committed tables (ledge at 5 %, 20 of
+20 per-seed values; three-cell circuit in the six mismatch cells, 30 of
+30; curriculum to 50 %, 15 of 15).
+
+**The mismatch model has 18 factors per three-cell instance, not 21
+(Nov 27).** Read back from the compiled circuit (`reflexbot.mismatch`,
+tested): every cell gain, sensor coupling and recurrent coupling has its
+own factor f ~ N(1, σ²); a bias has none and is scaled by its cell's
+gain only (τ ẋ_i = −x_i + f_i (z_i + Σ f_ik g_ik s_k + Σ f_ji w_ji tanh
+x_j)). With trainable time constants each rate has a factor as well. So
+P(at least one negative factor) is 33.9 % at σ = 0.5 and 0.8 % at 0.3
+(38.3 % and 0.9 % would be the values for 21 factors); on the 32
+held-out instances 9 have a flip at 50 % and none at 30 %. The draft's
+sentence that mismatch scales "every gain, bias, and coupling" by an
+independent factor is not exact for the biases.
+
+**50 % mismatch: sign flips explain the training collapse in falls, not
+the lost recovery (`ledge_S1` → `ledge_S2`, `ledge_S3`, cross
+evaluations `runs/ledge_S_*`; `scripts/mismatch50.py` →
+`docs/results/mismatch50.md`; Nov 27–28).** New option
+`train_hw.positive` / `eval_hw.positive`: every factor f is replaced by
+|f| (same magnitudes, no sign flips), implemented by wrapping the
+compiled circuit. (A first version gave zero gradient to parameters at
+exactly 0, which froze the biases; found by reading the trained
+parameters before any result was reported, fixed, tested, and all runs
+redone.)
+*(a) Split at test time, standard factors.* The circuit trained in the
+50 % cell falls on 39.1 % of rollouts on the nine instances with a flip
+and on 32.5 % on the others (mean over five seeds; every per-seed
+interval of the difference includes 0), and only 33 % of its falls are
+on flipped instances: at test time the flips do not explain its falls,
+because it has no reflex anywhere (success 0.00 in both groups).
+Circuits that do have the reflex show the split: hand analog timer
+42.9 % against 12.2 % (Δ +30.7 points, −6.5 to +68.2; 7 of 32 instances
+flipped, half of its falls); curriculum circuits (5 → 30 → 50 %) T1
+24.4 % against 9.5 % and T0 26.0 % against 6.9 %. With 6–9 flipped
+instances no single interval excludes 0. Against the smallest factor on
+a cell gain or a strong coupling the curriculum circuits fall on 28–39 %
+of rollouts when it is negative, on 19–20 % when it is between 0 and
+0.25, and on 0.0 % when it is 0.25 or more: every residual fall is on an
+instance where a critical quantity is flipped or weakened to under a
+quarter.
+*(b) Training with positive factors.* From a random start, two-stage,
+five seeds, held-out: falls drop from 28.6–40.9 % (mean 34.4 %) to
+12.3–14.3 % (mean 13.5 %), the hand timer's level on the same instances
+(13.0 %; paired difference +0.5 points, −8.9 to +10.4). Evaluating the
+standard-trained circuits on positive instances changes nothing (34.8 %),
+and evaluating the positive-trained ones on standard instances little
+(14.0 %): the flips act in training, not at test time. What training
+learned: with standard factors a weak coupling of the wrong sign (+2.8
+to +4.3), negative biases, a creep at 0.06–0.13 m/s and no reversal
+(first-encounter falls 0.69–0.88); with positive factors a reversal
+coupling of −6.8 to −10.0, 3.6–9.9 cm of reversal and first-encounter
+falls of 0.14–0.20. Reading: on an instance with a flipped gain or
+reversal coupling a stronger reflex makes the fall worse, so with a
+third of the training instances flipped the optimiser reduces falls by
+not moving, which is the creeping minimum.
+*What positive factors do not fix.* Recovery: success stays at
+0.00–0.04 (the circuits reverse and then stall on 0.54–0.76 of
+encounters), where the hand timer has 0.33 on the same instances. A
+working reflex at 50 % needs the curriculum, with or without flips in
+its last stage: three cells 0.27–0.58 success and 11.5–15.1 % falls
+(standard), 0.37–0.56 and 6.7–14.7 % (positive last stage); two cells
+0.16–0.70 and 8.9–12.5 %, 0.58–0.70 and 8.9–9.5 %.
+*Against the hand timer at 50 %, standard factors, paired:* trained in
+the cell +15.5 points of falls (−0.2 to +30.1): the 34 % against 19 % of
+the draft is not separated at the 95 % level. Curriculum, three cells
+−5.2 (−13.3 to +1.7); two cells −8.4 (−18.8 to +1.6).
+
 ## WR3 work (Nov 6)
 
 The project plan of Nov 5 maps onto the repo as follows. T1 = wall

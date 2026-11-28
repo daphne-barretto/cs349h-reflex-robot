@@ -277,13 +277,28 @@ def nominal_twin(cfg: ControllerConfig, n_sensors: int = 2, sens_names=None) -> 
     return build_controller(replace(cfg, mismatch_rstd=NOMINAL_RSTD, mismatch_positive=False), n_sensors, sens_names)
 
 
-def fold_args(args, nominal):
-    """Arguments with every mismatch factor replaced by its absolute value: sign(nominal) * |args|.
+def instance_factors(model: BaseAnalogCkt, twin: BaseAnalogCkt, args_seed, gumbel_temp=1.0, hard_gumbel=False):
+    """Mismatch factor of every argument of one instance (1 where there is no mismatch).
 
-    args = nominal * factor elementwise (factor = 1 where there is no mismatch), so this is
-    nominal * |factor|: the magnitudes of the instance are kept and no value changes sign.
+    The factors do not depend on the parameters, so they are read with every analog
+    parameter set to 1: there the twin's arguments are the nominal values and the ratio
+    of the two argument vectors is the factor.
     """
-    return jax.lax.stop_gradient(jnp.sign(nominal)) * jnp.abs(args)
+    ones = jnp.ones_like(model.a_trainable)
+    a = eqx.tree_at(lambda m: m.a_trainable, model, ones).make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel)
+    n = eqx.tree_at(lambda m: m.a_trainable, twin, ones).make_args(jnp.array([]), args_seed, gumbel_temp, hard_gumbel)
+    safe = jnp.where(jnp.abs(n) > 0, n, 1.0)
+    return jnp.where(jnp.abs(n) > 0, a / safe, 1.0)
+
+
+def fold_args(args, factors):
+    """Arguments with every mismatch factor f replaced by |f|: args * sign(f).
+
+    args = nominal * f elementwise, so this is nominal * |f|: the magnitudes of the instance
+    are kept and no value changes sign. sign(f) is a constant of the instance, so the
+    gradient with respect to the parameters is the ordinary one (also for a parameter at 0).
+    """
+    return args * jax.lax.stop_gradient(jnp.where(factors < 0, -1.0, 1.0))
 
 
 def with_params(model: BaseAnalogCkt, params) -> BaseAnalogCkt:

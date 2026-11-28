@@ -378,7 +378,7 @@ def test_mismatch_factors_read_back_from_the_compiled_circuit():
 
 
 def test_positive_mismatch_keeps_magnitudes_and_removes_sign_flips():
-    from reflexbot.controller import ControllerConfig, build_controller, fold_args
+    from reflexbot.controller import ControllerConfig, build_controller, fold_args, instance_factors
     from reflexbot.mismatch import mismatch_factors
     base = ControllerConfig(n_hidden=1, mismatch_rstd=0.5, clip_params=True, w_range=(-5, 5))
     assert build_controller(base, 2, ("cliffL", "cliffR")).nominal_model is None            # default: nothing changes
@@ -393,7 +393,7 @@ def test_positive_mismatch_keeps_magnitudes_and_removes_sign_flips():
     for seed in list(flipped[:3]) + list(clean[:3]):
         a = model.make_args(jnp.array([]), int(seed), 1.0, False)
         nom = twin.make_args(jnp.array([]), int(seed), 1.0, False)
-        folded = fold_args(a, nom)
+        folded = fold_args(a, instance_factors(model, pos.nominal_model, int(seed)))
         assert np.allclose(np.abs(folded), np.abs(a))                                       # same magnitudes
         assert np.all(np.sign(folded) == np.sign(nom))                                      # nominal signs
         assert np.allclose(folded, a) == (seed in clean)                                    # only flipped instances change
@@ -408,6 +408,15 @@ def test_positive_mismatch_keeps_magnitudes_and_removes_sign_flips():
     assert float(jnp.max(jnp.abs(same))) < 1e-9 and float(jnp.max(jnp.abs(diff))) > 1e-6
     g = jax.grad(lambda q: jnp.sum(r_pos(with_params(pos.model, q), s0, int(flipped[0]))["motor"] ** 2))(p)
     assert bool(jnp.all(jnp.isfinite(g)))
+    # a parameter that sits at exactly 0 (every bias at the start of training) must still get its gradient:
+    # on an instance without a flip the gradient is the standard one, bias entries included
+    p0 = p.at[:3].set(0.0)                                                                  # z[motorL], z[motorR], z[hidden0]
+    loss = lambda roll, ctrl_: (lambda q: jnp.sum(roll(with_params(ctrl_.model, q), s0, int(clean[0]))["motor"] ** 2))
+    g_pos, g_std = jax.grad(loss(r_pos, pos))(p0), jax.grad(loss(r_std, std))(p0)
+    assert np.allclose(g_pos, g_std) and float(jnp.max(jnp.abs(g_pos[:3]))) > 1e-8
+    g_flip = jax.grad(loss(r_pos, pos))(p0.at[3].set(0.0))                                    # and for a coupling at 0
+    assert float(jnp.abs(jax.grad(lambda q: jnp.sum(r_pos(with_params(pos.model, q), s0, int(flipped[0]))["motor"] ** 2))(p0)[:3]).max()) > 1e-8
+    assert bool(jnp.all(jnp.isfinite(g_flip)))
 
 
 def test_hardware_positive_flag_reaches_the_controller_and_the_cache_key():
