@@ -119,7 +119,9 @@ python scripts/reproduce.py --check           # generated tables against the com
 3. **Reports.** Each script writes the output named in its row. All of them
    read `runs/`, except `system_figure.py`, which draws the robot and the
    circuit from the robot parameters; `number_changes.py` also reads
-   `docs/results/nov14/` and `tune_hand.py` also reads
+   `docs/results/nov14/` and the current `wr4_tables.md`, `val_selection.md`,
+   `paired_stats.md`, `derisk.md` and `paper/tab_*.tex`, so it runs after the
+   scripts that write them; `tune_hand.py` also reads
    `docs/results/hand_grid/`.
 
 | Output (under `docs/results/`) | Script |
@@ -173,36 +175,53 @@ were not kept and cannot be rebuilt from `checkpoints/`;
   speed at least 0.15 m/s and turn rate at most 0.3 rad/s, held for 0.5 s)
   without having fallen or crashed, heading at least 100° away from the
   outward normal of the edge, with a margin above 2 cm, and with no new
-  encounter and no fall in the following 2 s. A rollout that ends before
-  these windows have passed is not judged. The success of a run is the
-  fraction of its judged rollouts; a run without a judged rollout counts as 0.
+  encounter and no fall in the following 2 s. A rollout without an encounter,
+  or one that ends before these windows have passed, is not judged. The
+  success of a run is the fraction of its judged rollouts that succeed. A run
+  without a judged rollout has no success value: the per-seed columns show
+  "–" (or "nan"), and the run counts as 0 in the means, ranges, Δ recovery
+  and validation selection of `wr4_tables.md`, `final_items.md` and
+  `val_selection.md`.
+* In the 2 cm tables of `wr4_tables.md`, `final_items.md` and `bump_2cm.md`,
+  three thresholds are lowered by 2 cm together with the tolerance, which
+  keeps them at the same gap to the wall: the encounter starts below 8 cm,
+  the resume needs a margin above 0, and quiet needs a margin above 0.23 m.
 * **Falls** (crashes on the bump task) are the fraction of rollouts in which
   the margin becomes negative: a wheel leaves the table, or the body pushes
   into the wall by more than the tolerance.
 * **Stalled** is the fraction of judged rollouts in which the robot neither
   falls nor resumes cruising within the 8 s (it parks, creeps or circles).
 * **Quiet speed** and **quiet turn** are the mean forward speed and the mean
-  absolute turn rate while the sensors are silent and the margin is above
-  0.25 m: the cruising behaviour away from any stimulus.
+  absolute turn rate before the first fall or crash, while the margin is
+  above 0.25 m and the free-turn window of the training loss is closed (the
+  window stays open for about 5 s after the margin was last below about
+  10 cm): the cruising behaviour away from any stimulus.
 * **Mismatch** levels (5 % to 50 %) are the relative standard deviation of
-  every coupling and cell gain, drawn once per fabricated instance of the
-  circuit. **Noise** levels (0.2 and 0.5 on the ledge task) are the amplitude
+  every coupling and cell gain and, in the arms with trainable time
+  constants, of every cell's rate (the inverse of its time constant), drawn
+  once per fabricated instance of the circuit. **Noise** levels (0.2 and 0.5 on the ledge task) are the amplitude
   `noise_std` of the white noise on every cell state.
-* **Cell** has three uses. An analog cell is one leaky state of the
+* **Cell** has four uses. An analog cell is one leaky state of the
   circuit. In the tables and notes, a cell of an experiment ("mismatch
   cells", "trained in the cell") is one condition: a mismatch level and a
   noise level. In the paired comparisons, an "(instance, pose) cell" is one
   pair of a fabricated instance of the circuit and a start pose of the
-  evaluation set.
+  evaluation set. In the seed-count table of `manifest.md`, a cell is one
+  grid point of an arm (for the hand and digital designs of `ledge_A`, one
+  parameter setting).
 * **Circuit arms** (these are not the task labels T1 to T3): `T0` has two
   cells (the two motor cells), `T1` three (one hidden cell), `T2` four and
   `T3` six. Suffixes: `r`, trainable time constants (`T1r`); `nr`, recurrent
   couplings fixed at 0 (`T0nr`); `min`, no recurrent couplings and no biases
   (`T0min`); `d`, trained on ideal hardware and only evaluated in the
-  condition (baseline B2, `T1d`); `_m10` to `_m30` and `_n2`, `_n5`, the
-  mismatch and noise level of the condition; `_w_`, the 5 % circuit trained
-  for 150 more steps in the condition; `T1w`, three cells initialised from
-  the hand timer.
+  condition (baseline B2, `T1d`); `_m5` to `_m50` and `_n2`, `_n5`, the
+  mismatch level in percent and the noise level (0.2, 0.5) of the condition;
+  `_w_`, the 5 % circuit trained for 150 more steps in the condition (for
+  `_w_m50`, the `_w_m30` circuit trained for 150 more steps at 50 %); `_k2`
+  to `_k4`, the controller slowed down by that factor (cell time constant
+  0.2 k s; for the sampled controller also a period of 12.5 k ms); `T1w`,
+  three cells initialised from the hand timer. Other arm names are spelled
+  out in the row labels of the tables and in `docs/results/manifest.md`.
 * **Hand and digital designs:** `A1` is the hand analog timer (baseline B1);
   `A0` and `A0w` are hand circuits without a latch cell; `D0` is the digital
   memoryless map and `D1` the digital two-state timer. `h8`, `h32` and `h128`
@@ -210,11 +229,16 @@ were not kept and cannot be rebuilt from `checkpoints/`;
   `p12q8` and `p50q0` are the sampled digital controller (B4) with a 12.5 or
   50 ms period and continuous values (`q0`) or 8-bit converters and weights
   (`q8`).
-* **Sweep names** are `<task>_<stage>`: stage `A` holds the hand designs, `B`
-  the training at 5 % mismatch (`ledge_B` is its first stage, `ledge_B2` its
-  second), `C` the robustness over mismatch and noise, and `E4` to `E6` the
-  numbered experiments. Apart from `ledge_B3*` and `ledge_B4*`, the stage
-  letter is not a baseline label.
+* **Sweep names** of the ledge and bump tasks are `<task>_<stage>` (the
+  wall-avoidance sweeps are `phase<n>_<name>`, after the project phases in
+  `docs/PLAN.md`): stage `A` holds the hand designs, `B` the training at 5 %
+  mismatch (`ledge_B` is its first stage, `ledge_B2` its second), `C` the
+  robustness over mismatch and noise, and `E2` and `E4` to `E6` the numbered
+  experiments (of E2 only the six-cell arm, `ledge_E2n6*`; its other sizes
+  are in stage `B`). The sweeps with other stage letters are listed with
+  their experiments in `docs/results/manifest.md`. Apart from `ledge_B3*`,
+  `ledge_B4*`, `bump_B3*` and `bump_B4*`, the stage letter is not a baseline
+  label.
 
 ## Where the results are
 
