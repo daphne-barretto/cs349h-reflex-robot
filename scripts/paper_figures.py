@@ -1,7 +1,6 @@
 """Paper figures and tables (WR3/WR4) from the sweep results.
 
-Writes docs/results/paper/: fig_e1.pdf (T1 collision rate vs mismatch), fig_e3.pdf (T2 falls and success vs mismatch
-at three noise levels), tab_validity.tex (T2 needs memory), tab_e2.tex (T2 vs circuit size), tab_e4.tex (T2 vs bits per parameter). Every number comes from
+Writes docs/results/paper/: fig_e1 (T1 collision rate vs mismatch), fig_e3 (T2 falls and success vs mismatch at three noise levels), fig_selected (validation-selected circuits vs the hand timer), fig_warmstart (random start vs adapted 5 % circuit), fig_e5 (controller time scale), each as PDF and PNG; tab_validity.tex, tab_t2.tex, tab_t2_full.tex, tab_e2.tex, tab_e4.tex, tab_selected.tex. Every number comes from
 runs.csv files written by scripts/sweep.py; the manifest (docs/results/manifest.md) lists the sweeps.
 """
 
@@ -210,7 +209,7 @@ def tab_t2():
             lines.append(f"{name} & {r['encounter_success']:.2f} & {100 * r['failure_rate']:.1f} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     (OUT / "tab_t2_full.tex").write_text("\n".join(lines) + "\n")
-    # compact version used in the four-page draft: the 5 % block only, without the warm-start arm
+    # compact version (tab_t2.tex): the 5 % block only, without the warm-start arm
     i = next(k for k, ln in enumerate(lines) if "5\\% mismatch" in ln)
     compact = lines[:4] + [ln for ln in lines[i + 1:] if "from the hand design" not in ln]
     (OUT / "tab_t2.tex").write_text("\n".join(compact) + "\n")

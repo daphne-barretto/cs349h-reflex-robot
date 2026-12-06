@@ -1,4 +1,4 @@
-# Reflex 2 (ledge avoidance): results (Oct 24)
+# Reflex 2 (ledge avoidance): results
 
 ## Stage A: task validity and hand designs (validation set `ledge_val_v1`, evaluation only)
 
@@ -200,7 +200,7 @@ Per-encounter outcome of the first encounter of each approach pose (success = re
 
 ## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)
 
-(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself (150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in the noise-free cells, 3 under noise; T0 (c0) and (d0): 3 seeds. Hand designs as selected in Stage A; the digital references are hardware independent.
+(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself (150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in every cell; T0 (c0) and (d0): the seeds in the "n runs" column. Hand designs as selected in Stage A; the digital references are hardware independent.
 
 | controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \|ω\| (rad/s) | quiet speed |
 |---|---|---|---|---|---|---|---|---|
@@ -624,7 +624,7 @@ Compare with the recurrent two-cell circuit T0 in the Stage B tables (0.86-0.97)
 
 ## E6, trainable time constant trained in the noise cells, stage 2
 
-Compare with `ledge_C2` T1n at 5 % mismatch: 0.84 at noise 0.2 and 0.51 at noise 0.5.
+Compare with `ledge_C2` T1n at 5 % mismatch (five seeds): 0.84 at noise 0.2 and 0.55 at noise 0.5.
 
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|

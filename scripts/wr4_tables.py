@@ -1,7 +1,7 @@
 """One generated document with every table for the final write-up -> docs/results/wr4_tables.md.
 
 Every number is read from runs/<sweep>/runs.csv at generation time (no number
-is typed here); a sweep that has not been run yet shows as "not run". Per-seed
+is typed here); a sweep with no runs under runs/ shows as "not run". Per-seed
 values are listed in seed order; "–" marks a run without a valid encounter.
 Success = per-encounter success; falls / crashes = whole-rollout rate in %.
 """

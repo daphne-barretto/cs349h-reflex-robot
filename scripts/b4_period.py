@@ -97,7 +97,7 @@ def period(md):
             row = (f"| {ms:g} | {qlab} | {len(runs)} | {fi.seeds_txt([r['encounter_success'] for r in R])} | "
                    f"{fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} | {fi.seeds_txt([r['encounter_stalled'] for r in R])} | ")
             if len(runs) < len(ref):
-                md.append(row + f"{len(runs)} of {len(ref)} seeds finished | | | | | |")
+                md.append(row + f"only {len(runs)} of {len(ref)} seeds run: not compared | | | | | |")
                 continue
             ran.add(q)
             (df, cf), (dr, cr), _ = fi.arm_difference([fi.ps.load(r) for _, r in runs], [fi.ps.load(r) for _, r in ref], fi.rng_for("b4", tagp, q))
@@ -125,7 +125,7 @@ def period(md):
     name = {"q0": "continuous", "q8": "8 bit"}
     n_done = sum(len(fi.find("runs/ledge_P2", f"{t}{q}")) >= len(ref) for q in name for t, _ in PERIODS)
     if n_done < 2 * len(PERIODS):
-        md += [f"The sweep is in progress: {n_done} of {2 * len(PERIODS)} arms have all their seeds; no conclusion yet.", ""]
+        md += [f"The sweep is incomplete: {n_done} of {2 * len(PERIODS)} arms have all their seeds; the other arms were not run (left as future work), so no slowest period is reported.", ""]
         return
     for key, lab in (("all", "all seeds"), ("sel", "selected seed")):
         md.append(f"Slowest period at which B4 is not below the circuit, {lab}: "

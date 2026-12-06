@@ -1,6 +1,6 @@
 # Phase 3: robustness to mismatch and noise (Oct 24, 2026)
 
-Evaluation set `wall_avoid_v1`: 64 mismatched hardware instances × 32 start poses (2048 rollouts) per run; rows with ideal hardware and no noise have 32 distinct rollouts. (c) and (d) use 3 training seeds; error bars are the std over seeds, or the 95 % cluster interval for the single hand runs. The dotted (c) rows are the clearance-matched follow-up (loss margin raised from 0.05 m), noise 0 only.
+Evaluation set `wall_avoid_v1`: 64 mismatched hardware instances × 32 start poses (2048 rollouts) per run; rows with ideal hardware and no noise have 32 distinct rollouts. (c) and (d) use 5 training seeds (the margin follow-up rows use 3); error bars are the std over seeds, or the 95 % cluster interval for the single hand runs. The dotted (c) rows are the clearance-matched follow-up (loss margin raised from 0.05 m), noise 0 only.
 
 | controller | mismatch | noise | n runs | collision rate (%) mean ± std | speed (m/s) | min clearance (m) | quiet \|ω\| (rad/s) |
 |---|---|---|---|---|---|---|---|

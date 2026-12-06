@@ -1,10 +1,15 @@
 # Technical notes for the final write-up (Nov 14)
 
+State of Nov 14, 2026. The later experiments are not folded in: the
+re-tuned hand timer (`hand_tuning.md`), the power check at 30 %
+(`power30.md`), the 50 % diagnosis (`mismatch50.md`), the solver step and
+sampling period (`b4_period.md`) and `final_items.md`. Where they differ
+from these notes, those files are current.
+
 What the experiments support, what they do not, and where each number
 lives. Numbers are quoted from the generated tables
 (`docs/results/wr4_tables.md`, `bump_2cm.md`, `val_selection.md`,
-`paired_stats.md`, `derisk.md`); the generated tables are
-authoritative. Dated detail and negative
+`paired_stats.md`, `derisk.md`); the generated tables are authoritative. Dated detail and negative
 results are in `docs/PLAN.md`.
 
 ## Claims the runs support
@@ -15,7 +20,7 @@ results are in `docs/PLAN.md`.
    on all ten seeds; every static map (hand-designed, trained MLPs of
    8–128 units) scores 0.00. Bump escape repeats it with a contact pulse.
    Tables "T2 ledge escape at 5 %" and "T3 bump escape, 4 cm".
-2. **Training under mismatch removes the falls a hand-tuned timer makes.**
+2. **Training under mismatch removes the falls the fixed hand timer makes** (a hand timer re-tuned per mismatch level also has no fall through 30 % on the ledge: `hand_tuning.md`, Nov 28).
    Ledge: 0 falls through 20 % mismatch and about 1.4 % at 30 %, against
    1.7 / 8.2 / 6.2 % for the hand analog timer at 10 / 20 / 30 % and
    2–5 % for the same circuit trained ideally. Bump (4 cm): the three-cell
@@ -94,8 +99,7 @@ results are in `docs/PLAN.md`.
    circuits only add a failing seed. A sampled digital recurrent
    controller (three leaky cells, tanh on the summed drive, a separate
    tanh readout, 26 weights clipped at ±4, no mismatch; not the
-   circuit's equation sampled) matches the circuit at a 12.5 ms control
-   period and loses seeds at 50 ms and with 8-bit converters. Speed (E5,
+   circuit's equation sampled) matched the circuit at a 12.5 ms control period in the Nov 14 runs (`ledge_B4t2`) and lost seeds at 50 ms and with 8-bit converters; the later period sweep at a 3.125 ms solver step is in `b4_period.md`. Speed (E5,
    a robot k times faster = cells k times slower): with a time-scale
    warm start (k = 1 → 2 → 3 → 4) the three-cell circuit holds 0.91–1.00
    with at most one fallen rollout in 2048 on all five seeds at every k
@@ -120,9 +124,7 @@ results are in `docs/PLAN.md`.
    task (`val_selection.md`). With the mismatch warm start the selected
    circuit is 0.80–0.99 with 0 falls in every cell for T0, T1, T1r and
    the feed-forward T0nr_r, and for the three recurrent families any
-   three seeds suffice (10 of 10 subsets at or above 0.80). The
-   per-seed tables show the spread; the validation-selected circuit
-   is the deployed result.
+   three seeds suffice (10 of 10 subsets at or above 0.80). The per-seed tables show the spread; the validation-selected circuit is the deployed result.
 7. **A tighter crash tolerance on the bump task is learnable with a
    tolerance curriculum** (unchanged loss; crash line moved in 0.5 cm
    stages from the 4 cm circuits; sharper crash latch at the last stage):
@@ -132,9 +134,7 @@ results are in `docs/PLAN.md`.
    (two-cell circuit, same curriculum from the cell's 4 cm circuits) the
    trained circuits stay far ahead of the hand timer (success 0.80–0.93
    at 10 and 20 % against 0.44 and 0.22) but only two circuits of five
-   meet the crash criterion at 10 % and none at 20 %: the 2 cm
-   result holds at 5 % mismatch, and 4 cm is the tolerance that holds through
-   30 %.
+   meet the crash criterion at 10 % and none at 20 %: the 2 cm result holds at 5 % mismatch, and 4 cm is the tolerance that holds through 30 %.
 
 8. **Training in the easy condition and adapting in the hard one is the
    reliable recipe.** Four cases share it: crash tolerance (4 → 2 cm,
@@ -201,8 +201,7 @@ results are in `docs/PLAN.md`.
   from a random start training collapses at 50 % (0.00–0.09 success,
   18–41 % falls), and the curriculum 5 → 30 → 50 % reaches 0.16–0.70
   with 9–24 % falls (hand analog timer 0.28 with 18.9 %).
-* Quoted parameter values are the clipped ones
-  (`controller.effective_params`).
+* Quoted parameter values are the clipped ones (`controller.effective_params`).
 
 ## Derisking (evaluation only, `derisk.md`)
 
@@ -215,8 +214,7 @@ results are in `docs/PLAN.md`.
 * Success as defined is sensitive to wheel asymmetry at ±10 %: the robot
   then veers at 0.25 rad/s and circuits with their own steady drift
   exceed the criterion's 0.3 rad/s cruise threshold and count as stalled
-  while completing the manoeuvre. This is a limit of both the
-  criterion and the circuits' slow cruise drift. The circuit senses the
+  while completing the manoeuvre. This is a limit of both the criterion and the circuits' slow cruise drift. The circuit senses the
   edge only, so it cannot correct a plant veer during cruise; training
   could only lower its own drift (not run).
 
@@ -249,7 +247,6 @@ in the repository.
 * The sampled digital controller (B4) is described in the draft as having
   "the same cell equation" as the circuit. It does not: its cells apply
   tanh to the summed drive and it has a separate tanh readout (26
-  weights clipped at ±4, no mismatch). It is a sampled digital
-  recurrent controller of leaky cells.
+  weights clipped at ±4, no mismatch). It is a sampled digital recurrent controller of leaky cells.
 * "lifts success at noise 0.5 from 0.51 to 0.75" (trainable time
   constants) does not hold like for like; see item 4.

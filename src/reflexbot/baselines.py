@@ -4,7 +4,7 @@ turn_away_policy: the classic bump-and-turn reflex. Any proximity signal
 speeds up the left wheel and slows the right one, so the robot always turns
 right, away from whatever it senses. A gain of 2.0 was the smallest gain with
 zero collisions in the ideal arena (hand-tuned on 128 random starts,
-Oct 20 2026), so it is the baseline to beat.
+Oct 20 2026), so it was the first baseline to beat.
 
 braitenberg_policy: Braitenberg's vehicles (*Vehicles*, 1984). Each sensor
 drives the motor on its own side (and optionally the opposite one). The

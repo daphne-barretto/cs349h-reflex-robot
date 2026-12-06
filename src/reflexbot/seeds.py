@@ -9,8 +9,7 @@ can be reproduced or resumed exactly.
   bump_v1 / bump_val_v1           : chips 9M / 11M, noise 10M / 12M, poses from PRNGKey(20261207 / 20261125)
   ledge_power_v1                  : chips 13M, noise 14M, the held-out poses of ledge_v1 (256 new instances x 64 poses)
 
-The pose keys are read only by evalset.make_eval_set; never use them in
-pilots or scratch scripts (the evaluation set must stay untouched).
+The pose keys are read only by evalset.make_eval_set; no pilot or other script draws from them (the evaluation set must stay untouched).
 """
 
 import jax

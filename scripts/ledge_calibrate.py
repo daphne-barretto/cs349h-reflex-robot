@@ -1,4 +1,4 @@
-"""Day-1 calibration of the ledge task in the JAX simulator (design section 7, Nov 18 item).
+"""Day-1 calibration of the ledge task in the JAX simulator (docs/PLAN.md, "Reflex 2: ledge avoidance (design, Oct 24)", section 7; carried out Oct 24).
 
 Measures, on the real simulator rather than the design's numpy toy:
   1. the hand analog timer A1 (default (w_hh, G, A, B) = (0.85, 4, 5, 1.3)) and the digital timer D1 on

@@ -94,7 +94,7 @@ def angle_bins(run_dir, bins=((0, 15), (15, 30), (30, 45))):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     A = load_rows("runs/ledge_A")
-    md = ["# Reflex 2 (ledge avoidance): results (Oct 24)", ""]
+    md = ["# Reflex 2 (ledge avoidance): results", ""]
     selected = {}
     if A:
         table, selected = stage_a_table(A)
@@ -237,7 +237,7 @@ def digital_baselines(md):
     _arm_table(md, "B4 quantization ablation, stage 1 (validation set, 50 ms, one 8-bit quantizer at a time)", "runs/ledge_B4q1",
                "No single quantizer explains the 8-bit arm's lower reliability (continuous: 2 of 3 seeds; all three quantizers: 0 of 3).")
     _arm_table(md, "B4 on the evaluation set `ledge_v1`, stage 1 (300 steps at w_turn 5, 5 seeds)", "runs/ledge_B4t1",
-               "The paper's E5 arms: continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.")
+               "The sampled digital controller's arms in the 5 % table (B4): continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.")
     _arm_table(md, "B4 on the evaluation set `ledge_v1`, stage 2 (+ 150 steps at w_turn 20)", "runs/ledge_B4t2",
                "Continuous at 12.5 ms matches the analog circuit (0.84-0.94, 0 falls); at 50 ms two seeds cruise at or under 0.15 m/s after stage 2 and are scored stalled.")
 
@@ -268,7 +268,7 @@ def bits_tables(md):
     _arm_table(md, "E6, recurrence ablation in the 10 / 20 / 30 % mismatch cells, stage 2", "runs/ledge_E6rc2",
                "The no-recurrence circuits trained and evaluated at the mismatch in the variant name.")
     _arm_table(md, "E6, trainable time constant trained in the noise cells, stage 2", "runs/ledge_E6n2",
-               "Compare with `ledge_C2` T1n at 5 % mismatch: 0.84 at noise 0.2 and 0.51 at noise 0.5.")
+               "Compare with `ledge_C2` T1n at 5 % mismatch (five seeds): 0.84 at noise 0.2 and 0.55 at noise 0.5.")
 
 
 def stage_c(md):
@@ -320,7 +320,7 @@ def stage_c(md):
                                title=f"{label} vs mismatch (panels: noise std); error bars: std over seeds (3; 5 for the T1 (c) and (d) series at noise 0), or 95 % CI of one run"))
     md += ["## Stage C: robustness over mismatch x noise (evaluation set `ledge_v1`, 2048 rollouts per run)", "",
            "(c) = stage 1 in the noise-free cell of the same mismatch (300 steps, w_turn 5) + stage 2 in the cell itself "
-           "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in the noise-free cells, 3 under noise; T0 (c0) and (d0): 3 seeds. "
+           "(150 steps, w_turn 20); (d) = the two-stage circuit of the ideal cell evaluated everywhere; T1 (c) and (d): 5 seeds in every cell; T0 (c0) and (d0): the seeds in the \"n runs\" column. "
            "Hand designs as selected in Stage A; the digital references are hardware independent.", "",
            "| controller | mismatch | noise | n runs | fall rate (%) mean ± err | success mean ± err | min wheel margin (cm) | quiet \\|ω\\| (rad/s) | quiet speed |",
            "|---|---|---|---|---|---|---|---|---|"]

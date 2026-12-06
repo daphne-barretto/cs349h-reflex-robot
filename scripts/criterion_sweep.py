@@ -1,5 +1,5 @@
-"""Every comparison with paired intervals -> docs/results/paired_all.md, and its sensitivity to the recovery
-criterion -> docs/results/criterion_sensitivity.md.
+"""Paired intervals for the re-scored comparisons -> docs/results/paired_all.md, and their sensitivity to the recovery
+criterion -> docs/results/criterion_sensitivity.md (a partial, exploratory study: re-scoring every comparison is left as future work).
 
     python scripts/criterion_sweep.py score [--shard i/n]     # re-score every saved circuit once (cached under runs/_rescore/)
     python scripts/criterion_sweep.py report                  # tables from the cache
