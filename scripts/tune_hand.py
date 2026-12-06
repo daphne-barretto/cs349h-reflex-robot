@@ -329,5 +329,7 @@ if __name__ == "__main__":
         grid(sys.argv[2:] or list(TASK))
     elif cmd == "select":
         select()
-    else:
+    elif cmd == "report":
         report()
+    else:
+        sys.exit(__doc__)

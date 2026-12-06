@@ -4,7 +4,9 @@ State of Nov 14, 2026. The later experiments are not folded in: the
 re-tuned hand timer (`hand_tuning.md`), the power check at 30 %
 (`power30.md`), the 50 % diagnosis (`mismatch50.md`), the solver step and
 sampling period (`b4_period.md`) and `final_items.md`. Where they differ
-from these notes, those files are current.
+from these notes, those files are current. The arm names (`T0`, `T1`,
+`A1`, ...), the meanings of "cell" and the metrics are defined in the
+README, section "Terms used in the tables".
 
 What the experiments support, what they do not, and where each number
 lives. Numbers are quoted from the generated tables

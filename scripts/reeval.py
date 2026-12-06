@@ -8,8 +8,10 @@ own parameters (params.npz) and its own config plus the --set overrides; no
 parameter is changed. The new runs are named <source sweep>__<run> under --out,
 so they can be joined with the source runs, and the directory gets the usual
 runs.csv / summary.csv. Finished re-evaluations are skipped. Runs trained with
-few-bit parameters are left out unless --few-bit is given. The exit code is 1
-when a worker failed.
+few-bit parameters are left out unless --few-bit is given. Several calls can
+write into one --out directory (runs.csv then covers all of them, while
+reeval.json records only the last call). The exit code is 1 when a worker
+failed.
 """
 
 import argparse

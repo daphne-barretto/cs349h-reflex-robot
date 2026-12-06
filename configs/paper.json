@@ -1,5 +1,5 @@
 {
- "about": "Frozen pipeline for the results that can be regenerated from the saved circuits in checkpoints/: every sweep in dependency order, every re-evaluation with its overrides, and every report script with the files it writes. Run with scripts/reproduce.py. Result documents whose circuits were not kept are listed in docs/results/manifest.md and are not part of this pipeline.",
+ "about": "Frozen pipeline for the results that can be regenerated from the saved circuits in checkpoints/: every sweep in dependency order, every re-evaluation with its overrides, and every report script with the files it writes. Run with scripts/reproduce.py. scripts/seed_counts.py, which rewrites the seed-count section of docs/results/manifest.md from checkpoints/, is not a step: it is run by hand after bundles are packed. Result documents whose circuits were not kept are listed in docs/results/manifest.md and are not part of this pipeline.",
  "environment": {
   "python": "3.12",
   "packages": {
@@ -19,7 +19,8 @@
   },
   "ark": "git+https://github.com/WangYuNeng/Ark.git@b7c92449685b4e4be2abc4f50157dd766304ccf2",
   "setup": "bash scripts/setup_env.sh",
-  "precision": "float64, CPU"
+  "precision": "float64, CPU",
+  "note": "Versions installed when the committed tables were made. pyproject.toml pins jax, diffrax, equinox, optax, jaxtyping, sympy, PySMT (0.9.6) and the Ark commit, and jaxlib follows jax; lineax, optimistix, numpy, scipy, networkx and matplotlib are not pinned, so scripts/setup_env.sh can install newer releases. scripts/reproduce.py prints the differences at start."
  },
  "checkpoints": "checkpoints/",
  "steps": [
@@ -1258,13 +1259,28 @@
    "reeval": {
     "out": "runs/ledge_power30",
     "sources": [
-     "runs/ledge_C2",
+     "runs/ledge_C2"
+    ],
+    "set": [
+     "eval.eval_set=ledge_power_v1"
+    ],
+    "variants": "T1",
+    "where": [
+     "eval_hw.mismatch_rstd=0.3"
+    ]
+   },
+   "stage": "reevals"
+  },
+  {
+   "reeval": {
+    "out": "runs/ledge_power30",
+    "sources": [
      "runs/ledge_C"
     ],
     "set": [
      "eval.eval_set=ledge_power_v1"
     ],
-    "variants": "T1,A1",
+    "variants": "A1",
     "where": [
      "eval_hw.mismatch_rstd=0.3"
     ]

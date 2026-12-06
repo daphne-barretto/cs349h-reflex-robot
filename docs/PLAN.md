@@ -1,9 +1,12 @@
 # Research log: trained analog reflexes for a 2D robot
 
-This file is the research log of the project, kept in the order the work
-was done from October to December 2026: the original plan and design
-decisions, then one dated entry per experiment, including negative results
-and later corrections. It is not a summary. Every entry describes the
+This file is the research log of the project from October to December
+2026: the original plan and design decisions, then one dated entry per
+experiment, including negative results and later corrections. The entries
+are in the order the work was done up to "State at the end of the project
+(Dec 6)"; four older sections stand after it, at the end of the file: "WR3
+work (Nov 6)", "Plan of record (Oct 24, 2026)", "Milestones" and "Risks".
+It is not a summary. Every entry describes the
 state on its date; plans, schedules and words such as "next" or "open"
 in an entry refer to that date, and later entries supersede earlier ones.
 The final numbers are in `docs/results/` (start from
@@ -826,8 +829,8 @@ cells (the H3 margin at rstd 0.2–0.3 rested on three); **C5, the
 no-hidden-cell circuit T0 in every cell** (two-stage, 3 seeds, plus the
 ideal-then-evaluated row), since T0 ≈ T1 in Stage B; and a **barrier /
 latch tier on the validation set** (`ledge_B5d1` → `ledge_B5d`, two-stage,
-3 seeds: `w_barrier 5`, `barrier_len 0.08`, `w_latch 40`, `latch_len
-0.006`) to see whether the trained circuits can be made to keep the hand
+3 seeds: `w_barrier 5`, `barrier_len 0.08`, `w_latch 40`,
+`latch_len 0.006`) to see whether the trained circuits can be made to keep the hand
 design's 2 cm margin. Wall time for everything: 1 h 22 min on 4 cores
 (Oct 31); numbers below.
 Stage A, stage 1, the Oct 24 three-seed Stage C rows and the earlier tiers
@@ -1164,8 +1167,8 @@ protocol: tuning and selection on the validation sets only, one run on
 the held-out sets, five seeds, per-seed reporting.
 
 1. **E6, recurrence ablation** (the one E6 ablation not run before Nov 14; result in the entry "E6, recurrence ablation" below). Two
-   cells with every recurrent coupling clamped to zero (`ctrl.w_range
-   0,0` with `ctrl.clip_params`; the stored `w[...]` values drift but the
+   cells with every recurrent coupling clamped to zero
+   (`ctrl.w_range 0,0` with `ctrl.clip_params`; the stored `w[...]` values drift but the
    rollout clips them to 0), with fixed τ and with trainable τ, on the
    ledge and the bump task (`ledge_E6r1` → `ledge_E6r2`, `bump_E6r1` →
    `bump_E6r2`). Question: is the memory in the recurrence, or can a
@@ -2253,8 +2256,8 @@ ideal hardware moves by 0.0204, one of its 49 distinct encounters;
 `docs/results/b4_period.md`), the paired intervals for the 2 cm bump
 curriculum, the no-recurrence circuits at 10–30 % and the minimal
 circuits (entries above), and a first B4 sampling-period sweep at a
-3.125 ms solver step (`ledge_P1` → `ledge_P2`, `docs/results/
-b4_period.md`).
+3.125 ms solver step (`ledge_P1` → `ledge_P2`,
+`docs/results/b4_period.md`).
 *Saved circuits.* The run directories of Nov 14 had not been kept, so
 every sweep behind the paper's tables and figures was trained again from
 its committed definition and seeds, and the trained parameters of every
@@ -2285,8 +2288,8 @@ time-constant ablation (`ledge_E6tau1` → `ledge_E6tau2`). Everything
 reported in the paper is listed in `docs/results/manifest.md` with its
 sweep config, seeds and columns.
 
-**Gate (B3, trained memoryless map).** New method `mlp` (`src/reflexbot/
-mlp.py`): a two-layer tanh MLP from the two cliff readings to the wheel
+**Gate (B3, trained memoryless map).** New method `mlp`
+(`src/reflexbot/mlp.py`): a two-layer tanh MLP from the two cliff readings to the wheel
 commands, trained with the same loss, batches and two-stage schedule as
 the circuit, hardware-independent (an ideal digital map). Validation set,
 widths 8 / 32 / 128, 3 seeds, 150 + 150 steps (`ledge_B3v1` →
@@ -2313,8 +2316,8 @@ encounters), and the two width-128 runs that reach the edge drive off it
 (D0, A0) already scored 0, so H1's premise holds for hand-designed and
 trained memoryless controllers alike.
 
-**B4, sampled digital RNN.** New method `sampled` (`src/reflexbot/
-sampled.py`): a discrete-time leaky-integrator RNN with the circuit's cell
+**B4, sampled digital RNN.** New method `sampled`
+(`src/reflexbot/sampled.py`): a discrete-time leaky-integrator RNN with the circuit's cell
 equation, run at a control period `T_s` on a modeled microcontroller with
 an 8-bit ADC on the readings, an 8-bit DAC on the wheel commands and 8-bit
 weights (fake quantization, straight-through gradients), wheel commands

@@ -1,28 +1,33 @@
-"""Regenerate every number, table and figure of the paper -> docs/results/.
+"""Regenerate the tables and figures that can be rebuilt from the saved circuits in checkpoints/ -> docs/results/.
 
     python scripts/reproduce.py                    # from the checkpoints: no training
     python scripts/reproduce.py --retrain          # train every sweep again instead of restoring it
     python scripts/reproduce.py --only reports     # tables and figures from the runs already under runs/
-                                                   # (stages: sweeps, reevals, reports; the criterion re-scoring and
-                                                   #  the hand-timer grid belong to reevals and sweeps)
+                                                   # (stages: sweeps, reevals, reports; the hand-timer grid and its
+                                                   #  selection, scripts/tune_hand.py grid / select, belong to sweeps)
     python scripts/reproduce.py --list             # print the pipeline and exit
     python scripts/reproduce.py --check            # compare the generated files with the committed versions
 
 The pipeline is frozen in configs/paper.json: the package versions, every sweep definition in dependency order,
 every re-evaluation (scripts/reeval.py) with its overrides, and every report script with the files it writes.
+The older result documents listed in docs/results/manifest.md come from runs that were not kept and are not
+regenerated.
 
 Default mode. The trained parameters of every run are kept in checkpoints/ (scripts/checkpoints.py). They are
 unpacked into runs/, each run is evaluated again from its own parameters under its own config (no training,
 `scripts/sweep.py run --restore`), and its headline numbers are compared with the ones stored in the checkpoint
-(tolerance 1e-6; a deviation writes a MISMATCH file in the run directory and is listed at the end; this includes the
-runs without parameters, the hand and digital baselines, which are simply run again). A run that has no checkpoint
-is not trained unless --train-missing is given. A step whose workers fail stops the pipeline (--keep-going to go on). Then the re-evaluations run, then the report scripts.
+(tolerance 1e-6; a deviation writes a MISMATCH file in the run directory and makes the sweep step fail; this
+includes the hand baselines, whose constants are stored like trained parameters, and the digital baselines, which
+have no parameters and are simply run again). A sweep with a training run that has no checkpoint is refused as a
+whole (none of its runs is evaluated) unless --train-missing is given. A failed step (a refused sweep, a sweep with
+a deviating run, any failing worker) stops the pipeline at that step; --keep-going goes on to the next step. Then
+the re-evaluations run, then the report scripts. Runs that deviate are listed by --check.
 
 --retrain trains every sweep from its definition instead (same seeds, same batches); nothing is unpacked.
 Finished runs and re-evaluations are skipped in both modes, so an interrupted pipeline continues where it stopped.
 
---check lists the generated text files (tables, selected sweep definitions) that differ from the committed versions
-(`git status`); figures are listed separately because their files carry a creation date.
+--check lists the generated text files (tables, selected sweep definitions, hand-timer grids) that differ from the
+committed versions (`git status`); figures are listed separately because their files carry a creation date.
 """
 
 import argparse
@@ -129,14 +134,14 @@ def check(cfg, log=print) -> int:
     tracked = set(subprocess.run(["git", "ls-files", "--"] + writes, capture_output=True, text=True).stdout.split())
     untracked = [w for w in writes if Path(w).is_file() and w not in tracked]
     out = subprocess.run(["git", "status", "--porcelain", "--"] + writes, capture_output=True, text=True).stdout.splitlines()
-    text = [l for l in out if l[3:].endswith((".md", ".tex", ".json"))]
+    text = [l for l in out if l[3:].endswith((".md", ".tex", ".json", ".csv"))]
     figs = [l for l in out if l not in text]
     log(f"{len(writes)} generated paths checked against the committed versions")
     if absent:
         log(f"{len(absent)} path(s) have not been generated: " + ", ".join(absent))
     if untracked:
         log(f"{len(untracked)} generated file(s) have no committed version to compare with: " + ", ".join(untracked))
-    log("tables and selected sweep definitions: " + ("identical" if not (text or absent) else f"{len(text)} differ, {len(absent)} missing"))
+    log("tables, selected sweep definitions and hand-timer grids: " + ("identical" if not (text or absent) else f"{len(text)} differ, {len(absent)} missing"))
     for l in text:
         log("  " + l)
     if figs:
