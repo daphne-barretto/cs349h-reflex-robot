@@ -121,16 +121,16 @@ The b-bit grid spans ±10; the circuit clips its recurrent couplings to ±5. `an
 
 | arm | sweep | runs | recurrent levels compared | largest stored recurrent level | runs with a level moved by clipping | which |
 |---|---|---|---|---|---|---|
-| trained at 4 bits | `ledge_E4_train` | not run | | | | |
-| trained at 3 bits | `ledge_E4_train` | not run | | | | |
-| trained at 2 bits | `ledge_E4_train` | not run | | | | |
-| trained at 1 bits | `ledge_E4_train` | not run | | | | |
+| trained at 4 bits | `ledge_E4_train` (b4) | 5 | 45 | 2.50 | 0 | – |
+| trained at 3 bits | `ledge_E4_train` (b3) | 5 | 45 | 2.50 | 0 | – |
+| trained at 2 bits | `ledge_E4_train` (b2) | 5 | 45 | 5.00 | 0 | – |
+| trained at 1 bit | `ledge_E4_train` (b1) | 5 | 45 | 0.00 | 0 | – |
 | rounded to 6 bits after training | `ledge_E4_round` (b6) | 5 | 45 | 2.19 | 0 | – |
 | rounded to 4 bits after training | `ledge_E4_round` (b4) | 5 | 45 | 2.50 | 0 | – |
 | rounded to 3 bits after training | `ledge_E4_round` (b3) | 5 | 45 | 2.50 | 0 | – |
 | rounded to 2 bits after training | `ledge_E4_round` (b2) | 5 | 45 | 0.00 | 0 | – |
-| rounded to 1 bits after training | `ledge_E4_round` (b1) | 5 | 45 | 0.00 | 0 | – |
+| rounded to 1 bit after training | `ledge_E4_round` (b1) | 5 | 45 | 0.00 | 0 | – |
 | continuous control (+150 steps, no quantization) | `ledge_E4_cont` (b0) | 5 | 45 | 3.31 | 0 | – |
 
-Runs with a recurrent level moved by clipping: 0. Every reported bits-per-parameter circuit was evaluated exactly on the levels it stores.
+Runs with a recurrent level moved by clipping: 0. Every checked bits-per-parameter circuit was evaluated exactly on the levels it stores.
 

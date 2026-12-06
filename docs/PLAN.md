@@ -1,6 +1,15 @@
-# Project plan: trained analog reflexes for a 2D robot
+# Research log: trained analog reflexes for a 2D robot
 
-Last updated: Oct 24, 2026.
+This file is the research log of the project, kept in the order the work
+was done from October to December 2026: the original plan and design
+decisions, then one dated entry per experiment, including negative results
+and later corrections. It is not a summary. Every entry describes the
+state on its date; plans, schedules and words such as "next" or "open"
+in an entry refer to that date, and later entries supersede earlier ones.
+The final numbers are in `docs/results/` (start from
+`docs/results/manifest.md` and `docs/results/wr4_tables.md`). The project
+ended in December 2026; what was left as future work is listed in the
+entry "State at the end of the project".
 
 ## Question
 
@@ -9,7 +18,7 @@ circuit, trained offline with Shem, and stay reliable under real hardware
 imperfections (mismatch, noise, few-bit programming)? And where does a
 trained *dynamical* circuit beat a hand-designed reflex?
 
-## Decisions so far
+## Initial design decisions (October)
 
 **1. Analog controller circuit, not a mechanical body.**
 
@@ -26,9 +35,7 @@ circuit is the better first target because it stays inside Shem's modelling
 strengths and Prof. Achour's research.
 
 The robot body is still in the loop: its motion is part of the simulated
-dynamics, it's just not trained (yet). A later extension could co-optimize
-one body parameter, such as sensor angle or wheel base, alongside the
-circuit.
+dynamics, it's just not trained. Co-optimizing one body parameter, such as sensor angle or wheel base, alongside the circuit was not attempted in this project and remains a possible extension.
 
 **2. Offline learning first.** The parameters are trained in simulation and
 then fixed. Learning on the robot itself (in situ) is future work.
@@ -78,8 +85,8 @@ an analog circuit implements natively.
    * **Hand reflex inside the circuit:** the hand-designed reflex,
      implemented in the same analog circuit, has 0% collisions at 5%
      mismatch and 0.8% at 30% mismatch.
-   * **Training from it** mostly trades speed for clearance: the current
-     loss lets it slow to 0.15 m/s for free.
+   * **Training from it** mostly trades speed for clearance: this first
+     loss (the Oct 20 loss) lets it slow to 0.15 m/s for free.
    * **Implication:** wall avoidance in an empty box can't show Shem's
      value. We need tasks where a hand-designed, memoryless reflex
      struggles.
@@ -291,19 +298,21 @@ the DAC levels, Gumbel-softmax relaxation, temperature annealed 1 → 0.1 over
 4. **Hardware reading.** A 2-bit DAC per parameter means 10 parameters × 2
    bits = 20 bits of configuration for the whole reflex, against the
    ADC/DAC pair plus a processor that a digital controller would need; the
-   digital comparison (PLAN step 5) is still deferred.
+   digital comparison (step 5 of the Oct 24 plan of record) was deferred at
+   this date; it was taken up on Nov 6 as the sampled digital controller
+   B4 (section "WR3 work (Nov 6)").
 
 ## Reflex 2: ledge avoidance (design, Oct 24)
 
-Revised Oct 24 evening. Numbers marked *toy* come from numpy Euler re-implementations outside the repo, not from the JAX simulator; the first build day re-measures every one of them in JAX with one committed script before any training run.
-What the revision changed: the fall price (a latched term), the turn gate (geometric, controller-independent), the success criterion (heading-aware, judged when the robot resumes cruising), the hand timer's structure (A0 + latch, direction-aware digital timer), the memory-demand argument (a time, not a distance: `DC` fixed at 0.04), the scope (Stage D, the hangover/logistic ablations and the `DC` sweep are cut), and reflex-1 isolation (clipping and cache keys).
+Revised Oct 24 evening. Numbers marked *toy* are design-stage estimates from simplified numpy Euler models that are not part of this repository, not from the JAX simulator; the JAX re-measurement done before any training run is `scripts/ledge_calibrate.py` → `docs/results/ledge_calibration.md` (see "Day-1 calibration" below).
+Changes from the first version of this design (rev. 1, not kept in this file): the fall price (a latched term), the turn gate (geometric, controller-independent), the success criterion (heading-aware, judged when the robot resumes cruising), the hand timer's structure (A0 + latch, direction-aware digital timer), the memory-demand argument (a time, not a distance: `DC` fixed at 0.04), the scope (Stage D, the hangover/logistic ablations and the `DC` sweep are cut), and reflex-1 isolation (clipping and cache keys).
 Rejected: `l_c` as a replacement geometry knob (adds a factor to Stage A for no hypothesis; kept only as a fallback if H1 fails).
 
-Status: design accepted as the plan of record on Oct 24; the build started the same evening with the design's defaults
-and leaves reflex 1 bit-identical. The open decisions in section 8 are
-taken as the defaults. The schedule in
-section 7 was written for a build after WR3 and now serves as the order of
-work; dates are upper bounds.
+Status (Oct 24): this design was adopted as the plan of record; the build
+started the same evening with the design's defaults and leaves reflex 1
+bit-identical. The choices in section 8 are the defaults. The schedule in
+section 7 was written for a build after WR3 and served as the order of
+work; its calendar dates were not used.
 
 **Why this reflex.** Phases 2–3 showed the empty box rewards conservatism, which hand design supplies as easily as training. At a ledge the robot must reverse for a while and then turn; once it has backed off, the cliff reading is gone, so a memoryless map `m = f(sensors)` parks at the edge (head-on: stable equilibrium with `v = 0`, *toy*) or edge-follows at 5 mm wheel margin (oblique: the turn term's sliding mode, *toy*). Any solution needs the manoeuvre to continue ≈ 1.5–4 s after the reading vanishes; a circuit with a self-coupled cell (a timer) can do that. The trained dynamical circuit should beat hand design here, and the hand *analog* timer should break under mismatch because its time constant is a pole near 1; that is the thesis in one task.
 
@@ -329,7 +338,7 @@ Falling: **drive-through**, as collisions in reflex 1 (no post-fall physics; the
 Rev. 1's `d_req(φ) = (b/2)(1 − |sin φ|) − DC cos φ + lag` described only an in-place turn about the centre; a pivot about the near wheel needs no backing at all. Consequence: the `DC` sweep, its geometry rule and F2's `d_req` axis are dropped; F2 bins first encounters by `|φ|` (required rotation 100° + `|φ|` for a fixed-direction turn, 100° − `|φ|` for a direction-aware one).
 Memory can sit in a hidden cell (`τ_eff = τ/(1 − w_hh)`) **or in a motor cell's own self-coupling** (*toy*: a 0-hidden circuit with `g = −10`, `w_RR = 0.9`, `w_LL = 0.3` completes reverse → turn → resume in 4–6 s with 1.0 cm wheel margin), so the trained 0-hidden circuit T0 is a dynamical controller, not the τ-only map A0 (see H2).
 
-**1.5 Start poses, episode.** Mixture (`sample_poses_ledge`): approach poses (`approach_fraction = 0.75`): side uniform over the four edges; distance `D ~ U[0.3, 0.6]` m of the centre from that edge (geometric onset at 1–3.5 s, so ≥ 8 s of rollout remain); lateral offset `s ~ U[−0.4, 0.4]` (so a 45° approach cannot reach the adjacent edge first: `(D − 0.1) tan 45° + 0.4 ≤ 0.9`); `φ ~ U[−45°, 45°]`. Random poses (0.25; rev. 1 called them "free"): uniform interior with 0.3 m margin, uniform heading; they feed the cruise metrics through the quiet mask and count for falls only. Episode 12 s, **`dt = 0.025`** (the smoothstep ramp is 1 cm = 0.05 s at cruise: two Heun steps; check once that `dt = 0.0125` agrees to < 1 mm), `n_save = 241`.
+**1.5 Start poses, episode.** Mixture (`sample_poses_ledge`): approach poses (`approach_fraction = 0.75`): side uniform over the four edges; distance `D ~ U[0.3, 0.6]` m of the centre from that edge (geometric onset at 1–3.5 s, so ≥ 8 s of rollout remain); lateral offset `s ~ U[−0.4, 0.4]` (so a 45° approach cannot reach the adjacent edge first: `(D − 0.1) tan 45° + 0.4 ≤ 0.9`); `φ ~ U[−45°, 45°]`. Random poses (0.25; rev. 1 called them "free"): uniform interior with 0.3 m margin, uniform heading; they feed the cruise metrics through the quiet mask and count for falls only. Episode 12 s, **`dt = 0.025`** (the smoothstep ramp is 1 cm = 0.05 s at cruise: two Heun steps; the build-day check against `dt = 0.0125` found `dt = 0.025` not converged, so every ledge run uses `dt = 0.0125`; see "Day-1 calibration" below), `n_save = 241`.
 
 **1.6 Code changes (reflex 1 stays bit-identical; its configs re-run unchanged).**
 ```
@@ -427,7 +436,7 @@ L = w_cruise · (v − v_c)²                                                   
   + w_fall · relu(m_f − max(μ_w, −D_cap))² + w_bl · exp(−(max(μ_w, −l_bl) − m_f)/l_bl)        [100, 0.02, 0.5; 2, 0.05] capped hinge + ledge barrier: pre-fall gradient
   + w_latch · cummax_t sigmoid(−μ_w / l_f)                                                   [20, 0.005]  LATCHED fall indicator: the primary fall price
 ```
-Why the latch: with drive-through physics a late reaction that puts a wheel 1.5 cm over the edge for 0.4 s and backs out cost 0.36 under the hinge + barrier alone (less than the correct manoeuvre's cruise cost), so the optimiser had no reason to keep a lag margin; `cummax` makes any fall cost `≥ 20 · (remaining time)/12` (13 for a fall at 4 s) whatever its depth or duration, its gradient lands on the deepest point, and below the edge it doubles as a smooth closest-approach penalty (`μ_w = 1.4 cm` for the rest of the rollout costs 0.7). The barrier weight drops 5 → 2 so the 1–2 s the correct reflex legitimately spends within 5 cm of the edge is not its dominant cost. No wall terms (table). *Toy* pricing (12 s, start 0.5 m from the edge):
+Why the latch: with drive-through physics a late reaction that puts a wheel 1.5 cm over the edge for 0.4 s and backs out cost 0.36 under the hinge + barrier alone (less than the correct manoeuvre's cruise cost), so the optimiser had no reason to keep a lag margin; `cummax` makes any fall cost `≥ 20 · (remaining time)/12` (13 for a fall at 4 s) whatever its depth or duration, its gradient lands on the deepest point, and below the edge it doubles as a smooth closest-approach penalty (`μ_w = 1.4 cm` for the rest of the rollout costs 0.7). The barrier weight drops 5 → 2 so the 1–2 s the correct reflex legitimately spends within 5 cm of the edge is not its dominant cost. No wall terms (table). *Toy* pricing (12 s, start 0.5 m from the edge; the JAX values are in `docs/results/ledge_calibration.md`, section 2):
 
 | behaviour | A1 hand default (0/±45°) | D1 | straight reverse, no turn (`A = B`) | park at the edge (A0, D0 `k_t = 0`) | edge-follow at 5 mm (D0 `k_t > 0`) | brief 1.5 cm fall + reverse | fall at 4 s, drive on | slow circle `ω 0.3`, no edge |
 |---|---|---|---|---|---|---|---|---|
@@ -461,7 +470,7 @@ Headline: **per-encounter success and fall rate together** (fall rate alone scor
 
 **5.2 Optimiser.** Adam lr 0.05, batch 32, 300 steps, global-norm clip 10, trainables clipped (`±10`, recurrent `±5`); duration 12 s, `dt 0.025`, `n_save 241`; seeds: 5 for T0 and T1, 3 elsewhere. Hardware for Stage B: 5 % mismatch, no noise.
 
-**5.3 Stages, grid, runtime.** Cost model: reflex-1 `sweep.COST` (ODE 0.05 s/step, SDE 0.4 s/step at batch 32, eval of 2048 rollouts 4 s / 15 s, compile 10 s) × 2 (`dt 0.025`) × 1.3 (hidden cell, four body points, scan metrics) → **ODE 0.13 s/step, SDE 1.0 s/step, eval 10 s / 40 s, compile 15 s**; a 300-step run ≈ 75 s (ODE) / ≈ 400 s (SDE); eval-only ≈ 25 s; a digital run ≈ 5 s; a val-set run (256 rollouts) ≈ 5 s. Measured Phase 3 costs with 4 pinned workers were about half the model; re-measure on day 1 and update `COST`.
+**5.3 Stages, grid, runtime.** Cost model: reflex-1 `sweep.COST` (ODE 0.05 s/step, SDE 0.4 s/step at batch 32, eval of 2048 rollouts 4 s / 15 s, compile 10 s) × 2 (`dt 0.025`) × 1.3 (hidden cell, four body points, scan metrics) → **ODE 0.13 s/step, SDE 1.0 s/step, eval 10 s / 40 s, compile 15 s**; a 300-step run ≈ 75 s (ODE) / ≈ 400 s (SDE); eval-only ≈ 25 s; a digital run ≈ 5 s; a val-set run (256 rollouts) ≈ 5 s. Measured Phase 3 costs with 4 pinned workers were about half the model (re-measured on the first build day: 0.17 s per ODE step at `dt 0.0125`, see the calibration section below).
 
 | stage | content | runs | serial | wall (4 workers) |
 |---|---|---|---|---|
@@ -472,15 +481,17 @@ Headline: **per-encounter success and fall rate together** (fall rate alone scor
 
 Core A + B + C ≈ 4 h serial ≈ 1.1 h wall: compute is not the constraint, engineering days are (section 7). If the measured SDE step exceeds 0.6 s, train the noisy C3 cells for 150 steps warm-started from the same-rstd noise-0 run before cutting cells. H1 is decided in Stage A, H2 in B, H3 in C. Stage A has no geometry rule any more (`DC` fixed, 1.4); if H1 fails on the current body the remaining knobs are `l_c` 0.01 → 0.005 (with `dt 0.0125`) and controller `τ` 0.2 → 0.1, in that order, each a re-run of Stage A.
 
-#### 6. Figures and tables for WR4
+#### 6. Planned figures and tables for WR4 (as of Oct 24)
 
-* **F1 task and mechanism.** Table arena with the cliff spots; one approach each for D0 (park and edge-follow variants), D1, A1, T0, T1; trace strip `c_L, c_R`, hidden `h`, motor states, `v`, `ω`: the reverse → turn → resume sequence visible in the hidden cell, and where T0 keeps it (`plot_traces`, new; `video.py` with hatched edges, sensor dots, fall marker).
+* **F1 task and mechanism.** Table arena with the cliff spots; one approach each for D0 (park and edge-follow variants), D1, A1, T0, T1; trace strip `c_L, c_R`, hidden `h`, motor states, `v`, `ω`: the reverse → turn → resume sequence visible in the hidden cell, and where T0 keeps it (a trace-plot helper `plot_traces` was planned here and not built; `video.py` with hatched edges, sensor dots, fall marker).
 * **F2 required rotation.** Per-encounter success and fall rate vs `|φ|` bin (0–15°, 15–30°, 30–45°) for D0, D1, A0, A0w, A1, T0, T1 (Stage A + B), split by long-way / short-way side for the fixed-direction designs. The figure that shows what a one-state timer cannot do and what the trained circuit learned.
 * **F3 robustness.** Failure (fell + stalled + wrong_heading), fall rate, stall fraction, quiet speed, false-trigger rate vs mismatch (panels: noise 0 / 0.2 / 0.5) for D1, A0, A0w, A1, T1 (c), T1 (d); error bars = std over 3 seeds or 95 % cluster CI (`plot_sweep`).
 * **F4 (optional) latch prediction.** Observed per-chip stall / over-rotation / under-rotation fractions vs the predicted `w_eff` fractions of 2.3 for A1; histogram of trained `w_hh` (T1) and `w_LL, w_RR` (T0) across seeds vs the hand values.
 * **T1** per-arm metric table (fall %, success, recovery time, reverse distance, heading change, edge-follow fraction, quiet speed, quiet `|ω|`, false triggers) with CIs; **T2** what did not work (loss tier, hand designs that park / crawl / fall / over-rotate), Phase 2 format.
 
-#### 7. Build plan (Nov 14 – Dec 8) and risks
+#### 7. Build order and risks (schedule as written on Oct 24)
+
+The calendar dates in this section are the schedule written on Oct 24 and were not used: the build and Stages A-C were completed on Oct 24 and the follow-ups on Oct 31 (sections below).
 
 | date | work (tests and `pytest -q` before every commit) |
 |---|---|
@@ -513,19 +524,19 @@ Cut now (not "by remaining time"): Stage D of rev. 1 (trainable per-cell `τ`, m
 | SDE cost (18 runs × ~7 min) | day-1 `COST` | 150-step warm-started noisy cells; fewer noise levels |
 | build surface | Nov 17 end-to-end test | one arena, one sensor model, one fall mode, 18 metrics; Nov 18 is slack |
 
-#### 8. Open decisions
+#### 8. Design choices (defaults adopted on Oct 24)
 
 1. **Body:** two downward cliff sensors at body-frame `(0.04, ±0.08)` (0.9 cm outside the rim, in line with the wheels); wheel-contact fall criterion (no castor). No wide-body option any more.
 2. **Arena:** the table (the existing square read as a floor edge) as the only reflex-2 arena: two inputs, reflex 1 off. The mixed arena is cut.
 3. **Solver and training settings for reflex 2:** `dt 0.025`, straight-through clipping on (`±10`, recurrent `±5`), hidden cells allowed (`n_hidden` 1–2; T2 at `dt 0.0125`). Reflex-1 results stay as reported (unclipped, `dt 0.05`); the defaults keep them bit-identical.
 4. **Success criterion:** recovered = resumed cruising within 8 s of onset, heading ≥ 100° from the edge's outward normal, no fall, no re-onset for 2 s; headline = per-encounter success and fall rate together. Alternative: 90° (counts edge-following at 87° as near-success) or 120° (stricter on the hand timer).
 5. **Hand analog timer:** fixed turn direction (one hidden cell) with the val-set grid choosing the rotation band 145°–215°, plus A0w as the no-hidden-cell hand alternative. A direction-aware analog timer is left to training (T2), not hand design.
-6. **Scope:** Stage D (trainable per-cell `τ`, mixed arena) dropped from the plan; C5 (T0 in every cell) is the first thing to reinstate, then T2 (C6).
+6. **Scope:** Stage D (trainable per-cell `τ`, mixed arena) dropped from the plan; C5 (T0 in every cell) is the first thing to reinstate (run on Oct 31, see the follow-ups), then T2 (C6).
 
 ## Reflex 2: build and first results (Oct 24, evening)
 
-Built the same day as the design (stages 1–2 of section 7 in two commits;
-reflex-1 losses bit-identical, regression test in `tests/test_ledge.py`).
+Built the same day as the design (reflex-1 losses bit-identical,
+regression test in `tests/test_ledge.py`).
 Everything below is on the committed evaluation sets; selection decisions
 on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 `docs/results/ledge_results.md`; calibration: `scripts/ledge_calibrate.py`
@@ -609,7 +620,7 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
 | T2 (two hidden cells) ×3 | 0.90, 0.91, 0.89 | 0 | 0.18 | 0.26–0.31 |
 
 * **No trained circuit falls** (0/2048 everywhere) and every one reacts to
-  the cliff sensor (the videos show a 0.5 s hard reversal), but 11 of 18
+  the cliff sensor (a 0.5 s hard reversal), but 11 of 18
   (8 of the 15 random-init runs and all 3 warm starts)
   runs score `stalled`: after the reversal they never meet the resume
   criterion (`v ≥ 0.15` and `|ω| ≤ 0.3` for 0.5 s) because they drive in
@@ -696,17 +707,17 @@ on `ledge_val_v1` only. Analysis: `scripts/analyze_ledge.py` →
   The residual failures of the 14 are `wrong_heading` (0.03–0.14 per
   run): the trained turn stops at 102–160° from the edge, close to the
   100° line, where A1 turns 154° and D1 118°. The loss has no reason to
-  turn further; the metric's 100° is the design's choice (open decision 4
-  listed 90° / 120°).
+  turn further; the metric's 100° is the design's choice (item 4 of design
+  section 8 listed 90° / 120°).
 * **T0 ≈ T1 (the hidden-cell claim falls, as the design allowed):** the
   no-hidden-cell circuit reaches the same success on all 5 seeds
   (0.86–0.97 vs 0.86–0.90);
   "recurrence is the memory, wherever it sits". T2 is not better. The
-  read-out of where the memory sits (`ledge_results.md`, "Trained
-  parameters") is the next analysis.
+  read-out of where the memory sits is in `ledge_results.md`, "Trained
+  parameters".
 * **The trained circuits run 1 cm from the edge** (A1: 2.2 cm; D1: 2.5 cm):
   the latch (3 mm) and barrier (5 cm length) price proximity weakly, so the
-  optimiser spends the margin. Stage C will show whether that costs falls
+  optimiser spends the margin. Stage C (below) tests whether that costs falls
   under mismatch and noise, where A1's advantage is exactly its margin.
 
 ### Stage C: robustness (H3), 12 cells, `ledge_v1`, 3 seeds for the trained arms
@@ -754,7 +765,7 @@ two-stage circuit evaluated everywhere). Table and figures F3
   and stage 2 creeps at 0.06 m/s with 29–39 % falls on every seed; the
   ideally trained circuit (d) still works half the time there (0.46,
   30 % falls) and A1 a quarter (0.28, 18.9 %). One (c) seed at rstd 0.2
-  creeps too (0.11 m/s, success 0): the two-stage recipe is not yet
+  creeps too (0.11 m/s, success 0): the two-stage recipe is not
   seed-proof under strong mismatch.
 * **The trained circuits spend the margin**: min wheel margin 1.1–1.6 cm
   against A1's 2.2–2.5 cm at low mismatch. At 0.2–0.3 they still fall
@@ -777,7 +788,7 @@ two-stage circuit evaluated everywhere). Table and figures F3
   circuits filter it: quiet \|ω\| 0.15–0.20 at noise 0.2 for both (c) and
   (d), i.e. the filtering comes from the trained gains, not from training
   under noise; at 0.5 training under noise matters (0.23–0.26 vs
-  0.39–0.41 rad/s, success 0.52 vs 0.21). Caveat for the write-up: the
+  0.39–0.41 rad/s, success 0.52 vs 0.21). Caveat: the
   resume criterion makes "success" partly a noise-filtering score; falls
   are the cleaner noise-axis metric, and there A1, (c) and (d) are all
   ≤ 3.4 % at mismatch ≤ 0.3. The digital timer's 0.96 under noise is by
@@ -793,13 +804,13 @@ mismatch and on 1 of 3 seeds at 20 %. (5) `dt 0.025` is not converged.
 do not separate stage-2 turn weights 10 and 20; a stage-2 seed can stay
 in the circle (T1w seed 1, T2 seed 2, val `w_turn 20` seed 2).
 
-**Next.** Open decisions: the 100° heading
+**Open questions at this point (Oct 24).** The 100° heading
 criterion (90° would move most of the trained circuits' `wrong_heading`
-into success; report both); the resume criterion under noise; whether
+into success); the resume criterion under noise; whether
 to re-tune the barrier/latch so the trained circuits keep A1's 2 cm
 margin (`ledge.w_barrier`, `barrier_len`); C5 (T0 in cell, since T0 ≈ T1)
-and a 5-seed repeat of the (0.2, 0) and (0.3, 0) cells for the H3 margin;
-videos of the key cells (`scripts/make_video.py runs/ledge_C/...`).
+and a 5-seed repeat of the (0.2, 0) and (0.3, 0) cells for the H3 margin.
+The Oct 31 follow-ups below take these up.
 
 ## Reflex 2 follow-ups (Oct 31)
 
@@ -807,7 +818,7 @@ The follow-ups below are the items the Stage C section listed as open.
 Every ledge sweep was re-run once more (training is deterministic, so only
 metrics change) because the per-rollout metrics now also record the
 **resume heading and margin** and success at **90° and 120°** thresholds,
-so the heading criterion (open decision 4) can be read off without further
+so the heading criterion (item 4 of design section 8) can be read off without further
 runs. New arms: **five seeds** for T1 (c) and (d) in the six noise-free
 cells (the H3 margin at rstd 0.2–0.3 rested on three); **C5, the
 no-hidden-cell circuit T0 in every cell** (two-stage, 3 seeds, plus the
@@ -815,8 +826,8 @@ ideal-then-evaluated row), since T0 ≈ T1 in Stage B; and a **barrier /
 latch tier on the validation set** (`ledge_B5d1` → `ledge_B5d`, two-stage,
 3 seeds: `w_barrier 5`, `barrier_len 0.08`, `w_latch 40`, `latch_len
 0.006`) to see whether the trained circuits can be made to keep the hand
-design's 2 cm margin. Runtime: ≈ 1.5 h wall on 4 cores for everything.
-Chain finished in 1 h 22 min (Oct 31, 19:54–21:16 UTC); numbers below.
+design's 2 cm margin. Wall time for everything: 1 h 22 min on 4 cores
+(Oct 31); numbers below.
 Stage A, stage 1, the Oct 24 three-seed Stage C rows and the earlier tiers
 are unchanged by the re-run (the metric logic did not change, only fields
 were added).
@@ -879,8 +890,7 @@ were added).
   T0 (d0) +0.03 at (0.3, 0.2)); A1 +0.005 to +0.05. **120° costs the
   timers and the hidden-cell circuits**: D1 0.96 → 0.85, A1 at 5 %
   0.90 → 0.78, T1 (c) at 5 % 0.88 → 0.66; A1 at ideal hardware (0.98) and
-  T0 (c0) at 5 % (0.90) are unchanged. On open decision 4:
-  keep 100°; report the 120° column as the "turns well clear" variant.
+  T0 (c0) at 5 % (0.90) are unchanged. The 100° criterion is kept; the 120° column is reported as the "turns well clear" variant.
 * **Why the trained circuits' residual encounters fail** (offline from the
   stored resume heading and margin, table in `ledge_results.md`): at rstd
   ≤ 0.2, 90–100 % of their `wrong_heading` encounters resumed at ≥ 100°
@@ -912,16 +922,10 @@ were added).
   0.13) where the default loses one seed to circling. A stronger latch
   (40) or a longer latch ramp (6 mm) makes things worse (creeping). This
   is a validation-set result on three seeds; adopting `barrier_len 0.08`
-  as the default would re-run Stages B and C (≈ 1 h) and is a design decision
-  (it changes the primary loss).
+  as the default would re-run Stages B and C (≈ 1 h) and changes the
+  primary loss; it was not adopted (the default stays 0.05).
 
-**Updated open decisions.** (1) Keep the 100° criterion (90° changes
-little below 30 % mismatch). (2) Report falls as the headline on the noise axis. (3) Whether
-to adopt `barrier_len 0.08` (seed-robustness, not margin). (4) Whether the
-fragile seed (one in five) is reported as is or the stage-2 recipe gets a
-third stage / early stopping on the val set. (5) Which arm is "the
-trained circuit" for WR4: T0 (fewer parameters, fewer falls, collapses
-at 0.3) or T1 (keeps 0.58 success at 0.3).
+**Decisions open on Oct 31, and how they were settled.** (1) The 100° criterion is kept (90° changes little below 30 % mismatch). (2) Falls are reported as the headline on the noise axis. (3) `barrier_len 0.08` (seed-robustness, not margin) was not adopted; the default stays 0.05. (4) The fragile seed (one in five) is reported per seed; selecting the deployed seed on the validation set was tested later (Nov 14 entry "Validation-selected training"). (5) Both T0 (fewer parameters, fewer falls, collapses at 0.3) and T1 (keeps 0.58 success at 0.3) are carried forward as trained circuits.
 
 **Digital comparison (design note, deferred step 5 of the Oct 24 plan;
 not a measurement).** The ledge circuit has 10 trainable parameters
@@ -930,8 +934,7 @@ couplings) and 18 with one (3 + 6 + 9). In the loop it needs no converter:
 the cliff sensors drive the cells as analog voltages and the cells drive
 the motor amplifiers. Phase 4 showed the parameters themselves can be
 programmed through 2–6-bit DACs once (wall task: lossless at 6 bits
-post hoc, 0 collisions at 2 bits with Shem's digital training); the same
-few-bit question for the 18 ledge parameters is open. A digital D1 timer
+post hoc, 0 collisions at 2 bits with Shem's digital training); the same few-bit question for the 18 ledge parameters was open at this date (answered on Nov 6, entry "E4 on T2, results": rounding after training needs 6 bits, few-bit training 3 bits). A digital D1 timer
 needs two ADC channels (or two comparators, since the cliff readings are
 nearly binary), a clock and a two-state machine, and two PWM or DAC
 outputs; D0 the same without the state. The comparison that matters for
@@ -1050,11 +1053,7 @@ not the hand timer's: the circuits reverse only 0.1–0.4 cm (hand A1: 6.6
 cm) and pivot while pressed 2.1–2.7 cm into the penetrable wall (min mu
 1.3–1.9 cm against the 4 cm tolerance; A1 penetrates 0.3 cm), turning
 120–150°. The loss allows this: the hinge charges only below 2 cm of
-penetration and the barrier is weak there. Whether this is a loophole of
-the contact model or an acceptable bumper-pressed pivot is a task-design
-question; a sensitivity arm with `bump.crash_depth 0.02` (2 cm
-tolerance, hinge from 0 cm) runs as `bump_D1` → `bump_D2` on T0 and T1,
-3 seeds. Stage 2 (`bump_B2`, w_turn 20) follows.
+penetration and the barrier is weak there. Whether this is a loophole of the contact model or an acceptable bumper-pressed pivot is a task-design question; a sensitivity arm with `bump.crash_depth 0.02` (2 cm tolerance, hinge from 0 cm) was run as `bump_D1` → `bump_D2` on T0 and T1, 3 seeds (entry "Crash tolerance 2 cm" below). Stage 2 (`bump_B2`, w_turn 20) is the next entry.
 
 **Stage B, stage 2 on `bump_v1` at 5 % mismatch (`bump_B2`, + 150 steps
 at w_turn 20, Nov 7).** All 15 runs recover: T0 0.96 / 0.96 / 0.92 / 0.85 /
@@ -1068,8 +1067,7 @@ So on the bump task the trained circuits beat the hand analog timer by
 0.2–0.3 in success at 5 % mismatch and match or beat the digital timer,
 where on the ledge they matched the hand timer (0.86–0.90 vs 0.90). The
 manoeuvre stays the pressed pivot (min mu 1.5–2.0 cm, reversal 0.1–0.7
-cm; the hand timer reverses 7 cm); the 2 cm tolerance arm (`bump_D`)
-tests whether the circuits still learn when pressing is priced.
+cm; the hand timer reverses 7 cm); the 2 cm tolerance arm (`bump_D1` → `bump_D2`, entry "Crash tolerance 2 cm" below) tested whether the circuits still learn when pressing is priced.
 
 **B3 gate on the bump task (`bump_B3v1` → `bump_B3v2`, validation set,
 MLP widths 8 / 32 / 128, 3 seeds, two-stage, Nov 7).** No run
@@ -1111,9 +1109,7 @@ and never reach the wall (min mu 6–24 cm above the tolerance), success
 0.00, crashes 0.3–3.4 %. The hand timers penetrate 0.3–0.6 cm, so a 2 cm
 tolerance is physically feasible; pricing penetration from 0 cm pushes
 random-init training into the creeping minimum that the strong turn
-weight produced on the ledge. Curriculum check: the 2 cm arm warm-started
-from the 4 cm stage-2 circuits (`bump_D3`: T0 and T1 from `bump_B2`,
-150 steps at w_turn 20, 5 seeds).
+weight produced on the ledge. The curriculum check, the 2 cm arm warm-started from the 4 cm stage-2 circuits (`bump_D3`: T0 and T1 from `bump_B2`, 150 steps at w_turn 20, 5 seeds), is the next entry.
 
 **2 cm tolerance, warm start from the 4 cm stage-2 circuits (`bump_D3`,
 T0 and T1, 5 seeds, 150 steps at w_turn 20, Nov 7).** Eight of ten runs
@@ -1125,18 +1121,16 @@ tolerance does not shrink into 2 cm by gradient; the loss has no term
 that rewards backing off before turning, which the hand design gets from
 its fast stop (g0 = 10) and the digital timer from its reverse state. On
 the ledge the cliff sensors' 4 cm of warning made the reversal emerge on
-its own. Last cheap check: train from the hand A1 under the 2 cm
-tolerance (`bump_D4` → `bump_D5`, 5 seeds, two-stage), as T1w on the
-ledge; if the back-off survives training, the trained-from-hand arm is the
-2 cm result, else the bump task's trained result stands with the 4 cm
-tolerance and the pressed pivot, flagged as a task-design decision.
+its own. A last check, training from the hand A1 under the 2 cm tolerance (`bump_D4` → `bump_D5`, 5 seeds, two-stage; as T1w on the ledge), is the next entry: the back-off does not survive training.
 
 **2 cm tolerance, trained from the hand A1 (`bump_D4` → `bump_D5`, 5
 seeds, two-stage, Nov 7).** Training destroys the hand reflex: after
 stage 1 one seed keeps a 7 cm reversal but crashes on 65 % of rollouts,
 the others park or creep (crashes 0.5–36 %); after stage 2 all five creep
 at 0.05–0.06 m/s far from the wall (success 0.00, stalled 0.57–0.98, 3 %
-crashes). Conclusion for T3: with the loss as designed, a tight
+crashes). Conclusion on Nov 7 (revised on Nov 14, when a tolerance
+curriculum reached 2 cm: entries "Bump escape at 2 cm: diagnosis" and
+"Bump escape at 2 cm: result" below): with the loss as designed, a tight
 penetration budget (2 cm) is not learnable from any start tried (random,
 the 4 cm solution, the hand design); every run falls into the creeping
 minimum, because pricing penetration from 0 cm charges the approach
@@ -1144,8 +1138,7 @@ itself and nothing rewards backing off. The trained bump-escape result
 therefore stands with the 4 cm tolerance and the pressed pivot
 (0.85–0.98 success, ≤ 0.6 % crashes at 5 %; 0.83–0.97 through 30 % on five
 of six runs), and the loss needs a back-off term or a tolerance
-curriculum before a 2 cm claim can be made. Both are WR4 items; the
-tolerance is a design decision.
+curriculum before a 2 cm claim can be made. Both were taken up on Nov 14 (entries "Bump escape at 2 cm" below).
 
 **E6 in the noise cells (`ledge_E6n1` → `ledge_E6n2`, trainable τ, three
 cells, trained and evaluated at mismatch 5 / 20 % × noise 0.2 / 0.5, 3
@@ -1154,8 +1147,7 @@ seeds, two-stage, Nov 7).** Stage-2 success per seed: 5 % / 0.2: 0.89 /
 20 % / 0.5: 0.67 / 0.75 / 0.73; falls 0 on 11 of 12 runs (0.4 % on one at
 20 % / 0.5). The fixed-τ circuit trained in the same cells (`ledge_C2`
 T1n): 5 % / 0.2: 0.92 / 0.81 / 0.79 (mean 0.84); 5 % / 0.5: 0.57 / 0.48 /
-0.48 (mean 0.51, stalled 0.27–0.45), 0 falls; the 20 % noise cells were
-not run for fixed τ. So trainable time constants lift success under
+0.48 (mean 0.51, stalled 0.27–0.45), 0 falls; the 20 % noise cells had not been run for fixed τ at this date (run later as `ledge_E6nf1` → `ledge_E6nf2`, entry "Like-for-like noise comparison" below). So trainable time constants lift success under
 transient noise from 0.84 to 0.92 at noise 0.2 and from 0.51 to 0.75 at
 noise 0.5, with the stalled fraction at 0.5 dropping from 0.27–0.45 to
 0.07–0.17; the hand timer sits at 0.27 at noise 0.2. After stage 1 alone
@@ -1164,21 +1156,19 @@ needed here as in every other cell.
 
 ## WR4 experimental block (plan, Nov 14)
 
-WR3 is past (Nov 13); WR4 is due Thu Dec 10, 5:50 pm PT (target Dec 9).
+Plan written on Nov 14, the day after WR3, for the experiments of the final write-up (WR4). All seven items were carried out; their results are the dated entries that follow.
 Experiments for the final write-up, in priority order. Every arm keeps the
 protocol: tuning and selection on the validation sets only, one run on
 the held-out sets, five seeds, per-seed reporting.
 
-1. **E6, recurrence ablation** (the one E6 ablation not yet run). Two
+1. **E6, recurrence ablation** (the one E6 ablation not run before Nov 14; result in the entry "E6, recurrence ablation" below). Two
    cells with every recurrent coupling clamped to zero (`ctrl.w_range
    0,0` with `ctrl.clip_params`; the stored `w[...]` values drift but the
    rollout clips them to 0), with fixed τ and with trainable τ, on the
    ledge and the bump task (`ledge_E6r1` → `ledge_E6r2`, `bump_E6r1` →
    `bump_E6r2`). Question: is the memory in the recurrence, or can a
    saturated cell with a long time constant time the manoeuvre?
-2. **Five seeds in every reported cell.** The three-seed cells (ledge
-   sizes T2 / T1w / six cells, ledge noise cells, E6 noise cells, bump
-   mismatch cells) go to seeds 0–4.
+2. **Five seeds in every reported cell.** The three-seed cells (ledge sizes T2 / T1w / six cells, ledge noise cells, E6 noise cells, bump mismatch cells) were extended to seeds 0–4 (entries "Five seeds for the size arms", "Five seeds in the noise cells" and "Five seeds in the bump mismatch cells" below); the other three-seed arms stay at three seeds (future work).
 3. **Validation-selected training.** One seed in five ends in a
    degenerate solution in several cells. Protocol to test: train K seeds,
    evaluate each on the validation set, deploy the best (highest
@@ -1197,8 +1187,7 @@ the held-out sets, five seeds, per-seed reporting.
    latch should be learnable from the 4 cm circuits. (Refuted the same
    day as stated: the hinge is irrelevant and anchoring alone does not
    help; see "Bump escape at 2 cm: diagnosis" below.)
-7. **E5 proper** (first in the cut order): fastest safe cruise speed
-   against the control period of the sampled digital controller.
+7. **E5 proper** (lowest priority): fastest safe cruise speed against the control period of the sampled digital controller (carried out as "E5 design: speed as a time scale" and the entries after it; the sampling-period sweep is in `docs/results/b4_period.md`, and extending it is future work).
 
 **E6, recurrence ablation: recurrence is not needed (`ledge_E6r1` →
 `ledge_E6r2`, `bump_E6r1` → `bump_E6r2`; two cells, every recurrent
@@ -1211,7 +1200,7 @@ stalls on 0.65). Bump, stage 2: T0nr 0.86 / 0.86 / 0.90 / 0.88 / 0.85
 recurrent two-cell circuit T0 reaches 0.86–0.97 on the ledge and
 0.85–0.96 on the bump task, so removing every recurrent coupling costs
 nothing on the seeds that train, and with trainable τ the four ledge
-seeds that train (0.95–1.00) are the best ledge circuits so far. How it
+seeds that train (0.95–1.00) were the best ledge circuits up to that date (Nov 14). How it
 works (parameters and traces of `ledge_E6r2`): one strong, slow path and
 one weak path, e.g. T0nr_r seed 2 has g[cliffL→motorR] = −7.7 with
 τ_R = 0.52 s against g[cliffL→motorL] = −1.4 with τ_L = 0.30 s, so the
@@ -1230,8 +1219,7 @@ not a requirement; training finds a simpler one. (3) Timing by
 saturation, t ≈ τ ln(g / θ), depends on the logarithm of a mismatched
 gain where a latch depends on 1 / (1 − w), which predicts that the
 feed-forward circuit tolerates mismatch at least as well as the
-recurrent one; tested next in the 10 / 20 / 30 % cells (`ledge_E6rc1` →
-`ledge_E6rc2`). The stored `w[...]` values of these runs are not zero
+recurrent one; tested in the 10 / 20 / 30 % cells (`ledge_E6rc1` → `ledge_E6rc2`, next entry). The stored `w[...]` values of these runs are not zero
 (the straight-through clip lets them drift); the rollout uses 0.
 
 **E6, recurrence ablation in the mismatch cells: the prediction fails for
@@ -1346,9 +1334,9 @@ at 5 % transfers to 20 % mismatch without a fall on any seed, where the
 three-cell circuits trained at 5 % fall on 0–9 % of rollouts; training in
 the cell is what removes those falls for T1 (0 falls on all five). (e)
 The same warm start is the natural recipe for the recurrent circuits in
-the cells, where training from scratch loses one seed in five; run next
-(`ledge_E6rc4`), together with two more seeds of T0 in the cells
-(`ledge_C5` → `ledge_C5b`).
+the cells, where training from scratch loses one seed in five; this was
+run as `ledge_E6rc4`, together with two more seeds of T0 in the cells
+(`ledge_C5` → `ledge_C5b`); results in the next entry.
 
 **Mismatch warm start for the recurrent circuits, and five seeds of T0 in
 the cells (`ledge_E6rc4`; `ledge_C5` → `ledge_C5b` seeds 3 and 4 added;
@@ -1415,7 +1403,7 @@ of rollouts, and the validation-selected circuits are at 0.67 / 0.55 /
 controller family under the present loss ends between 30 % and 50 %
 mismatch.
 
-**Second pass over the two entries above (Nov 14).** Every number, count
+**Corrections to the two entries above (Nov 14).** Every number, count
 and causal statement in the two recurrence-under-mismatch entries and in
 the matching passages of `docs/results/wr4_notes.md` was recomputed from
 the run directories. One number was wrong (τ_R of
@@ -1434,8 +1422,8 @@ circuit only with trainable τ and only through 20 %.
 **Corrections to the reported numbers (Nov 14).** Every quantitative
 claim in the WR3 draft and in the bump-escape section of this file was
 recomputed from the run data: 19 of 261 were wrong beyond rounding, all
-corrected the same day. **Three were in the WR3 draft text**:
-the trained wall-avoidance circuit keeps 0.11 m
+corrected the same day. **Three were in the WR3 draft text**: the trained wall-avoidance
+circuit keeps 0.11 m
 from the walls, not 0.07 m (the hand circuit's 0.18 m is right; 0.07
 entered with the first draft and matches no statistic of the runs); the
 trained ledge circuits turn 102–160°, not 110–140°, and the hand timer
@@ -1467,7 +1455,7 @@ highest validation success after rounding to the nearest 0.005 (ties to
 the lower validation fall rate, then the lower seed), report its
 held-out result. (Until Nov 14 this was worded "ties within 0.005"; the
 script has always rounded, which differs for two seeds closer than 0.005
-on either side of a rounding step. In 3 of the 89 cells selected so far
+on either side of a rounding step. In 3 of the 89 cells selected
 the two readings pick different seeds: T0nr_r at 5 % (script seed 3,
 held-out 0.96; worded rule seed 2, 1.00), T1n at 30 % mismatch and noise
 0.5 (seed 1 or 2, both 0.47) and T1r at 20 % and noise 0.5 (script seed
@@ -1485,7 +1473,8 @@ circuit is at or above 0.85 held-out success in all ten subsets of every
 arm. So the seed fragility of the two-stage schedule is a training-cost
 issue (three to five restarts and 256 validation rollouts each), not a
 reliability issue of the deployed circuit. The mismatch and noise cells
-follow (`ledge_val_cells`, `bump_val_cells`, `ledge_val_noise`).
+were selected by the same rule (`ledge_val_cells`, `bump_val_cells`,
+`ledge_val_noise`; tables in `docs/results/val_selection.md`).
 
 **Paired statistics (`scripts/paired_stats.py` →
 `docs/results/paired_stats.md`, Nov 14).** Per-seed and pooled paired
@@ -1495,8 +1484,8 @@ hand A1, fall rate: 10 % mismatch −1.66 points (95 % interval −5.4 to
 0.0), 20 % −8.20 (−16.3 to −1.7), 30 % −4.82 pooled (−12.5 to +1.6; per
 seed −6.2 to −3.3). The intervals are wide because the hand timer's
 falls sit on a few instances, which is why the 30 % difference is not
-separated from zero and the 20 % one is. Regenerated when the five-seed
-cells finish.
+separated from zero and the 20 % one is. `docs/results/paired_stats.md` has five
+seeds in every comparison; the pooled values above are the five-seed ones.
 
 **Bump escape at 2 cm: diagnosis (Nov 14; from the code and the run
 data, numbers checked against the pilots; nothing tuned on the held-out
@@ -1551,7 +1540,8 @@ keep the reflex (success 0.74–1.00, no creeping), mean maximum
 penetration falls from 1.8–2.1 cm to 0.7–1.3 cm, whole-rollout crashes
 are 3.5–15.6 %. The remaining crashes are later contacts at steep
 incidence (49° or more, where a ±20° bumper fires late), not the judged
-first encounter. Next, fixed before running: two alternative final
+first encounter. Fixed before the further runs (their outcome is in the entry "Bump
+escape at 2 cm: result" below): two alternative final
 stages from the stage-3 circuits, a sharper latch (`bump_F4s`, latch
 length 1.5 mm) and a longer, slower stage (`bump_F4l`, 300 steps at
 learning rate 0.01), plus 150 and 300 more steps after stage 4
@@ -1560,10 +1550,10 @@ learning rate 0.01), plus 150 and 300 more steps after stage 4
 mismatch under the fixed criterion: success ≥ 0.85, first-encounter
 crashes ≤ 2 %, whole-rollout crashes ≤ 5 % and not above the re-selected
 hand analog timer's, stalled ≤ 0.05, quiet speed ≥ 0.17 m/s and quiet
-turn rate ≤ 0.13 rad/s. The final stage is the candidate with the most
+turn rate ≤ 0.13 rad/s. The final stage was to be the candidate with the most
 PASS circuits of nine (ties in the order F4, stage 3, F4l, F5, F6, F4s:
-fewest departures from the 4 cm recipe first); it is then extended to
-five seeds (confirmed with ≥ 3 of 5 PASS in an arm) and evaluated once on
+fewest departures from the 4 cm recipe first), then extended to five
+seeds (confirmed with ≥ 3 of 5 PASS in an arm) and evaluated once on
 `bump_v1` beside the re-selected hand designs.
 
 **Minimal circuits: biases are needed to train, not to run (`ledge_E6z1`
@@ -1627,8 +1617,10 @@ timer by 0.2–0.3 in success with about half its crashes and match the
 digital timer. What the tolerance costs: crashes of 1–6 % against ≤ 0.6 %
 at 4 cm, mostly later contacts at steep incidence where a ±20° bumper
 fires late (the digital timer has the same 3.1 %), and one bad seed in
-fifteen. Not yet run at 2 cm: the mismatch cells and the no-recurrence
-arm. *Protocol note.* The recipe was chosen on `bump_val_v1` only. The
+fifteen. Not run at 2 cm at this date: the mismatch cells (run later for the
+two-cell circuit, entry "Bump escape, two-cell circuit in the mismatch
+cells, 4 cm and 2 cm" below) and the no-recurrence arm (never run at
+2 cm). *Protocol note.* The recipe was chosen on `bump_val_v1` only. The
 diagnosis that led to the candidates did read saved rollouts and
 per-rollout results of the 4 cm circuits on `bump_v1` (to price them at
 other tolerances); no candidate was scored on `bump_v1` before the single
@@ -1662,8 +1654,8 @@ of E6 is positive only at the higher level. Hand analog timer: 0.26 and
 protocol (the fixed-τ arm trained its first stage without noise, the
 trainable-τ arm trained both stages in noise). With five seeds the
 fixed-τ arm is at 0.55; the like-for-like fixed-τ arm with both stages in
-noise is `ledge_E6nf1` → `ledge_E6nf2` (running), and the claim is on
-hold until it is in.
+noise is `ledge_E6nf1` → `ledge_E6nf2`, reported in the next entry, which
+replaces the Nov 7 claim.
 
 **Like-for-like noise comparison: fixed against trainable τ, both stages
 in the cell (`ledge_E6nf1` → `ledge_E6nf2` against `ledge_E6n1` →
@@ -1807,8 +1799,8 @@ circle at 0.3–0.4 rad/s, and one (k = 4, seed 4, 0.18) cruises at
 of rollouts. As a comparison of analog
 against sampled digital the from-scratch table is therefore dominated by
 seeds; a time-scale warm start (k = 1 → 2 → 3 → 4, the recipe of the
-mismatch warm start) is piloted next on the validation set
-(`ledge_E5w2v` → `ledge_E5w3v` → `ledge_E5w4v`).
+mismatch warm start) was therefore piloted on the validation set
+(`ledge_E5w2v` → `ledge_E5w3v` → `ledge_E5w4v`; result in the next entry).
 
 **E5 with a time-scale warm start: the analog circuits hold at k = 3 and
 k = 4 on every seed (29 of 30 runs over k = 2–4), the sampled controller
@@ -1899,10 +1891,7 @@ of five the selected circuit stays at or above 0.83 in every cell except
 ledge T1 at 30 % (6 of 10 subsets at 0.80 or more, lowest 0.59) and bump
 T1r at 30 % (6 of 10, lowest 0.75). At 50 % ledge mismatch nothing
 trains and selection cannot help. Noise cells, fixed τ: the selected
-circuit scores 0.81–0.82 at noise 0.2 and 0.64 at noise 0.5. The robustness claim is
-reported in this form: per-seed tables
-for transparency, the validation-selected circuit as the deployed
-result.
+circuit scores 0.81–0.82 at noise 0.2 and 0.64 at noise 0.5. The robustness claim is reported in this form: per-seed tables for transparency, the validation-selected circuit as the deployed result.
 
 **Derisking the final ledge circuits (`runs/ledge_derisk_*`, evaluation
 only, `docs/results/derisk.md`; Nov 14).** The final circuits at 5 %
@@ -1997,16 +1986,14 @@ the warm start is the more reliable recipe at 20 % on both tasks and at
 30 % on the ledge, not at 10 %, and not on the bump task at 30 %, where
 the extra stage undoes one or two of the three-cell circuits.
 
-**Second pass over the noise, bump and E5 entries (Nov 14).** The
-statements in the entries above, the matching notes, the manifest rows
+**Corrections to the noise, bump and E5 entries (Nov 14).** The statements in the entries above, the matching notes, the manifest rows
 and the two new figure functions were recomputed from the run
-directories; 33 were wrong or too broad and were
-corrected or narrowed in place. The ones that
+directories; 33 were wrong or too broad and were corrected or narrowed in place. The ones that
 change a reading: (1) the sampled digital controller is not "the same
 cell equation" as the circuit (tanh on the summed drive, separate
 readout, weights clipped at ±4) and has no mismatch model, so its
 results rest on 64 distinct rollouts and its lost seeds cannot be
-attributed to sampling alone; the draft's wording was corrected too.
+attributed to sampling alone.
 (2) The "–" entries of E5 are robots that creep to the edge too late
 for an encounter to be judged, not robots that never reach it; two of
 them creep off the edge. (3) "0 falls" of the three-cell circuit in E5
@@ -2021,11 +2008,11 @@ value in the mismatch cells. (8) The selection rule rounds validation
 success to the nearest 0.005; its earlier wording ("ties within 0.005")
 differs from that in 3 of 89 cells.
 
-## Experiments left open in the WR3 draft (Nov 27 onward)
+## Results of the experiments left open in the WR3 draft (Nov 27 onward)
 
-Run directories are not kept in git. The sweeps are regenerated from
-the committed configs in a fresh environment (`scripts/setup_env.sh`);
-every value checked so far is identical to the committed tables (ledge
+Run directories are not kept in git. For the experiments below the sweeps were regenerated from
+the committed configs (environment: `scripts/setup_env.sh`);
+the regenerated values compared on Nov 27 were identical to the committed tables (ledge
 at 5 %, 20 of 20 per-seed values; three-cell circuit in the six mismatch
 cells, 30 of 30; curriculum to 50 %, 15 of 15).
 
@@ -2037,8 +2024,8 @@ gain only (τ ẋ_i = −x_i + f_i (z_i + Σ f_ik g_ik s_k + Σ f_ji w_ji tanh
 x_j)). With trainable time constants each rate has a factor as well. So
 P(at least one negative factor) is 33.9 % at σ = 0.5 and 0.8 % at 0.3
 (38.3 % and 0.9 % would be the values for 21 factors); on the 32
-held-out instances 9 have a flip at 50 % and none at 30 %. The draft's
-sentence that mismatch scales "every gain, bias, and coupling" by an
+held-out instances 9 have a flip at 50 % and none at 30 %. The statement in WR3
+that mismatch scales "every gain, bias, and coupling" by an
 independent factor is not exact for the biases.
 
 **50 % mismatch: sign flips explain the training collapse in falls, not
@@ -2091,8 +2078,8 @@ its last stage: three cells 0.27–0.58 success and 11.5–15.1 % falls
 (standard), 0.37–0.56 and 6.7–14.7 % (positive last stage); two cells
 0.16–0.70 and 8.9–12.5 %, 0.58–0.70 and 8.9–9.5 %.
 *Against the hand timer at 50 %, standard factors, paired:* trained in
-the cell +15.5 points of falls (−0.4 to +30.2): the 34 % against 19 % of
-the draft is not separated at the 95 % level. Curriculum, three cells
+the cell +15.5 points of falls (−0.4 to +30.2): the 34 % against 19 % reported in
+WR3 is not separated at the 95 % level. Curriculum, three cells
 −5.2 (−13.1 to +1.7); two cells −8.4 (−18.8 to +1.4). (Intervals: seed
 mean per cell, two-way bootstrap of the 32 × 64 grid; a first version
 resampled the pose columns of each seed separately and differed by up to
@@ -2145,7 +2132,7 @@ recovery −0.04 (−0.08 to −0.00) at 5 %, +0.02 (−0.03 to +0.07) at 10 %,
 −0.0, +0.6 (+0.2 to +0.9), −5.0 (−9.5 to −1.3), −18.2 points (−29.6 to
 −8.2). On the bump task the trained circuit is level with a tuned timer
 at 5–10 % and clearly ahead at 20–30 %.
-*Consequence for the draft.* "Training under mismatch is what removes
+*Consequence for the claims made in WR3.* "Training under mismatch is what removes
 the falls" and "instances that break a hand-tuned timer" hold against
 B1 as fixed, and on the bump task at 20–30 % against a tuned timer; on
 the ledge they do not hold against a timer tuned on the same validation
@@ -2195,8 +2182,7 @@ Validation-selected seed: T0 seed 0, 0.90 with 5.2 % crashes; T1 seed 2,
 separated. PASS under the five-part criterion fixed before the held-out
 run: 4, 3 and 3 of 5. The 4 cm circuits scored at 2 cm without the
 curriculum: success 0.05–0.63, 0.11–0.80, 0.00–0.77 with 37–96 %, 63–97 %
-and 27–100 % crashes. Caveat from the criterion re-scoring (partial at
-this date): against the fixed hand timer these recovery differences
+and 27–100 % crashes. Caveat from the criterion re-scoring (partial: the re-scoring of every comparison was left as future work, `docs/results/criterion_sensitivity.md`): against the fixed hand timer these recovery differences
 depend on the resume-speed threshold; at 0.18 m/s the T1r difference
 reverses, because the T1r circuits cruise at 0.17–0.19 m/s (T1
 0.18–0.20, T0 0.19–0.20, hand timer 0.20).
@@ -2256,26 +2242,33 @@ on the ledge the four-coupling circuit works when the biases are removed
 after training and fails when it is trained without them (it drives off
 the edge on about half the rollouts on every seed).
 
-**State on Nov 28 and what is left.** Finished and committed: the 50 %
+**State at the end of the project (Dec 6).** Finished: the 50 %
 diagnosis (above), the tuned hand timer, the 30 % power check, the
 solver-step convergence check (no value of a reported controller moves
 by more than 0.0020 in success at 6.25 or 3.125 ms; the sampled
 controller B4 does not change at all; one first-stage intermediate on
 ideal hardware moves by 0.0204, one of its 49 distinct encounters;
-`docs/results/b4_period.md`), and the paired intervals for the 2 cm
-bump curriculum, the no-recurrence circuits at 10–30 % and the minimal
-circuits (entries above). In progress:
-the B4 sampling-period sweep at a 3.125 ms solver step (`ledge_P1` →
-`ledge_P2`), the regeneration of every sweep (needed for the criterion
-re-scoring of all comparisons, `docs/results/criterion_sensitivity.md`
-and `paired_all.md`, which list what they still wait for), the
-three-seed arms extended to five seeds, bits and sampling on the bump
-task, and the end-to-end run of `scripts/reproduce.py`. Open checks: the
-few-bit trained circuits are trained on levels up to ±10 and evaluated
-with recurrent couplings clipped to ±5, so each such run has to be
-checked for a recurrent level outside ±5 (compare `analog` and
-`effective` in its `params.npz`) before its row is used; the manifest
-row of the 50 % experiment still lists three seeds for T0p.
+`docs/results/b4_period.md`), the paired intervals for the 2 cm bump
+curriculum, the no-recurrence circuits at 10–30 % and the minimal
+circuits (entries above), and a first B4 sampling-period sweep at a
+3.125 ms solver step (`ledge_P1` → `ledge_P2`, `docs/results/
+b4_period.md`).
+*Saved circuits.* The run directories of Nov 14 had not been kept, so
+every sweep behind the paper's tables and figures was trained again from
+its committed definition and seeds, and the trained parameters of every
+run are now in `checkpoints/`. `docs/results/number_changes.md` compares
+the regenerated tables with those of Nov 14, cell by cell.
+*Few-bit check.* The few-bit circuits live on a grid over ±10 while the
+circuit clips recurrent couplings to ±5; `docs/results/final_items.md`,
+section 6, compares the stored and the used recurrent levels of every
+bits-per-parameter run of E4.
+*Left as future work, not part of the reported results:* a wider
+sampling-period study of B4, the re-scoring of every comparison under
+other recovery criteria (`docs/results/criterion_sensitivity.md` and
+`paired_all.md` cover only part of the comparisons), bits per parameter
+and the sampled controller on the bump task, five seeds for the arms
+that have three (T0p of the 50 % experiment among them), and one
+uninterrupted run of `scripts/reproduce.py` from a clean clone.
 
 ## WR3 work (Nov 6)
 
@@ -2394,10 +2387,7 @@ manoeuvre intact (reverse 3 cm, turn −171° on average, 0 falls) followed
 by a cruise at exactly 0.150 m/s, where stage 1 cruised at 0.155 m/s and
 the resume criterion requires ≥ 0.15 m/s for 0.5 s: the fixed criterion
 sits on the controller's cruise speed. The analog circuit cruises at
-0.196 m/s under the same loss. Whether the slower cruise is the cost of
-the 50 ms hold (the robot moves 1 cm per tick, the width of the sensor
-ramp) is being checked with periods 12.5 / 50 / 100 / 200 ms
-(`ledge_B4p1` → `ledge_B4p2`).
+0.196 m/s under the same loss. Whether the slower cruise is the cost of the 50 ms hold (the robot moves 1 cm per tick, the width of the sensor ramp) was checked with periods 12.5 / 50 / 100 / 200 ms (`ledge_B4p1` → `ledge_B4p2`; next entry).
 
 **B4 control-period sweep (`ledge_B4p1` → `ledge_B4p2`, validation set,
 three cells, 300 + 150 steps, periods 12.5 / 50 / 100 / 200 ms, continuous
@@ -2417,10 +2407,7 @@ at 1.00, 100 ms seed 2 at 0.92), against 4 of 12 and 3 of 12 continuous.
 Reading: the sampled controller can do the job when it samples as fast as
 the simulator integrates; a 50 ms hold (1 cm of travel per tick, the width
 of the sensor ramp) already costs it a quarter of its cruise speed, and
-100 ms costs it the reflex. Which of the ADC, DAC or weight quantization
-hurts training is being checked (`ledge_B4q1`, each alone at 50 ms), and
-the 12.5 ms and 50 ms arms run on the test set with 5 seeds
-(`ledge_B4t1` → `ledge_B4t2`).
+100 ms costs it the reflex. Which of the ADC, DAC or weight quantization hurts training was checked next (`ledge_B4q1`, each alone at 50 ms; entry below), and the 12.5 ms and 50 ms arms were run on the test set with 5 seeds (`ledge_B4t1` → `ledge_B4t2`; entry below).
 
 **B4 quantization ablation (`ledge_B4q1`, validation set, 50 ms, three
 cells, stage 1 only, 3 seeds, one quantizer at a time).** 8-bit ADC on the
@@ -2456,15 +2443,15 @@ digital controller matches the analog circuit only when it samples every
 12.5 ms; at 50 ms its learned cruise sits at the resume threshold on two
 seeds of five, and 8 bits cost it three seeds of five.
 
-**WR3 draft (Nov 6, evening).** Sections: intro,
-related work, problem statement, technical approach (system figure and
-the cell equation), evaluation (E1 in text, E2 with the size table, E3
-with the robustness figure, E4 and E5 in text), discussion. Every number
-traces to `docs/results/manifest.md`. Cut from the
-paper for space, still in this file: the E1 figure (`docs/results/paper/
+**WR3 draft (Nov 6, evening).** Sections: intro, related work, problem
+statement, technical approach (system figure and the cell equation),
+evaluation (E1 in text, E2 with the size table, E3 with the robustness
+figure, E4 and E5 in text), discussion. Every number traces to
+`docs/results/manifest.md`. Cut from the draft for space, still in this
+file: the E1 figure (`docs/results/paper/
 fig_e1.pdf`), the E4 table (`tab_e4.tex`), the ideal-hardware rows of the
 T2 table (`tab_validity.tex`), the warm-start arm T1w, the 90/120°
-criterion sensitivity, the bump-escape future work.
+criterion sensitivity, the bump escape (future work at that date; see "Reflex 3: bump escape (design, Nov 7)").
 
 **E6, trainable time constant (`ledge_E6tau1` → `ledge_E6tau2`, three
 cells, `ctrl.train_tau`, `ledge_v1` at 5 % mismatch, 300 + 150 steps,
@@ -2486,9 +2473,7 @@ hidden rate sits at the 0.25 bound; `params.npz` stores the raw value
 −4.96, the rollout clips it straight-through like every other
 parameter). Reading: with one slow and one fast motor cell the circuit
 can time the pivot after the reversal in the cells' own time constants,
-which the fixed-τ circuit had to build from couplings. Robustness of this
-arm in the 10 / 20 / 30 % mismatch cells: `ledge_E6c1` → `ledge_E6c2`
-(running).
+which the fixed-τ circuit had to build from couplings. Robustness of this arm in the 10 / 20 / 30 % mismatch cells: `ledge_E6c1` → `ledge_E6c2` (next entry).
 
 **E6 in the mismatch cells (`ledge_E6c1` → `ledge_E6c2`, trainable τ,
 three cells, trained and evaluated at 10 / 20 / 30 % mismatch, noise 0,
@@ -2507,41 +2492,31 @@ N(1, σ_m²) per instance) do not break the manoeuvre. After stage 1 alone
 the picture is the usual one (stalling, circling), so stage 2 matters as
 much here as for the fixed-τ circuit.
 
-Results are appended as the sweeps finish.
 
 ## Plan of record (Oct 24, 2026)
 
-Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status: Phases 1–3 done Oct 24 (see
-the findings above); reflex 2 design in progress.
+Phases planned on Oct 24 for the run-up to WR3 (Nov 13). Status at that date: Phases 1–3 done Oct 24 (see the findings above). Items 4 and 5 were done afterwards: the reflex 2 design and build ("Reflex 2: ledge avoidance (design, Oct 24)", "Reflex 2: build and first results (Oct 24, evening)"), few-bit couplings (Phase 4) and the digital comparison (the sampled controller B4, "WR3 work (Nov 6)").
 
 1. **Phase 1, experiment infrastructure.** Every run reproducible: config +
    seed in, `metrics.json` / params / plots out under `runs/` (git-ignored).
    A sweep runner over several seeds that writes a summary CSV/markdown table
    with means and spread. Fixed, held-out evaluation sets (start poses and
    mismatched hardware instances) shared by every method.
-   * Known gap (Oct 24): in `scripts/train_wall_avoid.py` the 128 evaluation
-     start poses are drawn from `--seed` (hardware and noise seeds are
-     fixed), so runs with different seeds are evaluated on different poses.
-     The Oct 24 seed table above should be read with that caveat. Phase 1
-     decouples them.
-2. **Phase 2, fix the objective** (was next step 1). Remove the loopholes:
+   * Known gap on Oct 24, closed by Phase 1: in `scripts/train_wall_avoid.py` the 128 evaluation start poses were drawn from `--seed` (hardware and noise seeds were fixed), so runs with different seeds were evaluated on different poses. The Oct 24 seed table above should be read with that caveat. Since Phase 1 the script evaluates on a committed evaluation set (`--eval-set`, default `wall_avoid_v1`).
+2. **Phase 2, fix the objective.** Remove the loopholes:
    penalize any deviation from cruise speed rather than only speed below a
    target, penalize turning only when the sensors are quiet, or define the
    reflex spec explicitly. Goal: training from a random start matches the
    hand reflex's collision rate at the same speed, across at least 3 seeds.
    Record what did not work.
-3. **Phase 3, robustness sweep** (was next step 2). Mismatch rstd 0 → 0.3 and
+3. **Phase 3, robustness sweep.** Mismatch rstd 0 → 0.3 and
    noise std 0 → 0.05. Four controllers: (a) the hand reflex, digital and
    ideal; (b) the hand reflex built into the analog circuit, untrained;
    (c) the circuit trained with Shem under mismatch and noise; (d) the circuit
    trained ideally, then evaluated with mismatch and noise. Plots with error
    bars; find where hand design breaks.
-4. **Stretch, before WR3: design reflex 2, ledge avoidance** (design only,
-   no build yet). A downward cliff sensor; on a ledge the robot must reverse
-   for a while and then turn, so timing and memory matter and a dynamical
-   circuit should beat a memoryless map. Wheel speeds can already go negative
-   (base 0.2 m/s, gain 0.3 m/s). The design goes into this file.
-5. **Deferred until after Phase 3.** Few-bit couplings (Shem's discrete
+4. **Stretch, before WR3: design reflex 2, ledge avoidance** (design only in this plan; built the same evening, see "Reflex 2: build and first results"). A downward cliff sensor; on a ledge the robot must reverse for a while and then turn, so timing and memory matter and a dynamical circuit should beat a memoryless map. Wheel speeds can already go negative (base 0.2 m/s, gain 0.3 m/s). The design is the section "Reflex 2: ledge avoidance (design, Oct 24)" of this file.
+5. **Deferred on Oct 24 until after Phase 3 (both done later: Phase 4, and the sampled digital controller B4).** Few-bit couplings (Shem's discrete
    trainables, Gumbel-softmax, 1–3-bit DAC settings; report how many
    converters a digital controller would need instead) and the digital
    comparison (a same-size Lechner-style digital continuous-time network
@@ -2552,10 +2527,10 @@ the findings above); reflex 2 design in progress.
 | Date | Deliverable |
 |---|---|
 | Fri Oct 30 | WR2 survey: trainable analog dynamical systems for low-power robot control |
-| early Nov | Pitch to Prof. Achour (office hours or email); next steps 1–2 done |
+| early Nov | Phases 2–3 (objective, robustness sweep) |
 | Fri Nov 13, 11:59pm | WR3: initial prototype + write-up (Option B project) |
-| late Nov | Next steps 3–4 |
-| Thu Dec 10, 5:50pm | WR4: final project write-up (no late days) |
+| late Nov | Experiments for the final write-up (plan of Nov 14) |
+| Thu Dec 10, 5:50pm | WR4: final project write-up |
 
 ## Risks
 
