@@ -508,7 +508,7 @@ No single quantizer explains the 8-bit arm's lower reliability (continuous: 2 of
 
 ## B4 on the evaluation set `ledge_v1`, stage 1 (300 steps at w_turn 5, 5 seeds)
 
-The paper's E5 arms: continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.
+The sampled digital controller's arms in the 5 % table (B4): continuous at 12.5 and 50 ms, 8-bit at 12.5 ms.
 
 | variant | seeds | success per seed | stalled per seed | fall rate per seed | quiet speed | quiet |omega| | min wheel margin (cm) |
 |---|---|---|---|---|---|---|---|

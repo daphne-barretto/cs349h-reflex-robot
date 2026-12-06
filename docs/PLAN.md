@@ -91,7 +91,7 @@ an analog circuit implements natively.
      value. We need tasks where a hand-designed, memoryless reflex
      struggles.
 
-## Findings, Oct 24 (Phase 0: setup reproduced on a second machine)
+## Findings, Oct 24 (Phase 0: setup reproduced from a fresh clone)
 
 Setup, tests and both training scripts were reproduced from a fresh clone on
 a 4-core Linux CPU box (jax 0.7.2, Python 3.12). `pytest -q`: 6/6 in 32 s.
@@ -376,6 +376,8 @@ tests/test_ledge.py  (1) sensor_readings with cliff_sensors=() bit-equal to toda
                (10) reflex-1 regression: history.csv of a 3-step seed-0 wall_avoid run equals the reference recorded before the change (wall_avoid_v1 sha is already
                covered by test_infra); (11) tiny run_experiment end to end for task_name="ledge" with analog, digital_cliff_memoryless, digital_cliff_timer
 ```
+
+As built: there is no `configs/ledge_base.json` and no `ledge_val.json`; every ledge sweep uses `configs/wall_avoid_base.json` with these values as overrides.
 
 #### 2. Circuit
 
@@ -2437,21 +2439,17 @@ controller's cruise speed on every seed that has the reflex after stage 1
 (by 0.002–0.052 m/s at 50 ms, 0.004–0.016 m/s at 12.5 ms; the one 8-bit
 seed with the reflex after stage 1 speeds up, 0.169 → 0.186 m/s), which
 the analog circuit does not show
-(0.196 m/s after stage 2). No B4 run falls at either period. Reading for
-the paper (E5): with the same cell equation, loss and schedule, the
+(0.196 m/s after stage 2). No B4 run falls at either period. Reading
+(E5): with the same cell equation, loss and schedule, the
 digital controller matches the analog circuit only when it samples every
 12.5 ms; at 50 ms its learned cruise sits at the resume threshold on two
 seeds of five, and 8 bits cost it three seeds of five.
 
-**WR3 draft (Nov 6, evening).** Sections: intro, related work, problem
-statement, technical approach (system figure and the cell equation),
-evaluation (E1 in text, E2 with the size table, E3 with the robustness
-figure, E4 and E5 in text), discussion. Every number traces to
-`docs/results/manifest.md`. Cut from the draft for space, still in this
-file: the E1 figure (`docs/results/paper/
-fig_e1.pdf`), the E4 table (`tab_e4.tex`), the ideal-hardware rows of the
-T2 table (`tab_validity.tex`), the warm-start arm T1w, the 90/120°
-criterion sensitivity, the bump escape (future work at that date; see "Reflex 3: bump escape (design, Nov 7)").
+**Not in WR3 (Nov 6), recorded in this file only:** the E1 figure
+(`docs/results/paper/fig_e1.pdf`), the E4 table (`tab_e4.tex`), the
+ideal-hardware rows of the T2 table (`tab_validity.tex`), the warm-start
+arm T1w, the 90/120° criterion sensitivity, the bump escape (future work
+at that date; see "Reflex 3: bump escape (design, Nov 7)").
 
 **E6, trainable time constant (`ledge_E6tau1` → `ledge_E6tau2`, three
 cells, `ctrl.train_tau`, `ledge_v1` at 5 % mismatch, 300 + 150 steps,

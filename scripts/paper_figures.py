@@ -187,7 +187,8 @@ def tab_t2():
     succ = [_num(r["encounter_success"]) for r in B3]; falls = [100 * _num(r["failure_rate"]) for r in B3]
     n_fall = sum(1 for f in falls if f > 50)
     hand_ok = all(b is not None and b["encounter_success"] == 0.0 for b in memless)
-    lines.append(f"memoryless maps, hand and trained B3 ({2 + len(B3)} runs) & 0.00 on every run{'' if hand_ok else ' [check]'} & 0.0 ({2 + len(B3) - n_fall}), 100.0 ({n_fall}) \\\\")
+    assert hand_ok, "a hand memoryless map has non-zero success: the row text '0.00 on every run' would be wrong"
+    lines.append(f"memoryless maps, hand and trained B3 ({2 + len(B3)} runs) & 0.00 on every run & 0.0 ({2 + len(B3) - n_fall}), 100.0 ({n_fall}) \\\\")
     for fam, name in (("A0w", "hand circuit, 2 cells, motor self-coupling"), ("A1", "hand analog timer B1, 3 cells, latch"), ("D1", "digital timer, two states")):
         b = best(fam)
         if b:

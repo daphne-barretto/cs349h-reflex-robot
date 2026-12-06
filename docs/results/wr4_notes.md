@@ -244,7 +244,7 @@ in the repository.
   timer 164° on the held-out set (154° was its validation value).
 * The size arms and the noise panels now have five seeds each; the
   four-cell and six-cell circuits each lose one seed of five.
-* The sampled digital controller (B4) is described in the draft as having
+* The sampled digital controller (B4) was described in WR3 as having
   "the same cell equation" as the circuit. It does not: its cells apply
   tanh to the summed drive and it has a separate tanh readout (26
   weights clipped at ±4, no mismatch). It is a sampled digital recurrent controller of leaky cells.

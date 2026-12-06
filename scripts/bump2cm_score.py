@@ -127,7 +127,7 @@ def main(argv=None):
         global STAGES
         STAGES = sorted({(r["src"], r["src"]) for r in hrows})
         table(md, hrows, hc, f"Held-out set (`{held}`), 5 % mismatch")
-        # validation-selected seed per arm (highest validation success, ties within 0.005 to fewer crashes, then lower seed)
+        # validation-selected seed per arm (highest validation success after rounding to the nearest 0.005, ties to fewer crashes, then lower seed)
         md += ["## Validation-selected circuit per arm (final stage), held-out result", "",
                "| stage | arm | validation success per seed | selected seed | held-out success | held-out first-encounter crashes % | held-out crashes % | PASS on held-out |",
                "|---|---|---|---|---|---|---|---|"]
