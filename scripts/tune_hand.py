@@ -1,6 +1,7 @@
 """Tune the hand analog timer per mismatch level on the validation sets -> docs/results/hand_tuning.md.
 
     python scripts/tune_hand.py grid [ledge|bump ...]     # evaluate the grid on the 16 x 16 validation set of each task
+                                                          # (docs/results/hand_grid/; a finished grid is not recomputed)
     python scripts/tune_hand.py select                    # pick one setting per task and level, write the held-out sweeps
     python scripts/tune_hand.py report                    # held-out results of the tuned timers with paired intervals
 
@@ -42,7 +43,7 @@ FIXED = {"ledge": {"w_hh": 0.8, "G": 8.0, "A": 5.0, "B": 1.3, "g0": 10.0, "z_h":
 TASK = {"ledge": {"sweep": "configs/sweeps/ledge_C.json", "val": "ledge_val_v1", "test": "ledge_v1", "bad": "falls"},
         "bump": {"sweep": "configs/sweeps/bump_H.json", "val": "bump_val_v1", "test": "bump_v1", "bad": "crashes"}}
 OUT = Path("docs/results/hand_tuning.md")
-GRID_DIR = Path("runs/_hand_grid")
+GRID_DIR = Path("docs/results/hand_grid")      # the validation grids are kept with the results (small, and the basis of the selection)
 tag = lambda m: f"m{int(round(100 * m))}"
 
 

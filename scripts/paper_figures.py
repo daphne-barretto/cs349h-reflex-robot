@@ -40,8 +40,16 @@ def _num(x):
         return float("nan")
 
 
+ZERO_FOR_NO_ENCOUNTER = True      # a seed with no valid encounter counts as success 0 (the rule of every table)
+
+
 def cells(R, variant, key="failure_rate", pct=True):
-    """mean and error (std over seeds, or 1.96 x cluster SE for a single run) per (noise, rstd)."""
+    """mean and error (std over seeds, or 1.96 x cluster SE for a single run) per (noise, rstd).
+
+    The success of a seed that has no valid encounter (the robot never reaches the edge in time) is undefined in
+    runs.csv; it counts as 0 here, as in the tables. ZERO_FOR_NO_ENCOUNTER = False gives the earlier behaviour
+    (such seeds left out of the mean), which scripts/number_changes.py uses to list what the rule changed.
+    """
     by = defaultdict(list)
     for r in R:
         if r["variant"] == variant:
@@ -49,6 +57,8 @@ def cells(R, variant, key="failure_rate", pct=True):
     out = {}
     for k, rr in by.items():
         v = np.array([_num(r.get(key)) for r in rr]) * (100 if pct else 1)
+        if key == "encounter_success" and ZERO_FOR_NO_ENCOUNTER:
+            v = np.where(np.isnan(v), 0.0, v)
         if len(rr) > 1:
             err = np.nanstd(v, ddof=1)
         else:
@@ -75,34 +85,41 @@ def fig_e1():
 
 
 def fig_e3():
+    """E3, paper layout: falls (top) and success (bottom) against mismatch at three noise levels, one legend below."""
     C, C2, C4 = rows("runs/ledge_C"), rows("runs/ledge_C2"), rows("runs/ledge_C4")
     hand = {**cells(C, "A1"), **cells(C, "A1n")}; hand_s = {**cells(C, "A1", "encounter_success", False), **cells(C, "A1n", "encounter_success", False)}
     tr = {**cells(C2, "T1"), **cells(C2, "T1n")}; tr_s = {**cells(C2, "T1", "encounter_success", False), **cells(C2, "T1n", "encounter_success", False)}
     idl = {**cells(C4, "T1d"), **cells(C4, "T1dn")}; idl_s = {**cells(C4, "T1d", "encounter_success", False), **cells(C4, "T1dn", "encounter_success", False)}
     d1 = cells(C, "D1", "encounter_success", False)
     d1_s = next(iter(d1.values()))[0] if d1 else None
-    fig, axes = plt.subplots(2, 3, figsize=(7.2, 2.5), sharex="col", sharey="row")
+    fig, axes = plt.subplots(2, 3, figsize=(7.2, 3.6), sharex="col", sharey="row")
     for j, noise in enumerate((0.0, 0.2, 0.5)):
-        for i, (data, ylabel) in enumerate([((hand, tr, idl), "fall rate (%)"), ((hand_s, tr_s, idl_s), "per-encounter success")]):
+        for i, (data, ylabel) in enumerate([((hand, tr, idl), "falls (%)"), ((hand_s, tr_s, idl_s), "success")]):
             ax = axes[i, j]
-            for d, label, color, marker in zip(data, ("hand analog timer (B1)", "trained in cell", "trained ideally (B2)"), ("0.35", "tab:blue", "tab:orange"), ("o", "s", "D")):
+            for d, label, color, marker in zip(data, ("hand analog timer (B1)", "trained at that setting", "trained ideally (B2)"), ("0.35", "tab:blue", "tab:orange"), ("o", "s", "D")):
                 xs = sorted(k[1] for k in d if k[0] == noise)
                 if not xs:
                     continue
-                ax.errorbar(xs, [d[(noise, x)][0] for x in xs], yerr=[d[(noise, x)][1] for x in xs], label=label, color=color, marker=marker, ms=4, lw=1.2, capsize=2)
+                ax.errorbar(xs, [d[(noise, x)][0] for x in xs], yerr=[d[(noise, x)][1] for x in xs], label=label, color=color, marker=marker, ms=4.5, lw=1.4, capsize=2.5)
             if i == 1 and d1_s is not None:
-                ax.axhline(d1_s, color="k", lw=0.8, ls="--", label="digital timer")
+                ax.axhline(d1_s, color="k", lw=0.9, ls="--", label="digital timer")
             if i == 0:
-                ax.axhline(0, color="k", lw=0.8, ls="--", label="digital timer")
-                ax.set_title(f"noise std {noise:g}", fontsize=9)
+                ax.axhline(0, color="k", lw=0.9, ls="--", label="digital timer")
+                ax.set_title(f"noise std {noise:g}", fontsize=10)
             if j == 0:
-                ax.set_ylabel(ylabel, fontsize=8)
+                ax.set_ylabel(ylabel, fontsize=10)
             if i == 1:
-                ax.set_xlabel("mismatch $\\sigma_m$", fontsize=8)
-            ax.tick_params(labelsize=7); ax.grid(alpha=0.3)
+                ax.set_xlabel("mismatch $\\sigma_m$", fontsize=10)
+            ax.tick_params(labelsize=9); ax.grid(alpha=0.3)
     axes[0, 0].set_ylim(-1, 40); axes[1, 0].set_ylim(-0.02, 1.05)
-    axes[0, 0].legend(fontsize=6, frameon=False, loc="upper left")
-    fig.tight_layout(); fig.savefig(OUT / "fig_e3.pdf"); fig.savefig(OUT / "fig_e3.png", dpi=200)
+    by_label = {}
+    for ax in axes.ravel():                               # one entry per series, whichever panel has it
+        for h, lab in zip(*ax.get_legend_handles_labels()):
+            by_label.setdefault(lab, h)
+    order = [k for k in ("hand analog timer (B1)", "trained at that setting", "trained ideally (B2)", "digital timer") if k in by_label]
+    fig.legend([by_label[k] for k in order], order, fontsize=9, frameon=False, ncol=len(order), loc="lower center", bbox_to_anchor=(0.5, 0.0),
+               handletextpad=0.5, columnspacing=1.6)
+    fig.tight_layout(rect=(0, 0.07, 1, 1)); fig.savefig(OUT / "fig_e3.pdf"); fig.savefig(OUT / "fig_e3.png", dpi=200); plt.close(fig)
 
 
 def fmt_seeds(vals, nd=2):

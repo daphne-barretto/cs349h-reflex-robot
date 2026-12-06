@@ -1,5 +1,5 @@
 {
- "about": "Frozen pipeline for the results of the paper: every sweep in dependency order, every re-evaluation with its overrides, and every report script with the files it writes. Run with scripts/reproduce.py.",
+ "about": "Frozen pipeline for the results that can be regenerated from the saved circuits in checkpoints/: every sweep in dependency order, every re-evaluation with its overrides, and every report script with the files it writes. Run with scripts/reproduce.py. Result documents whose circuits were not kept are listed in docs/results/manifest.md and are not part of this pipeline.",
  "environment": {
   "python": "3.12",
   "packages": {
@@ -24,35 +24,11 @@
  "checkpoints": "checkpoints/",
  "steps": [
   {
-   "sweep": "configs/sweeps/bump_A.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_A2cm.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/bump_B.json",
    "stage": "sweeps"
   },
   {
    "sweep": "configs/sweeps/bump_B2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_B3v1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_B3v2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_B4t1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_B4t2.json",
    "stage": "sweeps"
   },
   {
@@ -92,38 +68,6 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/bump_D1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_D2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_D3.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_D4.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_D5.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_E4_cont.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_E4_round.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_E4_train.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/bump_E6r1.json",
    "stage": "sweeps"
   },
@@ -152,47 +96,7 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/bump_F4.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_F4l.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/bump_F4s.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_F5.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_F6.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_Fz1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_Fz2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_Fz3.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_Fz4.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_G1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/bump_G2.json",
    "stage": "sweeps"
   },
   {
@@ -220,71 +124,11 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/ledge_B3v1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B3v2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4d1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4d2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4p1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4p2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4q1.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/ledge_B4t1.json",
    "stage": "sweeps"
   },
   {
    "sweep": "configs/sweeps/ledge_B4t2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4v1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B4v2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5_s2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5b.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5c.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5d1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_B5d.json",
    "stage": "sweeps"
   },
   {
@@ -305,10 +149,6 @@
   },
   {
    "sweep": "configs/sweeps/ledge_C5b.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/ledge_C5d.json",
    "stage": "sweeps"
   },
   {
@@ -416,10 +256,6 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/ledge_E6rc3v.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/ledge_E6rc4.json",
    "stage": "sweeps"
   },
@@ -456,26 +292,6 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/phase2_hand_gain.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase2_noise_confirm.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase2_tier1.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase2_tier2.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase2_val.json",
-   "stage": "sweeps"
-  },
-  {
    "sweep": "configs/sweeps/phase3_ideal.json",
    "stage": "sweeps"
   },
@@ -488,22 +304,6 @@
    "stage": "sweeps"
   },
   {
-   "sweep": "configs/sweeps/phase3_matched.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase4_quant.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase4_quant_train.json",
-   "stage": "sweeps"
-  },
-  {
-   "sweep": "configs/sweeps/phase4_quant_train2.json",
-   "stage": "sweeps"
-  },
-  {
    "run": [
     "python",
     "scripts/tune_hand.py",
@@ -512,7 +312,7 @@
     "bump"
    ],
    "writes": [
-    "runs/_hand_grid"
+    "docs/results/hand_grid"
    ],
    "stage": "sweeps"
   },
@@ -639,22 +439,6 @@
   },
   {
    "reeval": {
-    "out": "runs/ledge_E5w_test_ns961",
-    "sources": [
-     "runs/ledge_E5w2v",
-     "runs/ledge_E5w3v",
-     "runs/ledge_E5w4v"
-    ],
-    "set": [
-     "eval.eval_set=ledge_v1",
-     "sim.n_save=961"
-    ],
-    "variants": "T0_k2,T1_k2,T0_k3,T1_k3,T0_k4,T1_k4"
-   },
-   "stage": "reevals"
-  },
-  {
-   "reeval": {
     "out": "runs/ledge_transfer_mm0.1",
     "sources": [
      "runs/ledge_B2",
@@ -695,45 +479,6 @@
      "eval_hw.mismatch_rstd=0.3"
     ],
     "variants": "T0,T1,T1r,T0nr,T0nr_r"
-   },
-   "stage": "reevals"
-  },
-  {
-   "reeval": {
-    "out": "runs/ledge_val_E6r_mm0.1",
-    "sources": [
-     "runs/ledge_E6r2"
-    ],
-    "set": [
-     "eval.eval_set=ledge_val_v1",
-     "eval_hw.mismatch_rstd=0.1"
-    ]
-   },
-   "stage": "reevals"
-  },
-  {
-   "reeval": {
-    "out": "runs/ledge_val_E6r_mm0.2",
-    "sources": [
-     "runs/ledge_E6r2"
-    ],
-    "set": [
-     "eval.eval_set=ledge_val_v1",
-     "eval_hw.mismatch_rstd=0.2"
-    ]
-   },
-   "stage": "reevals"
-  },
-  {
-   "reeval": {
-    "out": "runs/ledge_val_E6r_mm0.3",
-    "sources": [
-     "runs/ledge_E6r2"
-    ],
-    "set": [
-     "eval.eval_set=ledge_val_v1",
-     "eval_hw.mismatch_rstd=0.3"
-    ]
    },
    "stage": "reevals"
   },
@@ -1299,15 +1044,7 @@
      "runs/bump_F1",
      "runs/bump_F2",
      "runs/bump_F3",
-     "runs/bump_F4",
-     "runs/bump_F4l",
      "runs/bump_F4s",
-     "runs/bump_F5",
-     "runs/bump_F6",
-     "runs/bump_Fz3",
-     "runs/bump_Fz4",
-     "runs/bump_G2",
-     "runs/bump_A2cm",
      "runs/bump_H"
     ],
     "set": [
@@ -1561,122 +1298,6 @@
    "stage": "reevals"
   },
   {
-   "reeval": {
-    "out": "runs/bump_val_e45",
-    "sources": [
-     "runs/bump_E4_round",
-     "runs/bump_E4_train",
-     "runs/bump_E4_cont",
-     "runs/bump_B4t2",
-     "runs/bump_B2"
-    ],
-    "set": [
-     "eval.eval_set=bump_val_v1"
-    ],
-    "few_bit": true
-   },
-   "stage": "reevals"
-  },
-  {
-   "run": [
-    "python",
-    "scripts/criterion_sweep.py",
-    "score"
-   ],
-   "writes": [
-    "runs/_rescore"
-   ],
-   "stage": "reevals"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/analyze_phase2.py"
-   ],
-   "writes": [
-    "docs/results/phase2_objective.md",
-    "docs/results/phase2_tier1.png",
-    "docs/results/phase2_tier2.png"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/analyze_phase3.py"
-   ],
-   "writes": [
-    "docs/results/phase3_robustness.md",
-    "docs/results/phase3_collisions_vs_mismatch.png",
-    "docs/results/phase3_collisions_vs_noise.png",
-    "docs/results/phase3_clearance_vs_mismatch.png",
-    "docs/results/phase3_clearance_vs_noise.png",
-    "docs/results/phase3_quiet_turn_vs_mismatch.png",
-    "docs/results/phase3_quiet_turn_vs_noise.png",
-    "docs/results/phase3_speed_vs_mismatch.png",
-    "docs/results/phase3_speed_vs_noise.png"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/analyze_phase4.py"
-   ],
-   "writes": [
-    "docs/results/phase4_fewbit.md",
-    "docs/results/phase4_fewbit.png"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/ledge_calibrate.py"
-   ],
-   "writes": [
-    "docs/results/ledge_calibration.md"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/analyze_ledge.py"
-   ],
-   "writes": [
-    "docs/results/ledge_results.md",
-    "docs/results/ledge_C_falls_vs_mismatch.png",
-    "docs/results/ledge_C_success_vs_mismatch.png",
-    "docs/results/ledge_C_margin_vs_mismatch.png",
-    "docs/results/ledge_C_quiet_turn_vs_mismatch.png"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/analyze_bump.py"
-   ],
-   "writes": [
-    "docs/results/bump_results.md"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
-    "scripts/bump2cm_score.py",
-    "runs/bump_val_2cm",
-    "--heldout",
-    "runs/bump_test_2cm"
-   ],
-   "writes": [
-    "docs/results/bump_2cm.md"
-   ],
-   "stage": "reports"
-  },
-  {
    "report": [
     "python",
     "scripts/val_select.py",
@@ -1765,18 +1386,6 @@
   {
    "report": [
     "python",
-    "scripts/criterion_sweep.py",
-    "report"
-   ],
-   "writes": [
-    "docs/results/criterion_sensitivity.md",
-    "docs/results/paired_all.md"
-   ],
-   "stage": "reports"
-  },
-  {
-   "report": [
-    "python",
     "scripts/b4_period.py"
    ],
    "writes": [
@@ -1802,6 +1411,16 @@
    ],
    "writes": [
     "docs/results/power30.md"
+   ],
+   "stage": "reports"
+  },
+  {
+   "report": [
+    "python",
+    "scripts/number_changes.py"
+   ],
+   "writes": [
+    "docs/results/number_changes.md"
    ],
    "stage": "reports"
   }

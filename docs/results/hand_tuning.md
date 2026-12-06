@@ -25,7 +25,7 @@ One setting for every level (highest worst-level validation success): w_hh 0.45,
 | 5% | hand timer, one tuned setting for every level | 1 | 0.99 | 0.0 | +0.0 (+0.0 to +0.0) | +0.08 (+0.01 to +0.18) |
 | 5% | fixed hand timer (B1) | 1 | 0.90 | 0.0 | +0.0 (+0.0 to +0.0) | -0.01 (-0.07 to +0.05) |
 | 5% | three cells, random start in cell (T1), all seeds | 5 | 0.90 / 0.87 / 0.90 / 0.87 / 0.86 | 0.0 / 0.0 / 0.0 / 0.0 / 0.0 | +0.0 (+0.0 to +0.0) | -0.03 (-0.11 to +0.07) |
-| 5% | three cells, random start in cell (T1), validation-selected seed | not run | | | | |
+| 5% | three cells, random start in cell (T1), validation-selected seed 1 | 1 | 0.87 | 0.0 | +0.0 (+0.0 to +0.0) | -0.04 (-0.15 to +0.08) |
 | 10% | tuned hand timer | 1 | 0.88 | 0.0 | reference | reference |
 | 10% | hand timer, one tuned setting for every level | 1 | 0.98 | 0.0 | +0.0 (+0.0 to +0.0) | +0.11 (+0.02 to +0.22) |
 | 10% | fixed hand timer (B1) | 1 | 0.73 | 1.7 | +1.7 (+0.0 to +5.5) | -0.15 (-0.25 to -0.07) |
