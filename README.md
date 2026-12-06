@@ -124,6 +124,7 @@ python scripts/reproduce.py --check           # generated tables against the com
 
 Other scripts: `train_wall_avoid.py` and `run_experiment.py` run a single
 experiment, `make_video.py` renders a video of a finished run,
+`seed_counts.py` writes the seed-count section of `manifest.md`,
 `analyze_*.py`, `bump2cm_score.py` and `ledge_calibrate.py` wrote the older
 result documents, and `criterion_sweep.py` is a partial sensitivity study
 that is not part of the reported results.
