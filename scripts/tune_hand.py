@@ -200,7 +200,7 @@ def summary_lines(summary):
         vd = verdict(cf, cr)
         tally.setdefault((task, vd), []).append(f"{m:.0%} ({'adapted' if 'adapted' in lab else 'random start'})")
         out.append(f"| {task} | {m:.0%} | {arm}, seed {seed} | {s:.2f} / {ts:.2f} | {f:.1f} / {tf:.1f} | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | "
-                   f"{df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | **{vd}** |")
+                   f"{df:+.2f} ({cf[0]:+.2f} to {cf[1]:+.2f}) | **{vd}** |")
     out.append("")
     for task in TASK:
         parts = [f"{vd} at " + ", ".join(v) for (t, vd), v in tally.items() if t == task]

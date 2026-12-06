@@ -8,22 +8,23 @@ Held-out sets, both controllers selected on the validation set: the three-cell c
 
 | task | mismatch | trained circuit | success: circuit / timer | fails %: circuit / timer | Δ recovery (95 % CI) | Δ fails, points (95 % CI) | circuit vs timer |
 |---|---|---|---|---|---|---|---|
-| ledge | 5% | random start in the cell, seed 1 | 0.87 / 0.91 | 0.0 / 0.0 | -0.04 (-0.15 to +0.08) | +0.0 (+0.0 to +0.0) | **matches** |
-| ledge | 10% | random start in the cell, seed 1 | 0.96 / 0.88 | 0.0 / 0.0 | +0.08 (-0.01 to +0.19) | +0.0 (+0.0 to +0.0) | **matches** |
+| ledge | 5% | random start in the cell, seed 1 | 0.87 / 0.91 | 0.0 / 0.0 | -0.04 (-0.15 to +0.08) | +0.00 (+0.00 to +0.00) | **matches** |
+| ledge | 10% | random start in the cell, seed 1 | 0.96 / 0.88 | 0.0 / 0.0 | +0.08 (-0.01 to +0.19) | +0.00 (+0.00 to +0.00) | **matches** |
 | ledge | 10% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
-| ledge | 20% | random start in the cell, seed 1 | 0.96 / 0.90 | 0.0 / 0.0 | +0.06 (-0.02 to +0.16) | +0.0 (+0.0 to +0.0) | **matches** |
+| ledge | 20% | random start in the cell, seed 1 | 0.96 / 0.90 | 0.0 / 0.0 | +0.06 (-0.02 to +0.16) | +0.00 (+0.00 to +0.00) | **matches** |
 | ledge | 20% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
-| ledge | 30% | random start in the cell, seed 2 | 0.86 / 0.83 | 0.3 / 0.0 | +0.02 (-0.11 to +0.17) | +0.3 (+0.0 to +1.2) | **matches** |
+| ledge | 30% | random start in the cell, seed 2 | 0.86 / 0.83 | 0.3 / 0.0 | +0.02 (-0.11 to +0.17) | +0.29 (+0.00 to +1.17) | **matches** |
 | ledge | 30% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
-| bump | 5% | random start in the cell | not run | | | | not part of the reported results |
-| bump | 10% | random start in the cell | not run | | | | not part of the reported results |
-| bump | 10% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
-| bump | 20% | random start in the cell | not run | | | | not part of the reported results |
-| bump | 20% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
-| bump | 30% | random start in the cell | not run | | | | not part of the reported results |
-| bump | 30% | adapted from the 5 % circuit | not run | | | | not part of the reported results |
+| bump | 5% | random start in the cell, seed 0 | 0.94 / 0.96 | 0.0 / 0.1 | -0.02 (-0.08 to +0.03) | -0.10 (-0.44 to +0.00) | **matches** |
+| bump | 10% | random start in the cell, seed 3 | 0.94 / 0.89 | 0.4 / 0.0 | +0.05 (-0.01 to +0.11) | +0.39 (+0.00 to +0.98) | **matches** |
+| bump | 10% | adapted from the 5 % circuit, seed 2 | 0.95 / 0.89 | 0.8 / 0.0 | +0.06 (-0.01 to +0.13) | +0.73 (+0.05 to +1.71) | **loses** |
+| bump | 20% | random start in the cell, seed 4 | 0.96 / 0.61 | 1.1 / 5.7 | +0.35 (+0.23 to +0.47) | -4.64 (-9.03 to -0.93) | **beats** |
+| bump | 20% | adapted from the 5 % circuit, seed 0 | 0.95 / 0.61 | 0.8 / 5.7 | +0.34 (+0.22 to +0.46) | -4.88 (-9.33 to -1.12) | **beats** |
+| bump | 30% | random start in the cell, seed 3 | 0.94 / 0.33 | 0.1 / 19.4 | +0.61 (+0.47 to +0.74) | -19.34 (-30.32 to -9.72) | **beats** |
+| bump | 30% | adapted from the 5 % circuit, seed 0 | 0.95 / 0.33 | 0.9 / 19.4 | +0.62 (+0.48 to +0.75) | -18.51 (-29.39 to -9.03) | **beats** |
 
 Ledge escape: the validation-selected circuit matches at 5% (random start), 10% (random start), 20% (random start), 30% (random start).
+Bump escape: the validation-selected circuit matches at 5% (random start), 10% (random start); loses at 10% (adapted); beats at 20% (random start), 20% (adapted), 30% (random start), 30% (adapted).
 
 ## Ledge escape
 
@@ -156,28 +157,28 @@ One setting for every level (highest worst-level validation success): w_hh 0.7, 
 | 5% | hand timer, one tuned setting for every level | 1 | 0.95 | 0.0 | -0.1 (-0.5 to +0.0) | -0.01 (-0.06 to +0.04) |
 | 5% | fixed hand timer (B1) | 1 | 0.67 | 1.8 | +1.7 (+0.5 to +3.3) | -0.29 (-0.41 to -0.18) |
 | 5% | three cells, random start in cell (T1), all seeds | 5 | 0.94 / 0.92 / 0.97 / 0.92 / 0.85 | 0.0 / 0.2 / 0.0 / 0.0 / 0.1 | -0.0 (-0.4 to +0.2) | -0.04 (-0.08 to -0.00) |
-| 5% | three cells, random start in cell (T1), validation-selected seed | not run | | | | |
+| 5% | three cells, random start in cell (T1), validation-selected seed 0 | 1 | 0.94 | 0.0 | -0.1 (-0.4 to +0.0) | -0.02 (-0.08 to +0.03) |
 | 10% | tuned hand timer | 1 | 0.89 | 0.0 | reference | reference |
 | 10% | hand timer, one tuned setting for every level | 1 | 0.78 | 0.0 | -0.0 (-0.3 to +0.0) | -0.12 (-0.26 to +0.00) |
 | 10% | fixed hand timer (B1) | 1 | 0.49 | 5.2 | +5.2 (+3.1 to +7.6) | -0.41 (-0.52 to -0.29) |
 | 10% | three cells, random start in cell (T1), all seeds | 5 | 0.89 / 0.85 / 0.94 / 0.94 / 0.97 | 0.0 / 2.1 / 0.0 / 0.4 / 0.5 | +0.6 (+0.2 to +0.9) | +0.02 (-0.03 to +0.07) |
-| 10% | three cells, random start in cell (T1), validation-selected seed | not run | | | | |
+| 10% | three cells, random start in cell (T1), validation-selected seed 3 | 1 | 0.94 | 0.4 | +0.4 (+0.0 to +1.0) | +0.05 (-0.01 to +0.11) |
 | 10% | three cells, 5 % circuit adapted in cell (T1), all seeds | 5 | 0.90 / 0.96 / 0.95 / 0.91 / 0.92 | 0.4 / 0.0 / 0.8 / 0.0 / 0.0 | +0.2 (-0.1 to +0.5) | +0.04 (-0.01 to +0.08) |
-| 10% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed | not run | | | | |
+| 10% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed 2 | 1 | 0.95 | 0.8 | +0.7 (+0.0 to +1.7) | +0.06 (-0.01 to +0.13) |
 | 20% | tuned hand timer | 1 | 0.61 | 5.7 | reference | reference |
 | 20% | hand timer, one tuned setting for every level | 1 | 0.58 | 3.9 | -1.8 (-4.2 to +0.2) | -0.03 (-0.13 to +0.06) |
 | 20% | fixed hand timer (B1) | 1 | 0.32 | 14.3 | +8.6 (+2.7 to +16.1) | -0.30 (-0.43 to -0.17) |
 | 20% | three cells, random start in cell (T1), all seeds | 5 | 0.97 / 0.94 / 0.38 / 0.95 / 0.96 | 1.2 / 0.0 / 1.1 / 0.0 / 1.1 | -5.0 (-9.5 to -1.3) | +0.22 (+0.11 to +0.34) |
-| 20% | three cells, random start in cell (T1), validation-selected seed | not run | | | | |
+| 20% | three cells, random start in cell (T1), validation-selected seed 4 | 1 | 0.96 | 1.1 | -4.6 (-9.0 to -0.9) | +0.35 (+0.23 to +0.47) |
 | 20% | three cells, 5 % circuit adapted in cell (T1), all seeds | 5 | 0.95 / 0.95 / 0.91 / 0.91 / 0.92 | 0.8 / 0.3 / 1.3 / 0.0 / 0.1 | -5.2 (-9.8 to -1.5) | +0.31 (+0.20 to +0.44) |
-| 20% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed | not run | | | | |
+| 20% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed 0 | 1 | 0.95 | 0.8 | -4.9 (-9.3 to -1.1) | +0.34 (+0.22 to +0.46) |
 | 30% | tuned hand timer | 1 | 0.33 | 19.4 | reference | reference |
 | 30% | hand timer, one tuned setting for every level | 1 | 0.44 | 12.4 | -7.0 (-12.5 to -2.4) | +0.11 (+0.04 to +0.19) |
 | 30% | fixed hand timer (B1) | 1 | 0.19 | 24.6 | +5.1 (-4.1 to +15.0) | -0.14 (-0.26 to -0.03) |
 | 30% | three cells, random start in cell (T1), all seeds | 5 | 0.84 / 0.90 / 0.83 / 0.94 / 0.91 | 0.0 / 2.5 / 2.7 / 0.1 / 0.7 | -18.2 (-29.6 to -8.2) | +0.56 (+0.42 to +0.69) |
-| 30% | three cells, random start in cell (T1), validation-selected seed | not run | | | | |
+| 30% | three cells, random start in cell (T1), validation-selected seed 3 | 1 | 0.94 | 0.1 | -19.3 (-30.3 to -9.7) | +0.61 (+0.47 to +0.74) |
 | 30% | three cells, 5 % circuit adapted in cell (T1), all seeds | 5 | 0.95 / 0.75 / 0.90 / 0.30 / 0.88 | 0.9 / 1.8 / 3.3 / 6.6 / 2.1 | -16.5 (-26.5 to -7.7) | +0.43 (+0.29 to +0.56) |
-| 30% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed | not run | | | | |
+| 30% | three cells, 5 % circuit adapted in cell (T1), validation-selected seed 0 | 1 | 0.95 | 0.9 | -18.5 (-29.4 to -9.0) | +0.62 (+0.48 to +0.75) |
 
 ### Ten best settings per level on the validation set
 
