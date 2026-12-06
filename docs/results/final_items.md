@@ -113,49 +113,24 @@ Validation-selected circuit per arm (selected on `runs/ledge_val_cells`), held-o
 
 Held-out set `bump_v1`. The three-cell circuit T1 of `bump_B2` is the starting point of every E4 row. *Rounded*: its parameters rounded to a b-bit grid over ±10 after training. *Trained at b bits*: 150 further steps with b-bit parameters (straight-through sampling in the last third). *Continuous control*: the same 150 steps without quantization. B4: sampled recurrent controller, 300 + 150 steps; it has no mismatch model, so its rollouts are the same on every instance (64 distinct rollouts).
 
-| controller | seeds | success per seed | success range | crashes % per seed | crashes % range | Δ crashes vs hand timer, points (95 % CI) | Δ recovery vs hand timer (95 % CI) |
-|---|---|---|---|---|---|---|---|
-| hand analog timer (A1) | 1 | 0.67 | | 1.8 | | reference | reference |
-| analog three cells, continuous (T1) | 5 | 0.94 / 0.92 / 0.97 / 0.92 / 0.85 | 0.85–0.97 | 0.0 / 0.2 / 0.0 / 0.0 / 0.1 | 0.0–0.2 | -1.7 (-3.2 to -0.6) | +0.25 (+0.13 to +0.37) |
-| continuous control, +150 steps (b0) | not run | | | | | | |
-| rounded to 6 bits | not run | | | | | | |
-| rounded to 4 bits | not run | | | | | | |
-| rounded to 3 bits | not run | | | | | | |
-| rounded to 2 bits | not run | | | | | | |
-| rounded to 1 bits | not run | | | | | | |
-| trained at 4 bits | not run | | | | | | |
-| trained at 3 bits | not run | | | | | | |
-| trained at 2 bits | not run | | | | | | |
-| trained at 1 bits | not run | | | | | | |
-| sampled digital, 12.5 ms (B4 p12q0) | not run | | | | | | |
-| sampled digital, 50 ms (B4 p50q0) | not run | | | | | | |
-| sampled digital, 12.5 ms, 8-bit converters and weights (B4 p12q8) | not run | | | | | | |
+**Not run.** This experiment is not part of the reported results; it is left as future work. (The sweep definitions are `configs/sweeps/bump_E4_*.json` and `bump_B4t*.json`.)
 
-Stalled fraction and quiet speed per seed (why a row loses success):
+## 6. Check: recurrent levels of the bits-per-parameter circuits against the coupling range (ledge, E4)
 
-| controller | stalled per seed | wrong heading per seed | quiet speed per seed (m/s) |
-|---|---|---|---|
-| analog T1 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | 0.06 / 0.08 / 0.03 / 0.08 / 0.15 | 0.20 / 0.20 / 0.20 / 0.20 / 0.20 |
-| continuous control | not run | | |
-| rounded 6 bits | not run | | |
-| rounded 4 bits | not run | | |
-| rounded 3 bits | not run | | |
-| rounded 2 bits | not run | | |
-| rounded 1 bits | not run | | |
-| trained 4 bits | not run | | |
-| trained 3 bits | not run | | |
-| trained 2 bits | not run | | |
-| trained 1 bits | not run | | |
-| B4 p12q0 | not run | | |
-| B4 p50q0 | not run | | |
-| B4 p12q8 | not run | | |
+The b-bit grid spans ±10; the circuit clips its recurrent couplings to ±5. `analog` (the stored levels: trained at b bits, or rounded to b bits after training, or the continuous control) is compared with `effective` (what the rollout used) in each run's `params.npz`, for the nine recurrent couplings. A run is listed when a level was moved by the clipping.
 
-### Check: recurrent levels of the few-bit trained circuits against the coupling range
+| arm | sweep | runs | recurrent levels compared | largest stored recurrent level | runs with a level moved by clipping | which |
+|---|---|---|---|---|---|---|
+| trained at 4 bits | `ledge_E4_train` | not run | | | | |
+| trained at 3 bits | `ledge_E4_train` | not run | | | | |
+| trained at 2 bits | `ledge_E4_train` | not run | | | | |
+| trained at 1 bits | `ledge_E4_train` | not run | | | | |
+| rounded to 6 bits after training | `ledge_E4_round` (b6) | 5 | 45 | 2.19 | 0 | – |
+| rounded to 4 bits after training | `ledge_E4_round` (b4) | 5 | 45 | 2.50 | 0 | – |
+| rounded to 3 bits after training | `ledge_E4_round` (b3) | 5 | 45 | 2.50 | 0 | – |
+| rounded to 2 bits after training | `ledge_E4_round` (b2) | 5 | 45 | 0.00 | 0 | – |
+| rounded to 1 bits after training | `ledge_E4_round` (b1) | 5 | 45 | 0.00 | 0 | – |
+| continuous control (+150 steps, no quantization) | `ledge_E4_cont` (b0) | 5 | 45 | 3.31 | 0 | – |
 
-`analog` (the trained levels) against `effective` (what the rollout used) in each run's `params.npz`, for the recurrent couplings.
-
-| sweep | runs | runs with a recurrent level outside the range | which |
-|---|---|---|---|
-| `ledge_E4_train` | not run | | |
-| `bump_E4_train` | not run | | |
+Runs with a recurrent level moved by clipping: 0. Every reported bits-per-parameter circuit was evaluated exactly on the levels it stores.
 

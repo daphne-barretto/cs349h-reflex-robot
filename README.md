@@ -1,240 +1,164 @@
-# cs349h-reflex-robot
+# Trained analog reflexes
 
-CS 349H (Stanford, Autumn 2026) project, Daphne Barretto.
+Code, saved circuits and results for the final project "Trained Analog
+Reflexes: Learning Timed Reflexes in the Parameters of a Few Analog Cells".
 
-**Idea.** A robot's reflexes can live in the physical properties of its
-own dynamical system, rather than in software. Here the physical system is a
-small **analog controller circuit**, wired directly from the robot's
-proximity sensors to its wheel motors, with no digital processor or
-converters in the loop. Its physical parameters (bias currents and coupling
-conductances) are trained offline in simulation with
-[Shem](https://github.com/WangYuNeng/Ark) (Wang & Achour, ICONS 2026), so
-the circuit itself *is* the learned reflex. Shem models the hardware
-nonidealities a real circuit would have: device mismatch and transient
-noise.
+Author: Daphne Barretto. Course: Stanford CS 349H, Autumn 2026.
 
-**Status (Oct 20, 2026): setup done, first reflex runs end to end.**
-* A 2D differential-drive robot with two proximity sensors drives in a square
-  arena.
-* Its controller is a 2-cell analog circuit described in Ark.
-* Shem's gradients flow through the whole closed loop (robot + sensors +
-  circuit).
-* A training run takes about 15–25 s on a laptop CPU.
+## What this is
 
-See [docs/PLAN.md](docs/PLAN.md) for the plan, the design decisions and the
-first findings.
+The project trains a few analog cells to produce timed robot reflexes. The
+controller is a small analog circuit (two to six leaky cells) wired from the
+sensors of a simulated differential-drive robot to its two wheels, with no
+processor in the loop. The circuit is modeled in
+[Ark](https://github.com/WangYuNeng/Ark) and its physical parameters (bias
+currents, coupling conductances and, optionally, cell time constants) are
+trained with Shem, through the closed loop of robot, sensors and circuit.
+Training and evaluation include the nonidealities a fabricated circuit would
+have: device mismatch, transient noise and a low bit precision of the
+programmed parameters.
 
-## Setup (Apple Silicon macOS or Linux, Python 3.11–3.14)
+Three tasks, all in simulation:
 
-macOS notes: install the Xcode Command Line Tools first (`xcode-select
---install`; pip needs `git` to fetch Ark). The setup script picks the first of
-`python3.12`, `python3.11`, `python3.13`, `python3.14` on your PATH and must
-use a native arm64 Python. Homebrew's unversioned `python3` is 3.15 as of
-Oct 2026, which the pinned jaxlib does not support, so `brew install
-python@3.12` if you have no other Python. Re-running the script rebuilds
-`.venv` from scratch. Intel Macs are not supported (jaxlib ships no wheels).
+* **T1, wall avoidance.** Two proximity sensors; a memoryless reflex is
+  enough.
+* **T2, ledge escape.** Two downward cliff sensors at the edge of a table.
+  The robot has to reverse, turn and resume after the reading has ended, so
+  the controller needs memory.
+* **T3, bump escape.** Two bumpers on the body rim give a short contact pulse
+  at a wall; again the manoeuvre outlasts the stimulus.
+
+Baselines: a hand-designed analog circuit for each task (for the timed tasks
+a hand timer with one latch cell, B1), the same circuit trained on ideal
+hardware and then evaluated on nonideal hardware (B2), a trained memoryless
+map (B3), a sampled digital recurrent controller with converter bits (B4),
+and two digital reference policies (a memoryless map and a two-state timer).
+
+## Setup
+
+Linux or Apple Silicon macOS, CPython 3.11 to 3.14, CPU only.
 
 ```bash
-git clone https://github.com/daphne-barretto/cs349h-reflex-robot.git
-cd cs349h-reflex-robot
-bash scripts/setup_env.sh          # creates .venv and installs everything (incl. Ark/Shem)
+bash scripts/setup_env.sh        # creates .venv and installs the package with its pinned dependencies
 source .venv/bin/activate
-pytest -q                          # 25 tests, about 2 minutes (-m "not slow" skips the end-to-end runs)
+pytest -q -m "not slow"          # the fast tests; plain `pytest -q` adds the end-to-end runs
 ```
 
-## Run the first reflex (wall avoidance)
+`pyproject.toml` pins jax 0.7.2 (with diffrax 0.7.0, equinox 0.13.8 and
+optax 0.2.5) and installs Ark, which contains Shem, from GitHub at commit
+`b7c92449685b`.
 
-```bash
-python scripts/train_wall_avoid.py                      # barrier loss, random start, 5% mismatch, 300 steps
-python scripts/train_wall_avoid.py --init turn_away     # start from the hand-designed reflex
-python scripts/train_wall_avoid.py --loss legacy --steps 60   # the Oct 20 objective (Phase 0)
-python scripts/train_wall_avoid.py --mismatch 0.3 --noise 0.05   # harsher hardware
-```
-
-Each run writes `runs/<timestamp>/` (or `--out DIR`):
-* `metrics.json`: summaries for the initial and the trained circuit on the
-  fixed evaluation set `wall_avoid_v1` (64 unseen mismatched hardware
-  instances × 32 unseen start poses = 2048 rollouts): collision rate with a
-  Wilson interval and per-chip / per-pose cluster standard errors, speed,
-  clearance, quiet-time turn rate, cruise fraction, and more; plus the config,
-  environment and timings. `digital_baseline.json` has the ideal hand reflex
-  on the same poses.
-* `params.npz`: initial and trained physical parameters with names.
-* `eval_rollouts.npz` (every metric per rollout), `history.csv` (loss per
-  step), `trajectories.png`, `loss.png`.
-* `video.mp4` (or `video.gif` if ffmpeg is not installed): the initial
-  circuit, the trained circuit and the hand reflex driving the same six
-  robots side by side, with sensor rays, collisions and a sensor/motor trace
-  strip. Simulating and rendering it takes ~15 s; skip it with `--no-video`.
-
-## Experiments: configs and sweeps
-
-Every result comes from a `RunConfig` (`src/reflexbot/config.py`): the
-method (`analog` circuit or `digital_turn_away` policy), the seed, the
-circuit, the training and the evaluation hardware (mismatch, noise), the task
-(loss variant and weights), training and simulation settings, the evaluation
-set, and optionally `params_from` (evaluate another run's parameters under
-different hardware). Any field can be overridden on the command line.
-
-```bash
-python scripts/run_experiment.py configs/wall_avoid_base.json --set train.steps=300 --set seed=1 --out runs/x
-python scripts/sweep.py run configs/sweeps/phase2_tier1.json --dry-run   # counts and a runtime estimate
-python scripts/sweep.py run configs/sweeps/phase2_tier1.json --jobs 4    # run, then summarize
-python scripts/sweep.py summarize runs/phase2_tier1                      # runs.csv, summary.csv, summary.md
-```
-
-A sweep file lists variants (overrides), optional grids and tied fields,
-and seeds; runs are skipped when their `DONE` marker exists, so a sweep can
-be resumed. Workers are pinned to cores on Linux, starting at core 0; to
-run two sweeps side by side, start the second with
-`REFLEXBOT_CORE_OFFSET=<n>` so its workers start at core n. The evaluation sets live
-in `src/reflexbot/evalsets/` and are read only through `evalset.load`.
-
-Loss variants (`task.loss`): `barrier` (primary: cruise-speed penalty, turn
-penalty gated by sensor quietness, and an exponential wall barrier),
-`cruise_gated` (no barrier), `spec` (clone a turn-away policy), `legacy`
-(the Oct 20 loss).
-
-## Timed reflexes: ledge escape and bump escape
-
-Two further tasks share the robot and the pipeline (`task_name=ledge` or
-`task_name=bump`). In ledge escape the box is a table top and two downward
-cliff sensors read the edge; in bump escape two bumpers on the body rim
-read a contact pulse at a wall. Both need an action that outlasts its
-stimulus (reverse, turn, resume), so a static map from the readings to the
-wheels fails them. They share one loss and one set of per-encounter
-metrics (`tasks.LedgeTask`, `tasks.BumpTask`), and are trained in two
-stages (300 steps at turn weight 5, then 150 at 20 from the stage-one
-parameters; sweeps `ledge_B` → `ledge_B2`, `bump_B` → `bump_B2`).
-
-```bash
-python scripts/sweep.py run configs/sweeps/ledge_B.json --jobs 3     # stage 1 (ledge, held-out set, 5 % mismatch)
-python scripts/sweep.py run configs/sweeps/ledge_B2.json --jobs 3    # stage 2, starts from stage 1
-python scripts/analyze_ledge.py                                       # docs/results/ledge_results.md and figures
-python scripts/analyze_bump.py                                        # docs/results/bump_results.md
-python scripts/wr4_tables.py                                          # docs/results/wr4_tables.md: every table, from the runs
-```
-
-Useful options (all `--set a.b=value`): `ctrl.n_hidden` (cells beyond the
-two motor cells), `ctrl.train_tau=true` (trainable cell time constants),
-`ctrl.w_range=0,0` (no recurrent couplings), `ctrl.z_range=0,0` (no
-biases), `ctrl.train_bits` / `ctrl.quant_bits` (few-bit parameters),
-`method=mlp` (trained memoryless map), `method=sampled` (sampled digital
-recurrent controller with `sampled.period`), `bump.crash_depth` (crash
-tolerance of the bump task).
-
-Evaluation-only tools for finished runs:
-
-```bash
-python scripts/reeval.py --out runs/x_val --set eval.eval_set=ledge_val_v1 runs/ledge_B2   # same circuits, other settings
-python scripts/val_select.py runs/x_val          # pick the best seed per cell on the validation set, report held-out
-python scripts/paired_stats.py                   # paired differences with cluster bootstrap intervals
-python scripts/bump2cm_score.py runs/bump_val_2cm --heldout runs/bump_test_2cm   # bump escape at a 2 cm tolerance
-python scripts/paper_figures.py                  # figures and LaTeX tables under docs/results/paper/
-```
-
-`docs/results/manifest.md` maps every reported number, table and figure
-to its sweep config, variants and seeds.
-
-## Reproducing every number, table and figure
-
-```bash
-python scripts/reproduce.py --list       # the frozen pipeline: sweeps, re-evaluations, report scripts
-python scripts/reproduce.py              # from the checkpoints in checkpoints/: no training
-python scripts/reproduce.py --retrain    # train every sweep again from its definition
-python scripts/reproduce.py --check      # generated tables against the committed versions
-```
-
-`configs/paper.json` freezes the pipeline: package versions, every sweep
-definition in dependency order, every re-evaluation with its overrides and
-every report script with the files it writes. Run directories are not kept
-in git; `checkpoints/` holds the parameters, config and headline numbers of
-every finished run (`scripts/checkpoints.py pack | unpack | list`). The
-default mode unpacks them, evaluates each run again from its own parameters
-under its own config (`scripts/sweep.py run <sweep> --restore`) and compares
-the result with the stored numbers; a deviation above 1e-6 is reported.
-
-## Videos of any run
-
-```bash
-python scripts/make_video.py runs/<dir>                      # mp4 if ffmpeg is on the PATH, else gif
-python scripts/make_video.py runs/<dir> --n 8 --speed 0.5    # more robots, slow motion
-python scripts/make_video.py runs/<dir> --which trained,hand --fps 30 --format gif
-```
-
-The run's circuit is rebuilt from the run's config and `params.npz` and
-re-simulated on the run's own evaluation poses and hardware instances.
-Collided robots freeze where they touched the wall and turn solid red (the
-simulator has no contact and would drive on); the trace strip follows the
-robot that gets closest to a wall (black edge). For MP4 output install
-ffmpeg (`brew install ffmpeg` on macOS); without it the script writes an
-animated GIF at 10 fps, which is larger and holds every frame in RAM (about
-2 bytes per pixel per frame, so keep GIFs short or use `--which`/`--no-traces`).
-Videos are git-ignored.
+macOS note: install the Xcode Command Line Tools first (`xcode-select
+--install`; pip needs `git` to fetch Ark). The Python must be a native arm64
+build of 3.11 to 3.14; jaxlib 0.7.2 has no wheels for Intel Macs or for
+Python 3.15, so `brew install python@3.12` if the default `python3` is newer.
+The setup script picks a suitable interpreter and stops with a message if it
+finds none.
 
 ## Layout
 
 ```
-src/reflexbot/
-  arena.py        square arena geometry (differentiable ray casting; walls or a table edge)
-  robot.py        differential-drive kinematics + smooth proximity, cliff and bump sensors
-  controller.py   the analog controller: Ark spec, graph, Shem compile, parameter injection
-  closed_loop.py  robot + circuit as one ODE/SDE (diffrax), plus baseline rollouts
-  tasks.py        start poses, losses and metrics: wall avoidance, ledge escape, bump escape
-  baselines.py    hand-designed reflexes (turn-away, Braitenberg, cliff map, two-state timer)
-  mlp.py          trained memoryless map (baseline)
-  sampled.py      sampled digital recurrent controller with converter bits (baseline)
-  config.py       RunConfig: everything that affects a result, JSON in/out, overrides, hash
-  seeds.py        seed families for training vs evaluation
-  evalset.py      fixed held-out evaluation sets (evalsets/*.json)
-  methods.py      build the circuit for a config; jitted train/eval functions
-  experiment.py   run one config -> runs/<name>/ (metrics, params, rollouts, plots, video)
-  sweep.py        expand a sweep JSON, run it in worker processes, summarize
-  summary.py      Wilson intervals, cluster standard errors, aggregation, CSV/markdown
-  plotting.py     trajectory, loss and sweep plots
-  video.py        render rollouts as mp4/gif (arena, sensor rays, collisions, traces)
-scripts/
-  setup_env.sh          create .venv and install
-  train_wall_avoid.py   single run with the familiar flags (+ digital baseline + video)
-  run_experiment.py     single run from a config file with overrides
-  sweep.py              run / summarize a sweep
-  make_video.py         video of any finished run from its params.npz
-  analyze_phase3.py     wall-avoidance robustness tables and figures
-  analyze_ledge.py      ledge-escape tables and figures (docs/results/ledge_results.md)
-  analyze_bump.py       bump-escape tables (docs/results/bump_results.md)
-  wr4_tables.py         every table for the final write-up, generated from the runs
-  paper_figures.py      figures and LaTeX tables for the paper (docs/results/paper/)
-  system_figure.py      the system figure (robot, sensors, circuit)
-  reeval.py             re-evaluate finished runs under other evaluation settings (no training)
-  val_select.py         validation-selected seed per cell and its held-out result
-  paired_stats.py       paired comparisons with cluster bootstrap intervals
-  bump2cm_score.py      bump escape at a 2 cm crash tolerance under one fixed criterion
-  reproduce.py          run the frozen pipeline of configs/paper.json (from checkpoints or by retraining)
-  checkpoints.py        pack finished runs into checkpoints/ and unpack them again
-  mismatch50.py         50 % mismatch: falls split by sign flips, training with positive factors
-  criterion_sweep.py    every comparison re-scored under other recovery criteria, with paired intervals
-  b4_period.py          solver-step convergence and the sampling period of the sampled digital controller
-  tune_hand.py          hand analog timer tuned per mismatch level on the validation sets
-  power30.py            30 % mismatch on a larger held-out set
-  final_items.py        2 cm bump curriculum, no-recurrence and minimal circuits, bits and sampling on the bump task
-configs/                base config, sweep definitions (configs/sweeps/) and the frozen pipeline (paper.json)
-checkpoints/            parameters, configs and headline numbers of the finished runs
-tests/                  test_smoke.py, test_video.py, test_infra.py, test_ledge.py, test_bump.py, test_mlp.py, test_sampled.py
-docs/PLAN.md            project plan, decisions, findings (including negative results), milestones
-docs/results/           result documents, figures and the results manifest
+src/reflexbot/        the package
+  arena.py, robot.py    arena geometry; robot kinematics and the proximity, cliff and bump sensors
+  controller.py         the analog circuit: Ark specification, Shem compilation, parameter injection
+  closed_loop.py        robot and circuit as one ODE/SDE (diffrax); rollouts of the baselines
+  tasks.py              start poses, losses and per-encounter metrics of the three tasks
+  baselines.py, mlp.py, sampled.py   hand-designed reflexes, trained memoryless map, sampled digital controller
+  config.py             RunConfig: everything that determines a run, as JSON
+  methods.py            builds the circuit for a config; compiled training and evaluation functions
+  seeds.py, evalset.py  seed families; the fixed held-out and validation sets (evalsets/*.json)
+  experiment.py         one run: train, evaluate, write runs/<sweep>/<run>/
+  sweep.py              expand a sweep definition, run it in worker processes, summarize
+  mismatch.py, rescore.py, summary.py, plotting.py, video.py   analysis and output helpers
+scripts/              command-line entry points (see the table below)
+configs/sweeps/       one JSON file per sweep: variants, grids, seeds
+configs/paper.json    the frozen pipeline: sweeps in dependency order, re-evaluations, report scripts
+checkpoints/          parameters, config and headline numbers of every saved run (two files per sweep)
+docs/results/         result tables and figures; manifest.md maps each reported number to its source
+docs/PLAN.md          the research log, in the order the work was done
+tests/                pytest suite
 ```
 
-## Key references
+Run directories (`runs/`) are large and are not kept in git. What cannot be
+recomputed without training, the trained parameters, is in `checkpoints/`.
+
+## Regenerating the paper's tables and figures from `checkpoints/`
+
+No training is involved: each saved circuit is evaluated again on its
+held-out set, and the tables and figures are rebuilt from those evaluations.
+
+```bash
+python scripts/reproduce.py --list            # the steps of configs/paper.json, in order
+python scripts/reproduce.py                   # all of it: unpack, evaluate, re-evaluate, report
+python scripts/reproduce.py --only reports    # only the tables and figures, from runs already under runs/
+python scripts/reproduce.py --check           # generated tables against the committed ones
+```
+
+`reproduce.py` runs three stages, which can also be run by hand:
+
+1. **Saved circuits.** `python scripts/checkpoints.py unpack` writes
+   `runs/<sweep>/<run>/` with the parameters and config of every saved run.
+   `python scripts/sweep.py run configs/sweeps/<sweep>.json --restore` then
+   evaluates each run from its own parameters and compares its headline
+   numbers with the ones stored in the checkpoint; a deviation above 1e-6 is
+   reported and leaves a `MISMATCH` file in the run directory.
+2. **Re-evaluations.** `scripts/reeval.py` evaluates saved circuits under
+   changed evaluation settings (the validation sets, other mismatch levels, a
+   finer solver step, and so on) into directories named in `configs/paper.json`.
+3. **Reports.** Each script reads `runs/` and writes one output:
+
+| Output (under `docs/results/`) | Script |
+|---|---|
+| `wr4_tables.md`: every table behind the paper's numbers | `scripts/wr4_tables.py` |
+| `paper/fig_e1`, `fig_e3`, `fig_e5`, `fig_selected`, `fig_warmstart` (PDF and PNG); `paper/tab_validity.tex`, `tab_t2.tex`, `tab_t2_full.tex`, `tab_e2.tex`, `tab_e4.tex`, `tab_selected.tex` | `scripts/paper_figures.py` |
+| `system_figure.pdf`, `.png` | `scripts/system_figure.py` |
+| `val_selection.md`: the seed selected on the validation set, per arm | `scripts/val_select.py` |
+| `paired_stats.md`: paired comparisons with cluster bootstrap intervals | `scripts/paired_stats.py` |
+| `derisk.md`: the final ledge circuits under ten perturbations | `scripts/derisk_table.py` |
+| `hand_tuning.md`: the hand timer re-tuned per mismatch level | `scripts/tune_hand.py` |
+| `mismatch50.md`: the 50 % mismatch cell and sign flips | `scripts/mismatch50.py` |
+| `power30.md`: 30 % mismatch on 256 new instances | `scripts/power30.py` |
+| `final_items.md`: 2 cm bump tolerance, circuits without recurrence or biases, few-bit check | `scripts/final_items.py` |
+| `b4_period.md`: solver-step check and the sampling period of the sampled controller | `scripts/b4_period.py` |
+| `number_changes.md`: every value that differs from the tables of Nov 14 | `scripts/number_changes.py` |
+
+Other scripts: `train_wall_avoid.py` and `run_experiment.py` run a single
+experiment, `make_video.py` renders a video of a finished run,
+`analyze_*.py`, `bump2cm_score.py` and `ledge_calibrate.py` wrote the older
+result documents, and `criterion_sweep.py` is a partial sensitivity study
+that is not part of the reported results.
+
+A sweep can also be trained from its definition
+(`python scripts/sweep.py run configs/sweeps/<sweep>.json`, or
+`python scripts/reproduce.py --retrain` for all of them); training is
+deterministic given the definition and the seed.
+
+Limits. The stages above were run one by one to produce the committed
+tables; a single uninterrupted run of `reproduce.py` from a clean clone has
+not been done. Some older result documents were generated from runs that
+were not kept and cannot be rebuilt from `checkpoints/`;
+`docs/results/manifest.md` lists them.
+
+## Where the results are
+
+* `docs/results/manifest.md` maps every reported number, table and figure
+  to its sweep definition, variants, seeds and source file.
+* `docs/results/wr4_tables.md` and `docs/results/paper/` hold the paper's
+  tables and figures; `docs/results/number_changes.md` lists what changed
+  in them since Nov 14.
+* `docs/PLAN.md` is the research log: design decisions, every experiment
+  with its date, negative results and corrections.
+
+## References
 
 * Wang & Achour, *Optimization of Emerging Analog Compute Systems with
   Shem*, ICONS 2026. The optimizer used here.
 * Wang, Cowan, Rührmair & Achour, *Design of Novel Analog Compute Paradigms
   with Ark*, ASPLOS 2024. The modelling language.
 * Bull & Achour, *Machine Learning with Dynamics*, Unconventional AI blog,
-  2026. Physical properties as the "program".
+  2026.
 * Wright et al., *Deep physical neural networks trained with
   backpropagation*, Nature 2022.
 * Lechner et al., *Neural circuit policies enabling auditable autonomy*,
   Nature Machine Intelligence 2020.
-* Braitenberg, *Vehicles: Experiments in Synthetic Psychology*, 1984. The
-  classic hand-wired reflexes this project must beat.
+* Braitenberg, *Vehicles: Experiments in Synthetic Psychology*, 1984.

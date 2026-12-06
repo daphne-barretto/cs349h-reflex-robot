@@ -267,6 +267,10 @@ def section_bits_sampled(md, rng):
            "a b-bit grid over ±10 after training. *Trained at b bits*: 150 further steps with b-bit parameters (straight-through sampling in the last "
            "third). *Continuous control*: the same 150 steps without quantization. B4: sampled recurrent controller, 300 + 150 steps; it has no "
            "mismatch model, so its rollouts are the same on every instance (64 distinct rollouts).", ""]
+    if not any((Path("runs") / d).is_dir() for d in ("bump_E4_cont", "bump_E4_round", "bump_E4_train", "bump_B4t2")):
+        md += ["**Not run.** This experiment is not part of the reported results; it is left as future work. "
+               "(The sweep definitions are `configs/sweeps/bump_E4_*.json` and `bump_B4t*.json`.)", ""]
+        return
     hand = first(find("runs/bump_H", "A1", {"eval_hw.mismatch_rstd": 0.05}))
     md += [HEAD.format(bad="crashes"), SEP]
     hand_row(md, "hand analog timer (A1)", hand)
@@ -296,29 +300,43 @@ def section_bits_sampled(md, rng):
 
 
 def section_few_bit_check(md):
-    """Few-bit training optimises on parameter levels up to +-10, while the evaluated circuit clips recurrent couplings to
-    ctrl.w_range (+-5). A run whose trained levels include a recurrent coupling outside that range was evaluated with a
-    value that is not on its b-bit grid; such runs are listed here so their rows are not read as b-bit circuits."""
-    md += ["### Check: recurrent levels of the few-bit trained circuits against the coupling range", "",
-           "`analog` (the trained levels) against `effective` (what the rollout used) in each run's `params.npz`, for the recurrent couplings.", "",
-           "| sweep | runs | runs with a recurrent level outside the range | which |", "|---|---|---|---|"]
-    for sweep in ("ledge_E4_train", "bump_E4_train"):
-        d = Path("runs") / sweep
-        runs = sorted(r for r in d.glob("*") if (r / "DONE").exists()) if d.is_dir() else []
+    """Few-bit parameters live on a b-bit grid over +-10, while the evaluated circuit clips recurrent couplings to
+    ctrl.w_range (+-5). A run whose levels include a recurrent coupling outside that range was evaluated with a value
+    that is not on its b-bit grid; such runs are listed here so their rows are not read as b-bit circuits."""
+    md += ["## 6. Check: recurrent levels of the bits-per-parameter circuits against the coupling range (ledge, E4)", "",
+           "The b-bit grid spans ±10; the circuit clips its recurrent couplings to ±5. `analog` (the stored levels: trained at b bits, or "
+           "rounded to b bits after training, or the continuous control) is compared with `effective` (what the rollout used) in each "
+           "run's `params.npz`, for the nine recurrent couplings. A run is listed when a level was moved by the clipping.", "",
+           "| arm | sweep | runs | recurrent levels compared | largest stored recurrent level | runs with a level moved by clipping | which |",
+           "|---|---|---|---|---|---|---|"]
+    bits = lambda b: f"{b} bit" + ("s" if b > 1 else "")
+    arms = [(f"trained at {bits(b)}", "ledge_E4_train", f"b{b}") for b in (4, 3, 2, 1)]
+    arms += [(f"rounded to {bits(b)} after training", "ledge_E4_round", f"b{b}") for b in (6, 4, 3, 2, 1)]
+    arms += [("continuous control (+150 steps, no quantization)", "ledge_E4_cont", "b0")]
+    n_moved, n_missing = 0, 0
+    for label, sweep, variant in arms:
+        runs = find(f"runs/{sweep}", variant)
         if not runs:
-            md.append(f"| `{sweep}` | not run | | |")
+            md.append(f"| {label} | `{sweep}` | not run | | | | |")
+            n_missing += 1
             continue
-        bad = []
-        for r in runs:
-            z = np.load(r / "params.npz", allow_pickle=True)
-            if "effective" not in z.files:
-                continue
+        bad, n_levels, biggest = [], 0, 0.0
+        for seed, r in runs:
+            z = np.load(Path(r) / "params.npz", allow_pickle=True)
             names = [str(n) for n in z["names"]]
-            off = [f"{n} {a:+.2f} → {e:+.2f}" for n, a, e in zip(names, z["analog"], z["effective"]) if n.startswith("w[") and abs(a - e) > 1e-9]
+            w = [(n, float(a), float(e)) for n, a, e in zip(names, z["analog"], z["effective"]) if n.startswith("w[")]
+            n_levels += len(w)
+            biggest = max([biggest] + [abs(a) for _, a, _ in w])
+            off = [f"{n} {a:+.2f} → {e:+.2f}" for n, a, e in w if abs(a - e) > 1e-9]
             if off:
-                bad.append(f"{r.name} ({'; '.join(off)})")
-        md.append(f"| `{sweep}` | {len(runs)} | {len(bad)} | {', '.join(bad) if bad else '–'} |")
-    md.append("")
+                bad.append(f"seed {seed}: " + "; ".join(off))
+        n_moved += len(bad)
+        md.append(f"| {label} | `{sweep}` ({variant}) | {len(runs)} | {n_levels} | {biggest:.2f} | {len(bad)} | {' / '.join(bad) if bad else '–'} |")
+    if n_missing:
+        md += ["", f"{n_missing} arm(s) have no saved circuit here and are not checked; the statement below covers the others only."]
+    md += ["", f"Runs with a recurrent level moved by clipping: {n_moved}." + (" Their rows in the bits table describe a circuit that is not on "
+           "the stated grid for the couplings listed." if n_moved else " Every checked bits-per-parameter circuit was evaluated exactly on "
+           "the levels it stores."), ""]
 
 
 def main():
