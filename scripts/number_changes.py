@@ -16,10 +16,20 @@ Three things changed between the two states:
 
 A cell that holds an interval "x (a to b)" changes verdict when 0 was outside the old interval and is inside the
 new one, or the reverse; such cells are listed first. Sweeps that do not reproduce are listed first as well.
+
+Which cells a sweep stands behind is measured, not typed: `wr4_tables.py` is run once per sweep with that sweep's
+runs left out (its own run directory and its rows in every re-evaluation), and the cells that change are the
+sweep's cells. Rows of `val_selection.md` name their source sweep, and the headings of `paired_stats.md` name the
+two sweeps they compare. The last section lists every sweep of the pipeline with the number of its cells, how
+many of them had a value on Nov 14 and how many of those differ.
 """
 
+import contextlib
+import io
+import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -35,20 +45,6 @@ TEX_FILES = ("paper/tab_validity.tex", "paper/tab_t2.tex", "paper/tab_t2_full.te
 LABEL_COLUMNS = {"arm", "controller", "circuit", "metric", "mismatch", "noise", "bits", "k", "seed", "setting", "source sweep",
                  "variant"}
 INTERVAL = re.compile(r"([+\-−]?\d+(?:\.\d+)?)\s*\(\s*([+\-−]?\d+(?:\.\d+)?)\s*(?:to|,)\s*([+\-−]?\d+(?:\.\d+)?)\s*\)")
-
-# Which sweep stands behind which rows: (file, heading pattern, row-label pattern) -> sweeps. Only used to name the
-# sweep when a per-seed value differs.
-SWEEP_OF = [
-    ("wr4_tables.md", r"T1 wall avoidance", r"", "phase3_ideal, phase3_core, phase3_ext"),
-    ("wr4_tables.md", r"bits per parameter", r"", "ledge_E4_round, ledge_E4_train, ledge_E4_cont"),
-    ("wr4_tables.md", r"E5 with a time-scale warm start", r"", "ledge_E5w2v, ledge_E5w3v, ledge_E5w4v"),
-    ("wr4_tables.md", r"E5: controller time scale", r"sampled", "ledge_E5d1, ledge_E5d2"),
-    ("wr4_tables.md", r"E5: controller time scale", r"", "ledge_E5a1, ledge_E5a2"),
-    ("wr4_tables.md", r"noise cells", r"", "ledge_C, ledge_C2, ledge_C4, ledge_E6n2, ledge_E6nf2, ledge_E6nw (noise cells)"),
-    ("wr4_tables.md", r"T2 ledge escape at 5", r"6 cells", "ledge_E2n6, ledge_E2n6b"),
-    ("wr4_tables.md", r"mismatch cells at noise 0", r"trainable", "ledge_E6c1, ledge_E6c2"),
-]
-
 
 def split_row(line):
     return [c.strip() for c in line.strip().strip("|").split("|")]
@@ -135,11 +131,62 @@ def compare_file(name):
     return diffs, notes, n_cells
 
 
-def sweeps_behind(name, heading, label):
-    for f, hp, lp, sweeps in SWEEP_OF:
-        if f == name and re.search(hp, heading) and re.search(lp, label):
-            return sweeps
-    return "see docs/results/manifest.md"
+def cell_map(tables):
+    """{(heading, row label, column): value} over the cells of parsed tables that are not labels."""
+    out = {}
+    for (heading, _), (header, rows) in tables.items():
+        lab, k = keyed(header, rows)
+        for rk, r in k.items():
+            for i, c in enumerate(r):
+                if i not in lab:
+                    out[(heading, " / ".join(map(str, rk)), header[i] if i < len(header) else f"column {i + 1}")] = c
+    return out
+
+
+def sweep_cells():
+    """(sweeps of the pipeline in order, {sweep: {(file, heading, row label, column)}}): the cells each sweep stands behind."""
+    import wr4_tables as wt
+    pipeline = [Path(s["sweep"]).stem for s in json.loads(Path("configs/paper.json").read_text())["steps"] if "sweep" in s]
+    real_rows, real_out, cache = wt.rows, wt.OUT, {}
+    tmp = Path(tempfile.mkdtemp()) / "wr4_tables.md"
+
+    def render(hidden=None):
+        def rows(s):
+            if s not in cache:
+                cache[s] = real_rows(s)
+            return [] if s == hidden else [r for r in cache[s] if hidden is None or not r["run"].startswith(hidden + "__")]
+        wt.rows, wt.OUT = rows, tmp
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                wt.main()
+        finally:
+            wt.rows, wt.OUT = real_rows, real_out
+        return cell_map(md_tables(tmp.read_text()))
+
+    full = render()
+    owned = {}
+    for s in pipeline:
+        left_out = render(s)
+        owned[s] = {("wr4_tables.md",) + k for k, v in full.items() if left_out.get(k) != v}
+    for (heading, label, col) in cell_map(md_tables((NEW / "val_selection.md").read_text())):
+        if label.split(" / ")[0] in owned:
+            owned[label.split(" / ")[0]].add(("val_selection.md", heading, label, col))
+    for (heading, label, col) in cell_map(md_tables((NEW / "paired_stats.md").read_text())):
+        for s in re.findall(r"`(\w+)`", heading):
+            if s in owned:
+                owned[s].add(("paired_stats.md", heading, label, col))
+    return pipeline, owned
+
+
+def starts_from(pipeline):
+    """{sweep: sweeps of the pipeline whose definition starts from its circuits}."""
+    out = {s: [] for s in pipeline}
+    for x in pipeline:
+        text = Path(f"configs/sweeps/{x}.json").read_text()
+        for s in pipeline:
+            if s != x and f"runs/{s}/" in text:
+                out[s].append(x)
+    return out
 
 
 def figure_e3_changes():
@@ -176,9 +223,36 @@ def main():
     fig, n_fig = figure_e3_changes()
     n_changed = sum(len(d) for d in all_diffs.values()) + len(fig)
     flips = [(name,) + d for name, ds in all_diffs.items() for d in ds if verdict_change(d[3], d[4])]
-    per_seed = [(name,) + d for name, ds in all_diffs.items() for d in ds if "per seed" in d[2].lower() or name.endswith(".tex")]
-    bad_sweeps = sorted({sweeps_behind(n, h, lab) for n, h, lab, *_ in per_seed})
     structural = [f"{name}: {n}" for name, ns in all_notes.items() for n in ns]
+
+    # every sweep of the pipeline against its Nov 14 values
+    pipeline, owned = sweep_cells()
+    children = starts_from(pipeline)
+    old_cells = {name: cell_map(md_tables((OLD / name).read_text())) for name in MD_FILES}
+    new_cells = {name: cell_map(md_tables((NEW / name).read_text())) for name in MD_FILES}
+    differing = {(name, h, lab, col) for name, ds in all_diffs.items() for h, lab, col, _, _ in ds}
+    status = {}
+    for s in pipeline:
+        had = [c for c in owned[s] if old_cells[c[0]].get(c[1:], "") not in ("", "not run")]
+        status[s] = (len(owned[s]), len(had), len([c for c in had if c in differing]))
+    bad = [s for s in pipeline if status[s][2]]
+
+    def verdict(s):
+        n, had, diff = status[s]
+        if diff:
+            return "**does not reproduce**"
+        if had:
+            return "reproduces"
+        if n:
+            return "no Nov 14 value: first run after Nov 14"
+        kids = children[s]
+        if kids:
+            return "no cell of its own; starting point of " + ", ".join(f"`{k}` ({'does not reproduce' if k in bad else 'reproduces' if status[k][1] else 'see its row'})"
+                                                                         for k in kids)
+        return "not in the compared tables (`manifest.md` names the document that reports it)"
+
+    def owners(name, h, lab, col):
+        return [s for s in pipeline if (name, h, lab, col) in owned[s]]
 
     md = ["# Values that changed since the tables of Nov 14, 2026", "",
           "Generated by `scripts/number_changes.py` (docstring: what is compared and why values can differ). The Nov 14 tables are kept in "
@@ -190,22 +264,28 @@ def main():
           f"* Verdict changes (an interval that excluded 0 now includes it, or the reverse): **{len(flips)}**" + (":" if flips else "."),
           ]
     md += [f"  * `{n}`, {h}, {lab}, {col}: {a} → {b}" for n, h, lab, col, a, b in flips]
-    md += [f"* Sweeps that do not reproduce their Nov 14 per-seed values: **{len(bad_sweeps) if per_seed else 0}**" + (":" if per_seed else ".")]
-    md += [f"  * {s}" for s in bad_sweeps] if per_seed else []
+    md += [f"* Sweeps trained again that do not reproduce their Nov 14 values: **{len(bad)}** of {sum(1 for s in pipeline if status[s][1])} "
+           "that have a Nov 14 value in these tables" + (":" if bad else ".")]
+    md += [f"  * `{s}`: {status[s][2]} of {status[s][1]} cells differ" for s in bad]
     md += [f"* Rows or tables present in one state only: **{len(structural)}**" + (":" if structural else ".")]
     md += [f"  * {s}" for s in structural]
     md.append("")
     md += ["## Table cells that differ", ""]
     if n_changed - len(fig) == 0:
-        md += ["None. Every cell of every compared table is identical to its Nov 14 value: the regenerated circuits give the same "
+        md += ["None. Every cell of every compared table is identical to its Nov 14 value: the circuits trained again give the same "
                "per-seed values to the printed precision, and the table scripts are unchanged.", ""]
     for name, ds in all_diffs.items():
         if not ds:
             continue
         md += [f"### `{name}`", "", "| table | row | column | Nov 14 | now | reason |", "|---|---|---|---|---|---|"]
         for h, lab, col, a, b in ds:
-            reason = (f"regenerated circuit differs from the Nov 14 one ({sweeps_behind(name, h, lab)})"
-                      if ("per seed" in col.lower() or name.endswith(".tex")) else "follows from a per-seed value that differs")
+            own = owners(name, h, lab, col)
+            if a in ("", "not run"):
+                reason = "no value on Nov 14" + (f" ({', '.join(own)})" if own else "")
+            elif own:
+                reason = "the circuits trained again differ from those of Nov 14 (" + ", ".join(f"`{s}`" for s in own) + ")"
+            else:
+                reason = "written from the same runs as the cells of `wr4_tables.md` that differ"
             md.append(f"| {h} | {lab} | {col} | {a} | {b} | {reason} |")
         md.append("")
     md += ["## Figure values that differ", "",
@@ -219,8 +299,18 @@ def main():
     else:
         md += ["None: no plotted arm has a seed without a valid encounter, so the rule changes no point."]
     md.append("")
+    md += ["## Every sweep of the pipeline against its Nov 14 values", "",
+           "The run directories of Nov 14 were not kept, so every sweep was trained again from its committed definition and seeds. "
+           "\"Cells\" counts the cells of `wr4_tables.md`, `val_selection.md` and `paired_stats.md` that the sweep stands behind (per-seed "
+           "values, their means and the intervals computed from them); a sweep reproduces when every one of its cells that had a value on "
+           "Nov 14 is identical now. A first-stage sweep has no cell of its own: its circuits are the starting point of the sweep named in "
+           "its row.", "",
+           "| sweep | cells | with a Nov 14 value | differ | result |", "|---|---|---|---|---|"]
+    md += [f"| `{s}` | {status[s][0]} | {status[s][1]} | {status[s][2]} | {verdict(s)} |" for s in pipeline]
+    md.append("")
     OUT.write_text("\n".join(md) + "\n")
-    print(f"wrote {OUT}: {total} cells and {n_fig} figure points compared, {n_changed} differ, {len(flips)} verdict changes, {len(structural)} structural notes")
+    print(f"wrote {OUT}: {total} cells and {n_fig} figure points compared, {n_changed} differ, {len(flips)} verdict changes, "
+          f"{len(bad)} sweeps do not reproduce, {len(structural)} structural notes")
 
 
 if __name__ == "__main__":
