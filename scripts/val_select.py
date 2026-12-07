@@ -4,7 +4,9 @@
 
 Each argument is a directory written by scripts/reeval.py with
 eval.eval_set=<validation set>; its runs are named <source sweep>__<run>, and
-the source run (same parameters, held-out set) is read from runs/<source sweep>/runs.csv.
+the source run (same parameters, held-out set) is read from runs/<source sweep>/.
+Every rate is read from the run's metrics.json and rounded once, from that
+exact value, to the printed precision.
 
 Rule, fixed before looking at any held-out number: highest validation
 per-encounter success after rounding to the nearest 0.005 (a run with no
@@ -15,12 +17,13 @@ Also reported: the same rule applied to every subset of three seeds (how
 often a budget of three restarts would have been enough).
 """
 
-import csv
 import itertools
 import sys
 from pathlib import Path
 
 import numpy as np
+
+from reflexbot.summary import collect_runs
 
 OUT = Path("docs/results/val_selection.md")
 
@@ -33,8 +36,19 @@ def num(x):
         return float("nan")
 
 
-def read(path):
-    return list(csv.DictReader(open(path)))
+def rows(sweep_dir):
+    """One row per finished run under sweep_dir: its settings and the exact values of its metrics.json.
+
+    Every row has every column of the directory (None where the run lacks the value), so a column that no run of
+    the directory has raises KeyError where it is read."""
+    R = collect_runs(sweep_dir)
+    cols = list(dict.fromkeys(c for r in R for c in r))
+    return [{c: r.get(c) for c in cols} for r in R]
+
+
+def level(x):
+    """A mismatch or noise level as the tables print it (0.05, 0.2, 0); empty when the run does not set it."""
+    return "" if x is None else f"{x:g}"
 
 
 def pick(cands):
@@ -50,23 +64,22 @@ def main(argv=None):
           "(`scripts/reeval.py`, same evaluation hardware settings as the cell), one seed is selected by a rule fixed in advance "
           "(highest validation success after rounding to the nearest 0.005; ties to the lower validation fall rate, then the lower seed), and that "
           "seed's held-out result is reported. \"3 of 5\" applies the rule to each of the ten subsets of three seeds: the "
-          "lowest and mean held-out success of the selected circuit, and in how many subsets it is at least 0.80. Rates are read from "
-          "`runs.csv` (four significant digits) and rounded again, so the last printed digit of a cell can differ by one from the "
-          "rounding of the exact rate.", ""]
+          "lowest and mean held-out success of the selected circuit, and in how many subsets it is at least 0.80.", ""]
     for d in dirs:
-        vrows = read(Path(d) / "runs.csv")
+        vrows = rows(d)
+        if not vrows:
+            raise SystemExit(f"no finished run under {d}")
         groups = {}
         for r in vrows:
             src, run = r["run"].split("__", 1)
-            groups.setdefault((src, r["variant"], r.get("eval_hw.mismatch_rstd", ""), r.get("eval_hw.noise_std", "")), []).append((run, r))
+            groups.setdefault((src, r["variant"], level(r.get("eval_hw.mismatch_rstd")), level(r.get("eval_hw.noise_std"))), []).append((run, r))
         test_cache = {}
         md += [f"## `{d}`", "",
                "| source sweep | variant | mismatch | noise | validation success per seed | selected seed | held-out success (falls %) of the selected | held-out success per seed | mean | worst | 3 of 5: min / mean / ≥ 0.80 |",
                "|---|---|---|---|---|---|---|---|---|---|---|"]
         for (src, variant, rstd, noise), items in sorted(groups.items()):
             if src not in test_cache:
-                tp = Path("runs") / src / "runs.csv"     # a source sweep without a runs.csv (not run, or not summarized) is skipped
-                test_cache[src] = {r["run"]: r for r in read(tp)} if tp.exists() else {}
+                test_cache[src] = {r["run"]: r for r in rows(Path("runs") / src)}     # a source sweep with no finished run is skipped
             cands = []
             for run, vr in items:
                 tr = test_cache[src].get(run)

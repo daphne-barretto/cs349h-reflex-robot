@@ -32,6 +32,11 @@ of that file already held) and the seed-count sentence of
 sweeps of the seed-count section below), only results of the last
 training stage and of the best hand and digital designs are also in
 `wr4_tables.md` and `paper/`, which are the regenerated versions. The
+older documents print values read from `runs.csv`, which keeps four
+significant digits, and round them again, so a value can differ from the
+regenerated tables by one unit in the last printed digit (the collision
+rate of the hand circuit with gain 2 at 40 % mismatch is 7.27 in
+`phase3_robustness.md` and 7.28 in `wr4_tables.md`). The
 stage-1 tables, the rest of the `ledge_A` grid, the trained-parameter and
 criterion-sensitivity tables, the two-cell circuit in the noise cells
 (`T0n` of `ledge_C5b`, three seeds), the noise rows of

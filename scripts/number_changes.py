@@ -10,15 +10,22 @@ What changed between the two states:
   * the run directories of Nov 14 were not kept; every sweep that existed on Nov 14 was run again from its
     committed definition and seeds (docs/results/manifest.md): trained where the sweep trains, evaluated only where
     it holds hand or digital designs or evaluates saved circuits. A sweep reproduces when every per-seed value it
-    contributes to these tables is identical to the printed precision. The sweeps in ADDED_AFTER were first run
-    after Nov 14 and have no earlier value;
+    contributes to these tables is identical to the printed precision, or differs in rounding only (next point).
+    The sweeps in ADDED_AFTER were first run after Nov 14 and have no earlier value;
+  * wr4_tables.py and val_select.py round every value once, from the exact value in the run's metrics.json. On
+    Nov 14 they read runs.csv, which keeps four significant digits, and rounded that value again to the printed
+    precision, which could move the last printed digit by one. This script writes both documents once more, into
+    a temporary directory (the two files under docs/results are only read), from the current runs with every
+    value rounded to four significant digits first, as on Nov 14 (nov14_rounding). A cell that differs from
+    Nov 14, and is identical to it when written that way, differs in rounding only: it is listed with that
+    reason and does not count against its sweep;
   * the seed means of the E3 figure count a seed with no valid encounter as success 0 (they left such a seed out
     before); the tables always counted it as 0. The figure points are computed here from the current runs under
     both rules (the Nov 14 figure files are not read);
-  * the scripts that write these tables compute the same values as on Nov 14: paired_stats.py and derisk_table.py
-    are unchanged, wr4_tables.py and val_select.py changed in wording only, and paper_figures.py changed in the
-    layout, axis limits and counting rule of the E3 figure, in the column layout of the hand-designed rows of
-    tab_validity.tex (see nov14_layout), and stops with an error where it used to print a marker.
+  * apart from this rounding, the scripts that write these tables compute the same values as on Nov 14:
+    paired_stats.py and derisk_table.py are unchanged, and paper_figures.py changed in the layout, axis limits and
+    counting rule of the E3 figure, in the column layout of the hand-designed rows of tab_validity.tex (see
+    nov14_layout), and stops with an error where it used to print a marker.
 
 The comparison covers these ten files and the E3 figure. The older result documents listed in
 docs/results/manifest.md are kept as they were and are not compared here.
@@ -30,8 +37,8 @@ Which cells a sweep stands behind is measured, not typed: `wr4_tables.py` is run
 runs left out (its own run directory and its rows in every re-evaluation), and the cells that change are the
 sweep's cells. Rows of `val_selection.md` name their source sweep, and the headings of `paired_stats.md` name the
 two sweeps they compare. The last section lists every sweep of the pipeline with the number of its cells in these
-three files, how many of them had a value on Nov 14 and how many of those differ; the cells of `derisk.md` and of
-the LaTeX tables are compared but not attributed to a sweep.
+three files, how many of them had a value on Nov 14, and how many of those differ in rounding only and how many
+in value; the cells of `derisk.md` and of the LaTeX tables are compared but not attributed to a sweep.
 """
 
 import contextlib
@@ -128,6 +135,16 @@ def verdict_change(old, new):
     return out_(a) != out_(b)
 
 
+def last_digit_only(old, new):
+    """True when the two cells hold the same numbers, except for values that differ by one unit in their last printed digit."""
+    a, b = re.findall(r"\d+(?:\.\d+)?", old), re.findall(r"\d+(?:\.\d+)?", new)
+    if len(a) != len(b) or re.sub(r"\d+(?:\.\d+)?", "#", old) != re.sub(r"\d+(?:\.\d+)?", "#", new):
+        return False
+    step = lambda x: 10.0 ** -len(x.partition(".")[2])
+    return all(x == y or (len(x.partition(".")[2]) == len(y.partition(".")[2]) and abs(abs(float(x) - float(y)) - step(x)) < 1e-9)
+               for x, y in zip(a, b))
+
+
 RELAID = {}          # file -> number of Nov 14 rows read in the current column layout
 
 
@@ -189,25 +206,50 @@ def cell_map(tables):
     return out
 
 
+def written_with(module, rows, *args):
+    """The cells of the document that `module` (wr4_tables or val_select) writes when it reads its runs through `rows`."""
+    real_rows, real_out = module.rows, module.OUT
+    with tempfile.TemporaryDirectory() as tmp:
+        module.rows, module.OUT = rows, Path(tmp) / "tables.md"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                module.main(*args)
+            return cell_map(md_tables(module.OUT.read_text()))
+        finally:
+            module.rows, module.OUT = real_rows, real_out
+
+
+def four_digits(rows):
+    """Rows as the scripts of Nov 14 read them from `runs.csv`: every value rounded to four significant digits."""
+    return [{k: float(f"{v:.4g}") if isinstance(v, float) else v for k, v in r.items()} for r in rows]
+
+
+def nov14_rounding():
+    """{file: {(heading, row label, column): value}} for `wr4_tables.md` and `val_selection.md`, written from the current
+    runs the way they were written on Nov 14: every value rounded to four significant digits, then rounded again to the
+    printed precision."""
+    import val_select as vs
+    import wr4_tables as wt
+    report = next(s["report"] for s in json.loads(Path("configs/paper.json").read_text())["steps"]
+                  if "scripts/val_select.py" in s.get("report", []))
+    val_dirs = report[report.index("scripts/val_select.py") + 1:]
+    wt_rows, vs_rows = wt.rows, vs.rows
+    return {"wr4_tables.md": written_with(wt, lambda sweep: four_digits(wt_rows(sweep))),
+            "val_selection.md": written_with(vs, lambda sweep_dir: four_digits(vs_rows(sweep_dir)), val_dirs)}
+
+
 def sweep_cells():
     """(sweeps of the pipeline in order, {sweep: {(file, heading, row label, column)}}): the cells each sweep stands behind."""
     import wr4_tables as wt
     pipeline = [Path(s["sweep"]).stem for s in json.loads(Path("configs/paper.json").read_text())["steps"] if "sweep" in s]
-    real_rows, real_out, cache = wt.rows, wt.OUT, {}
-    tmp = Path(tempfile.mkdtemp()) / "wr4_tables.md"
+    real_rows, cache = wt.rows, {}
 
     def render(hidden=None):
         def rows(s):
             if s not in cache:
                 cache[s] = real_rows(s)
             return [] if s == hidden else [r for r in cache[s] if hidden is None or not r["run"].startswith(hidden + "__")]
-        wt.rows, wt.OUT = rows, tmp
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                wt.main()
-        finally:
-            wt.rows, wt.OUT = real_rows, real_out
-        return cell_map(md_tables(tmp.read_text()))
+        return written_with(wt, rows)
 
     full = render()
     owned = {}
@@ -276,16 +318,22 @@ def main():
     children = starts_from(pipeline)
     old_cells = {name: cell_map(md_tables((OLD / name).read_text())) for name in MD_FILES}
     new_cells = {name: cell_map(md_tables((NEW / name).read_text())) for name in MD_FILES}
-    differing = {(name, h, lab, col) for name, ds in all_diffs.items() for h, lab, col, _, _ in ds}
+    # cells that differ from Nov 14 and are identical to it when written from four significant digits, as on Nov 14
+    as_nov14 = nov14_rounding()
+    rounding = {(name, h, lab, col) for name, ds in all_diffs.items() for h, lab, col, a, _ in ds
+                if as_nov14.get(name, {}).get((h, lab, col)) == a}
+    differing = {(name, h, lab, col) for name, ds in all_diffs.items() for h, lab, col, _, _ in ds} - rounding
+    one_unit = all(last_digit_only(a, b) for name, ds in all_diffs.items() for h, lab, col, a, b in ds if (name, h, lab, col) in rounding)
+    n_table = n_changed - len(fig)
     status = {}
     for s in pipeline:
         had = [c for c in owned[s] if old_cells[c[0]].get(c[1:], "") not in ("", "not run")]
-        status[s] = (len(owned[s]), len(had), len([c for c in had if c in differing]))
+        status[s] = (len(owned[s]), len(had), len([c for c in had if c in differing]), len([c for c in had if c in rounding]))
     bad = [s for s in pipeline if status[s][2]]
     assert all(s in status and not status[s][1] for s in ADDED_AFTER), "a sweep listed as first run after Nov 14 has a Nov 14 value"
 
     def verdict(s):
-        n, had, diff = status[s]
+        n, had, diff, _ = status[s]
         if diff:
             return "**does not reproduce**"
         if had:
@@ -310,7 +358,10 @@ def main():
           "## At a glance", "",
           f"* Cells compared: **{total}** table cells in {len(MD_FILES) + len(TEX_FILES)} files. The **{n_fig}** success points of the E3 "
           "figure were computed from the current runs under the counting rule of Nov 14 and under the current one.",
-          f"* Values that differ: **{n_changed}** ({n_changed - len(fig)} table cells, {len(fig)} figure points).",
+          f"* Cells and figure points that differ: **{n_changed}** ({n_table} table cells, {len(fig)} figure points).",
+          f"* Table cells that differ in rounding only: **{len(rounding)}** of the {n_table} (written from four significant digits as on "
+          f"Nov 14, such a cell is identical to its Nov 14 value; it is now rounded once, from the exact value; see \"Table cells that "
+          f"differ\"). Table cells that differ in the value itself: **{n_table - len(rounding)}**.",
           f"* Verdict changes (an interval that excluded 0 now includes it, or the reverse): **{len(flips)}**" + (":" if flips else "."),
           ]
     md += [f"  * `{n}`, {h}, {lab}, {col}: {a} → {b}" for n, h, lab, col, a, b in flips]
@@ -325,19 +376,34 @@ def main():
            for name, n in RELAID.items() if n]
     md.append("")
     md += ["## Table cells that differ", ""]
-    if n_changed - len(fig) == 0:
+    same_scripts = ("`paired_stats.py` and `derisk_table.py` are unchanged, and `paper_figures.py` changed in the layout, axis limits and "
+                    "counting rule of `fig_e3`, in the column layout of the hand-designed rows of `tab_validity.tex`, and stops with an "
+                    "error where it used to print a marker")
+    if n_table == 0:
         md += ["None. Every cell of every compared table is identical to its Nov 14 value: the circuits trained again give the same "
                "per-seed values to the printed precision, and the scripts that write these tables compute the same values as on Nov 14 "
-               "(`paired_stats.py` and `derisk_table.py` are unchanged, `wr4_tables.py` and `val_select.py` changed in wording only, "
-               "`paper_figures.py` changed in the layout, axis limits and counting rule of `fig_e3`, in the column layout of the "
-               "hand-designed rows of `tab_validity.tex`, and stops with an error where it used to print a marker).", ""]
+               "(`wr4_tables.py` and `val_select.py` now round every value once, from the exact value, which moves no printed cell; "
+               f"{same_scripts}).", ""]
+    if rounding:
+        md += [f"{len(rounding)} of the {n_table} cells below differ in rounding only (reason \"rounded once\")"
+               + (", each by one unit in the last printed digit" if one_unit else "") + ". `wr4_tables.py` and "
+               "`val_select.py` now read every value from the run's `metrics.json` and round it once to the printed precision. On Nov 14 "
+               "they read `runs.csv`, which keeps four significant digits, and rounded that value again, so a value that lies close to a "
+               "rounding step could be printed on the other side of it. Written from four significant digits as on Nov 14, each of these "
+               "cells is identical to its Nov 14 value.", ""]
+    if n_table and n_table == len(rounding):
+        md += ["No cell differs in the value itself: the circuits trained again give the same per-seed values to the printed precision "
+               "(for the cells below, when written as on Nov 14), and apart from this rounding the scripts that write these tables "
+               f"compute the same values as on Nov 14 ({same_scripts}).", ""]
     for name, ds in all_diffs.items():
         if not ds:
             continue
         md += [f"### `{name}`", "", "| table | row | column | Nov 14 | now | reason |", "|---|---|---|---|---|---|"]
         for h, lab, col, a, b in ds:
             own = owners(name, h, lab, col)
-            if a in ("", "not run"):
+            if (name, h, lab, col) in rounding:
+                reason = "rounded once, from the exact value" + (" (" + ", ".join(f"`{s}`" for s in own) + ")" if own else "")
+            elif a in ("", "not run"):
                 reason = "no value on Nov 14" + (f" ({', '.join(own)})" if own else "")
             elif own:
                 reason = "the circuits trained again differ from those of Nov 14 (" + ", ".join(f"`{s}`" for s in own) + ")"
@@ -363,14 +429,15 @@ def main():
            f"{len(ADDED_AFTER)} sweeps were first run after Nov 14 and have no earlier value (" + ", ".join(f"`{s}`" for s in ADDED_AFTER) + "). "
            "\"Cells\" counts the cells of `wr4_tables.md`, `val_selection.md` and `paired_stats.md` that the sweep stands behind (per-seed "
            "values, their means and the intervals computed from them); the cells of `derisk.md` and of the LaTeX tables are compared above "
-           "but not counted per sweep. A sweep reproduces when every one of its cells that had a value on Nov 14 is identical now. A "
+           "but not counted per sweep. A sweep reproduces when every one of its cells that had a value on Nov 14 is identical now or "
+           "differs in rounding only (written as on Nov 14, it is identical; see \"Table cells that differ\"). A "
            "first-stage sweep has no cell of its own: its circuits are the starting point of the sweep named in its row.", "",
-           "| sweep | cells | with a Nov 14 value | differ | result |", "|---|---|---|---|---|"]
-    md += [f"| `{s}` | {status[s][0]} | {status[s][1]} | {status[s][2]} | {verdict(s)} |" for s in pipeline]
+           "| sweep | cells | with a Nov 14 value | differ in rounding only | differ in value | result |", "|---|---|---|---|---|---|"]
+    md += [f"| `{s}` | {status[s][0]} | {status[s][1]} | {status[s][3]} | {status[s][2]} | {verdict(s)} |" for s in pipeline]
     md.append("")
     OUT.write_text("\n".join(md) + "\n")
-    print(f"wrote {OUT}: {total} cells and {n_fig} figure points compared, {n_changed} differ, {len(flips)} verdict changes, "
-          f"{len(bad)} sweeps do not reproduce, {len(structural)} structural notes")
+    print(f"wrote {OUT}: {total} cells and {n_fig} figure points compared, {n_changed} differ ({len(rounding)} table cells in rounding "
+          f"only), {len(flips)} verdict changes, {len(bad)} sweeps do not reproduce, {len(structural)} structural notes")
 
 
 if __name__ == "__main__":

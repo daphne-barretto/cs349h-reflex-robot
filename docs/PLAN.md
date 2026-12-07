@@ -1395,7 +1395,7 @@ and 30 % (best seed 0.81 and 0.69).
 **The 50 % cell with the mismatch curriculum: a boundary (`ledge_E6rc5`,
 5 % → 30 % → 50 %, 150 steps per level, held-out, five seeds, evaluated
 once; Nov 14).** Success per seed (falls %). T0: 0.67 (11.3) / 0.67
-(12.4) / 0.70 (10.4) / 0.16 (8.9) / 0.27 (9.2). T1: 0.58 (15.1) / 0.42
+(12.5) / 0.70 (10.4) / 0.16 (8.9) / 0.27 (9.2). T1: 0.58 (15.1) / 0.42
 (14.9) / 0.55 (13.2) / 0.27 (13.6) / 0.55 (11.5). T1r: 0.52 (21.9) / 0.34
 (22.8) / 0.46 (21.9) / 0.40 (23.5) / 0.23 (22.0). Trained from a random
 start in the 50 % cell the same circuits are at 0.00–0.09 with 17.7–40.9 %
@@ -1404,7 +1404,7 @@ So the curriculum stops the collapse of training at 50 % and the
 fixed-τ circuits fall less than the hand timer (8.9–15.1 % against
 18.9 %), but no circuit is safe there: every one falls on at least 8.9 %
 of rollouts, and the validation-selected circuits are at 0.67 / 0.55 /
-0.46 with 12.4 / 13.2 / 21.9 % falls. The usable range of this
+0.46 with 12.5 / 13.2 / 21.9 % falls. The usable range of this
 controller family under the present loss ends between 30 % and 50 %
 mismatch.
 
@@ -1896,7 +1896,7 @@ of five the selected circuit stays at or above 0.83 in every cell except
 ledge T1 at 30 % (6 of 10 subsets at 0.80 or more, lowest 0.59) and bump
 T1r at 30 % (6 of 10, lowest 0.75). At 50 % ledge mismatch nothing
 trains and selection cannot help. Noise cells, fixed τ: the selected
-circuit scores 0.81–0.82 at noise 0.2 and 0.64 at noise 0.5. The robustness claim is reported in this form: per-seed tables for transparency, the validation-selected circuit as the deployed result.
+circuit scores 0.81–0.83 at noise 0.2 and 0.64 at noise 0.5. The robustness claim is reported in this form: per-seed tables for transparency, the validation-selected circuit as the deployed result.
 
 **Derisking the final ledge circuits (`runs/ledge_derisk_*`, evaluation
 only, `docs/results/derisk.md`; Nov 14).** The final circuits at 5 %
@@ -2264,6 +2264,17 @@ committed definition and seeds (trained again where the sweep trains),
 and the parameters of every run are now in `checkpoints/`.
 `docs/results/number_changes.md` compares the regenerated tables with
 those of Nov 14, cell by cell.
+*Rounding (Dec 7).* `wr4_tables.py` and `val_select.py` now round every
+value once, from the exact value in the run's `metrics.json`. Before,
+the value was read from `runs.csv`, which keeps four significant digits,
+and rounded again. Nine cells of `wr4_tables.md` and `val_selection.md`
+move by one unit in the last printed digit and no run value changes
+(`docs/results/number_changes.md` lists them). Three places in this file
+printed two of the nine with the old digit and now carry the digit of
+the tables: the falls of the selected two-cell circuit of `ledge_E6rc5`
+(12.5 %, before 12.4; twice in the entry on the 50 % cell with the
+mismatch curriculum) and the success of the selected fixed-τ circuit at
+noise 0.2 (0.81–0.83, before 0.81–0.82).
 *Few-bit check.* The few-bit circuits live on a grid over ±10 while the
 circuit clips recurrent couplings to ±5; `docs/results/final_items.md`,
 section 6, compares the stored and the used recurrent levels of every
