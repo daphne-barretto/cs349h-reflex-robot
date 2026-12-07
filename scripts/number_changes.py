@@ -17,7 +17,8 @@ What changed between the two states:
     both rules (the Nov 14 figure files are not read);
   * the scripts that write these tables compute the same values as on Nov 14: paired_stats.py and derisk_table.py
     are unchanged, wr4_tables.py and val_select.py changed in wording only, and paper_figures.py changed in the
-    layout and counting rule of the E3 figure and stops with an error where it used to print a marker.
+    layout, axis limits and counting rule of the E3 figure, in the column layout of the hand-designed rows of
+    tab_validity.tex (see nov14_layout), and stops with an error where it used to print a marker.
 
 The comparison covers these ten files and the E3 figure. The older result documents listed in
 docs/results/manifest.md are kept as they were and are not compared here.
@@ -127,10 +128,28 @@ def verdict_change(old, new):
     return out_(a) != out_(b)
 
 
+RELAID = {}          # file -> number of Nov 14 rows read in the current column layout
+
+
+def nov14_layout(name, text):
+    """The Nov 14 `tab_validity.tex` wrote the memory type of the hand-designed rows inside the first cell, "name (memory)",
+    which gave these rows three cells under four column names. The table now has the memory type in its own column.
+    The Nov 14 rows are read in that layout, so that every value is compared in its column."""
+    if name != "paper/tab_validity.tex":
+        return text
+    out = []
+    for line in text.split("\n"):
+        if line.count("&") == 2 and line.rstrip().endswith("\\\\"):
+            line, n = re.subn(r"^(.*) \(([^()&]*)\) & ", r"\1 & \2 & ", line)
+            RELAID[name] = RELAID.get(name, 0) + n
+        out.append(line)
+    return "\n".join(out)
+
+
 def compare_file(name):
     """[(heading, row label, column, old, new)] plus structural notes (rows or tables present on one side only)."""
     parse = tex_tables if name.endswith(".tex") else md_tables
-    old_t, new_t = parse((OLD / name).read_text()), parse((NEW / name).read_text())
+    old_t, new_t = parse(nov14_layout(name, (OLD / name).read_text())), parse((NEW / name).read_text())
     diffs, notes, n_cells = [], [], 0
     for key in sorted(set(old_t) | set(new_t), key=str):
         if key not in old_t or key not in new_t:
@@ -300,14 +319,18 @@ def main():
     md += [f"  * `{s}`: {status[s][2]} of {status[s][1]} cells differ" for s in bad]
     md += [f"* Rows or tables present in one state only: **{len(structural)}**" + (":" if structural else ".")]
     md += [f"  * {s}" for s in structural]
+    md += [f"* Layout: on Nov 14 the {n} hand-designed rows of `{name}` held the memory type inside the first cell (three cells under four "
+           "column names, so success stood under \"memory\" and falls under \"success\"). The table now has the memory type in its own "
+           "column; the Nov 14 rows are read in that layout, and their values are among the cells compared above."
+           for name, n in RELAID.items() if n]
     md.append("")
     md += ["## Table cells that differ", ""]
     if n_changed - len(fig) == 0:
         md += ["None. Every cell of every compared table is identical to its Nov 14 value: the circuits trained again give the same "
                "per-seed values to the printed precision, and the scripts that write these tables compute the same values as on Nov 14 "
                "(`paired_stats.py` and `derisk_table.py` are unchanged, `wr4_tables.py` and `val_select.py` changed in wording only, "
-               "`paper_figures.py` changed in the layout and counting rule of `fig_e3` and stops with an error where it used to print a "
-               "marker).", ""]
+               "`paper_figures.py` changed in the layout, axis limits and counting rule of `fig_e3`, in the column layout of the "
+               "hand-designed rows of `tab_validity.tex`, and stops with an error where it used to print a marker).", ""]
     for name, ds in all_diffs.items():
         if not ds:
             continue
@@ -323,7 +346,7 @@ def main():
             md.append(f"| {h} | {lab} | {col} | {a} | {b} | {reason} |")
         md.append("")
     md += ["## Figure values that differ", "",
-           "`paper/fig_e3`: the plotted mean and error bar (standard deviation over the seeds) of the success panels. Counting rule: a seed "
+           "`paper/fig_e3`: the plotted mean and error bar (sample standard deviation over the seeds) of the success panels. Counting rule: a seed "
            "with no valid encounter now counts as success 0 in the mean, as it always did in the tables; before, the figure left such a seed "
            "out. The fall panels and every other figure (`fig_e1`, `fig_selected`, `fig_warmstart`, `fig_e5`) plot per-seed values or rates "
            "that the rule does not touch; their plotted values change only if a table cell above changed. The figure files themselves are "

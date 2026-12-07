@@ -61,7 +61,7 @@ def draw_robot(ax, p: RobotParams):
 
 
 def draw_circuit(ax):
-    pos = {"sL": (0.0, 0.75), "sR": (0.0, 0.25), "xL": (1.0, 0.82), "xR": (1.0, 0.18), "xH": (1.0, 0.5), "mL": (1.9, 0.82), "mR": (1.9, 0.18)}
+    pos = {"sL": (0.0, 0.75), "sR": (0.0, 0.25), "xL": (1.0, 0.82), "xR": (1.0, 0.18), "xH": (1.24, 0.5), "mL": (1.9, 0.82), "mR": (1.9, 0.18)}
     for k, (x, y) in pos.items():
         if k.startswith("s"):
             ax.add_patch(Circle((x, y), 0.07, fc="#e34a33" if k == "sL" else "0.8", ec="k", lw=0.8))
@@ -90,7 +90,7 @@ def draw_circuit(ax):
     arrow("xL", "mL", color="k", lw=1.2); arrow("xR", "mR", color="k", lw=1.2)
     ax.text(0.0, 1.0, "sensors", ha="center", fontsize=FS_SMALL); ax.text(1.0, 1.0, "cells", ha="center", fontsize=FS_SMALL)
     ax.text(1.9, 1.0, "wheels", ha="center", fontsize=FS_SMALL)
-    ax.text(0.35, -0.1, "$g_{ik}$ sensor couplings", color="#e34a33", fontsize=FS_SMALL, ha="center")
+    ax.text(0.35, -0.1, "$g_{ik}$ sensor couplings", color="0.25", fontsize=FS_SMALL, ha="center")
     ax.text(1.0, -0.3, "$w_{ij}$ recurrent couplings", color="#2c7fb8", fontsize=FS_SMALL, ha="center")
     ax.text(1.85, -0.1, "$m_i = \\tanh(x_i)$", fontsize=FS_SMALL, ha="center")
     ax.text(1.0, 1.2, r"$\tau \dot{x}_i = -x_i + \mu_i\,(z_i + \sum_k g_{ik} s_k + \sum_j w_{ij}\tanh x_j) + \sigma\,\xi_i$", ha="center", fontsize=FS)

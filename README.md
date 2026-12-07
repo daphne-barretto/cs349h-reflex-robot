@@ -201,6 +201,12 @@ were not kept and cannot be rebuilt from `checkpoints/`;
   constants, of every cell's rate (the inverse of its time constant), drawn
   once per fabricated instance of the circuit. **Noise** levels (0.2 and 0.5 on the ledge task) are the amplitude
   `noise_std` of the white noise on every cell state.
+* **Spread over seeds.** The "mean ± sd" columns of the tables print the
+  population standard deviation over the seeds (n in the denominator). The
+  error bars of `paper/fig_e1` and `paper/fig_e3` are the sample standard
+  deviation (n - 1) for a trained series, which is 1.118 times the table
+  value at five seeds, and 1.96 times the cluster standard error over the
+  rollouts of the single run for a hand design.
 * **Cell** has four uses. An analog cell is one leaky state of the
   circuit. In the tables and notes, a cell of an experiment ("mismatch
   cells", "trained in the cell") is one condition: a mismatch level and a

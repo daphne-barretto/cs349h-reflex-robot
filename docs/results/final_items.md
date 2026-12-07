@@ -132,5 +132,7 @@ The b-bit grid spans ±10; the circuit clips its recurrent couplings to ±5. `an
 | rounded to 1 bit after training | `ledge_E4_round` (b1) | 5 | 45 | 0.00 | 0 | – |
 | continuous control (+150 steps, no quantization) | `ledge_E4_cont` (b0) | 5 | 45 | 3.31 | 0 | – |
 
-Runs with a recurrent level moved by clipping: 0. Every checked bits-per-parameter circuit was evaluated exactly on the levels it stores.
+Runs with a recurrent level moved by clipping: 0. Every checked circuit was evaluated on the recurrent levels it stores.
+The other parameters (biases and sensor couplings, range ±10) of the 45 few-bit runs: none was moved, so these runs were evaluated exactly on all 18 levels they store.
+The other parameters (biases and sensor couplings, range ±10) of the 5 runs of the continuous control: 9 stored values (sensor couplings) lie outside ±10 in 5 of the 5 runs and were clipped to ±10 in the rollout (largest change 4.38). This is the ordinary parameter range of a circuit trained without a grid; it does not concern the b-bit rows.
 

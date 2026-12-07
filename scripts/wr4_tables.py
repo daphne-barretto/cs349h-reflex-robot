@@ -64,7 +64,8 @@ def main():
           "Sources and seeds for every row are in `docs/results/manifest.md`. Held-out sets: `ledge_v1` and `bump_v1` "
           "(32 instances × 64 poses = 2048 rollouts per circuit). Rates are read from `runs.csv`, which keeps four significant "
           "digits, and are rounded again to the printed precision, so the last printed digit of a cell can differ by one from the "
-          "rounding of the exact rate.", ""]
+          "rounding of the exact rate. In every \"mean ± sd\" column, sd is the population standard deviation over the seeds (n in the "
+          "denominator).", ""]
     H = ["| arm | seeds | success per seed | mean ± sd | falls % per seed | quiet speed per seed |", "|---|---|---|---|---|---|"]
 
     # ---------------------------------------------------------------- ledge, 5 %

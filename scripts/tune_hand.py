@@ -179,34 +179,47 @@ def verdict(cf, cr):
     return "mixed" if better and worse else "beats" if better else "loses" if worse else "matches"
 
 
-def summary_lines(summary):
-    """Top-of-file summary: the validation-selected three-cell circuit against the timer tuned for that level."""
+METHOD = ("Δ = circuit minus timer on the same held-out (instance, pose) cells, with the 95 % interval of a two-way cluster bootstrap that "
+          "resamples instances and poses together ({n} draws, one fixed generator per comparison). Fails are counted over all 2048 "
+          "rollouts; recovery is the success of each controller over its own judged first encounters (the convention of `final_items.md`), "
+          "not restricted to the cells judged for both.")
+
+
+def summary_lines(summary, n_boot):
+    """Top-of-file summary: the validation-selected three-cell circuit against the timer tuned for that level, and
+    against the timer with one setting for every level."""
+    head = ["| task | mismatch | trained circuit | success: circuit / timer | fails %: circuit / timer | Δ recovery (95 % CI) | Δ fails, points (95 % CI) | circuit vs timer |",
+            "|---|---|---|---|---|---|---|---|"]
     out = ["## Summary: validation-selected trained circuit against the re-tuned timer", "",
            "Held-out sets, both controllers selected on the validation set: the three-cell circuit's seed by the rule of "
-           "`scripts/val_select.py`, the timer's constants by the grid search below. Δ = circuit minus timer on identical (instance, pose) "
-           "cells, 95 % paired cluster bootstrap interval. *beats*: the circuit recovers more or fails less with an interval that excludes 0 "
+           "`scripts/val_select.py`, the timer's constants by the grid search below. " + METHOD.format(n=n_boot) + " *beats*: the circuit "
+           "recovers more or fails less with an interval that excludes 0 "
            "and is worse on neither; *loses*: the reverse; *matches*: neither interval excludes 0; *mixed*: better on one, worse on the other. "
            "(Fails = falls on the ledge, crashes on the bump task.)", "",
-           "| task | mismatch | trained circuit | success: circuit / timer | fails %: circuit / timer | Δ recovery (95 % CI) | Δ fails, points (95 % CI) | circuit vs timer |",
-           "|---|---|---|---|---|---|---|---|"]
-    tally = {}
-    for task, m, lab, v in summary:
-        arm = "adapted from the 5 % circuit" if "adapted" in lab else "random start in the cell"
-        seed = lab.rsplit("seed", 1)[1].strip() if lab.rstrip()[-1].isdigit() else ""
-        if v is None:
-            out.append(f"| {task} | {m:.0%} | {arm} | not run | | | | not part of the reported results |")
-            continue
-        s, f, ts, tf, df, cf, dr, cr = v
-        vd = verdict(cf, cr)
-        tally.setdefault((task, vd), []).append(f"{m:.0%} ({'adapted' if 'adapted' in lab else 'random start'})")
-        out.append(f"| {task} | {m:.0%} | {arm}, seed {seed} | {s:.2f} / {ts:.2f} | {f:.1f} / {tf:.1f} | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | "
-                   f"{df:+.2f} ({cf[0]:+.2f} to {cf[1]:+.2f}) | **{vd}** |")
-    out.append("")
-    for task in TASK:
-        parts = [f"{vd} at " + ", ".join(v) for (t, vd), v in tally.items() if t == task]
-        if parts:
-            out.append(f"{task.capitalize()} escape: the validation-selected circuit " + "; ".join(parts) + ".")
-    out.append("")
+           "The grid search gives two timers, both selected on the validation sets only: one tuned for each mismatch level, and one setting "
+           "for every level (constants under \"Selected settings\"). The first table compares the circuit with the timer tuned for that "
+           "level, the second with the one-setting timer.", ""]
+    for which, title in ((0, "Against the timer tuned for that level:"), (1, "Against the timer with one setting for every level:")):
+        out += [title, ""] + head
+        tally = {}
+        for task, m, lab, per_timer in summary:
+            arm = "adapted from the 5 % circuit" if "adapted" in lab else "random start in the cell"
+            seed = lab.rsplit("seed", 1)[1].strip() if lab.rstrip()[-1].isdigit() else ""
+            v = per_timer[which] if per_timer is not None else None
+            if v is None:
+                out.append(f"| {task} | {m:.0%} | {arm} | not run | | | | not part of the reported results |")
+                continue
+            s, f, ts, tf, df, cf, dr, cr = v
+            vd = verdict(cf, cr)
+            tally.setdefault((task, vd), []).append(f"{m:.0%} ({'adapted' if 'adapted' in lab else 'random start'})")
+            out.append(f"| {task} | {m:.0%} | {arm}, seed {seed} | {s:.2f} / {ts:.2f} | {f:.1f} / {tf:.1f} | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) | "
+                       f"{df:+.2f} ({cf[0]:+.2f} to {cf[1]:+.2f}) | **{vd}** |")
+        out.append("")
+        for task in TASK:
+            parts = [f"{vd} at " + ", ".join(v) for (t, vd), v in tally.items() if t == task]
+            if parts:
+                out.append(f"{task.capitalize()} escape: the validation-selected circuit " + "; ".join(parts) + ".")
+        out.append("")
     return out
 
 
@@ -260,8 +273,9 @@ def report():
         # held-out
         hsw = "runs/ledge_C" if task == "ledge" else "runs/bump_H"
         md += ["### Held-out results", "",
-               f"Δ columns: controller minus the hand timer tuned for that level on identical (instance, pose) cells, 95 % paired cluster bootstrap "
-               f"interval (a trained arm: mean over its seeds, a lost seed counting with its own success). *Validation-selected seed*: the one "
+               f"Δ columns: controller minus the hand timer tuned for that level on the same (instance, pose) cells, 95 % two-way cluster "
+               f"bootstrap interval over instances and poses, as in the summary (a trained arm: mean over its seeds, a lost seed counting "
+               f"with its own success). *Validation-selected seed*: the one "
                f"circuit a designer would deploy, chosen on the validation set by the rule of `scripts/val_select.py`, which is the like-for-like "
                f"comparison with a timer that was itself selected on the validation set.", "",
                f"| mismatch | controller | seeds | success per seed | {bad} % per seed | Δ {bad} vs tuned timer, points (95 % CI) | Δ recovery vs tuned timer (95 % CI) |",
@@ -304,8 +318,13 @@ def report():
                 R = [fi.res(r) for _, r in runs]
                 (df, cf), (dr, cr), _, _ = fi.paired_pooled(runs, tuned)
                 if "validation-selected" in lab:
-                    summary.append((task, m, lab, (fi.val(R[0]["encounter_success"]), 100 * fi.val(R[0]["failure_rate"]),
-                                                   fi.val(rt["encounter_success"]), 100 * fi.val(rt["failure_rate"]), df, cf, dr, cr)))
+                    own = (fi.val(R[0]["encounter_success"]), 100 * fi.val(R[0]["failure_rate"]))
+                    per_timer = [own + (fi.val(rt["encounter_success"]), 100 * fi.val(rt["failure_rate"]), df, cf, dr, cr), None]
+                    if single:
+                        ru = fi.res(single)
+                        (du, cu), (dv, cv), _, _ = fi.paired_pooled(runs, single)
+                        per_timer[1] = own + (fi.val(ru["encounter_success"]), 100 * fi.val(ru["failure_rate"]), du, cu, dv, cv)
+                    summary.append((task, m, lab, per_timer))
                 md.append(f"| {m:.0%} | {lab} | {len(runs)} | {fi.seeds_txt([r['encounter_success'] for r in R])} | "
                           f"{fi.seeds_txt([r['failure_rate'] for r in R], 1, 100)} | {df:+.1f} ({cf[0]:+.1f} to {cf[1]:+.1f}) | {dr:+.2f} ({cr[0]:+.2f} to {cr[1]:+.2f}) |")
         md.append("")
@@ -318,7 +337,7 @@ def report():
             for r in sorted(rows, key=rank_key(task))[:10]:
                 md.append("| " + " | ".join(f"{r[k]:g}" for k in GRID) + f" | {r['success']:.2f} | {100 * r['bad']:.1f} | {r['stalled']:.2f} |")
             md.append("")
-    md[head:head] = summary_lines(summary)
+    md[head:head] = summary_lines(summary, fi.N_BOOT)
     OUT.write_text("\n".join(md) + "\n")
     print("wrote", OUT)
 

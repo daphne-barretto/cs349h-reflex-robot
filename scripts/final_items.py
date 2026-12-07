@@ -314,6 +314,7 @@ def section_few_bit_check(md):
     arms += [(f"rounded to {bits(b)} after training", "ledge_E4_round", f"b{b}") for b in (6, 4, 3, 2, 1)]
     arms += [("continuous control (+150 steps, no quantization)", "ledge_E4_cont", "b0")]
     n_moved, n_missing = 0, 0
+    other = {k: {"runs": 0, "params": 0, "moved_runs": 0, "moved": []} for k in ("few-bit", "continuous")}     # biases and sensor couplings
     for label, sweep, variant in arms:
         runs = find(f"runs/{sweep}", variant)
         if not runs:
@@ -324,19 +325,40 @@ def section_few_bit_check(md):
         for seed, r in runs:
             z = np.load(Path(r) / "params.npz", allow_pickle=True)
             names = [str(n) for n in z["names"]]
-            w = [(n, float(a), float(e)) for n, a, e in zip(names, z["analog"], z["effective"]) if n.startswith("w[")]
+            every = [(n, float(a), float(e)) for n, a, e in zip(names, z["analog"], z["effective"])]
+            w = [x for x in every if x[0].startswith("w[")]
             n_levels += len(w)
             biggest = max([biggest] + [abs(a) for _, a, _ in w])
             off = [f"{n} {a:+.2f} → {e:+.2f}" for n, a, e in w if abs(a - e) > 1e-9]
             if off:
                 bad.append(f"seed {seed}: " + "; ".join(off))
+            moved = [(n, a, e) for n, a, e in every if not n.startswith("w[") and abs(a - e) > 1e-9]
+            kind = "few-bit" if variant != "b0" else "continuous"
+            other[kind]["runs"] += 1
+            other[kind]["params"] = len(every)
+            other[kind]["moved_runs"] += bool(moved)
+            other[kind]["moved"] += moved
         n_moved += len(bad)
         md.append(f"| {label} | `{sweep}` ({variant}) | {len(runs)} | {n_levels} | {biggest:.2f} | {len(bad)} | {' / '.join(bad) if bad else '–'} |")
     if n_missing:
         md += ["", f"{n_missing} arm(s) have no saved circuit here and are not checked; the statement below covers the others only."]
     md += ["", f"Runs with a recurrent level moved by clipping: {n_moved}." + (" Their rows in the bits table describe a circuit that is not on "
-           "the stated grid for the couplings listed." if n_moved else " Every checked bits-per-parameter circuit was evaluated exactly on "
-           "the levels it stores."), ""]
+           "the stated grid for the couplings listed." if n_moved else " Every checked circuit was evaluated on the recurrent levels it stores.")]
+    for kind, name in (("few-bit", "few-bit runs"), ("continuous", "runs of the continuous control")):
+        o = other[kind]
+        if not o["runs"]:
+            continue
+        txt = f"The other parameters (biases and sensor couplings, range ±10) of the {o['runs']} {name}: "
+        if not o["moved"]:
+            txt += f"none was moved, so these runs were evaluated exactly on all {o['params']} levels they store."
+        else:
+            kinds = sorted({"sensor couplings" if n.startswith("g[") else "biases" for n, _, _ in o["moved"]})
+            txt += (f"{len(o['moved'])} stored values ({' and '.join(kinds)}) lie outside ±10 in {o['moved_runs']} of the {o['runs']} runs and "
+                    f"were clipped to ±10 in the rollout (largest change {max(abs(a - e) for _, a, e in o['moved']):.2f}). "
+                    + ("This is the ordinary parameter range of a circuit trained without a grid; it does not concern the b-bit rows."
+                       if kind == "continuous" else "These rows describe a circuit that is not on the stated grid for those parameters."))
+        md.append(txt)
+    md.append("")
 
 
 def main():

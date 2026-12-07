@@ -2013,7 +2013,7 @@ value in the mismatch cells. (8) The selection rule rounds validation
 success to the nearest 0.005; its earlier wording ("ties within 0.005")
 differs from that in 3 of 89 cells.
 
-## Results of the experiments left open in the WR3 draft (Nov 27 onward)
+## Results of the experiments left open in WR3 (Nov 27 onward)
 
 Run directories are not kept in git. For the experiments below the sweeps were regenerated from
 the committed configs (environment: `scripts/setup_env.sh`);
@@ -2268,6 +2268,15 @@ those of Nov 14, cell by cell.
 circuit clips recurrent couplings to ±5; `docs/results/final_items.md`,
 section 6, compares the stored and the used recurrent levels of every
 bits-per-parameter run of E4.
+*Validation-selected circuit against the tuned timers.*
+`docs/results/hand_tuning.md` opens with this comparison at every level,
+with paired intervals. Ledge: the selected three-cell circuit is not
+separated from the timer tuned per level at 5, 10, 20 or 30 % (5 %: 0.87
+against 0.91, Δ recovery −0.04, −0.15 to +0.08), and it is below the
+one-setting timer at 5 % (0.87 against 0.99, −0.12, −0.22 to −0.03).
+Bump: not separated from the per-level timer at 5 and 10 % with a random
+start (the 5 % circuit adapted at 10 % crashes more, +0.73 points, +0.05
+to +1.71), ahead at 20 and 30 %.
 *Left as future work, not part of the reported results:* a wider
 sampling-period study of B4, the re-scoring of every comparison under
 other recovery criteria (`docs/results/criterion_sensitivity.md` and

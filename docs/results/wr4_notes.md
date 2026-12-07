@@ -238,7 +238,7 @@ from the runs (sources per item in `manifest.md`).
 Videos of single runs are made with `scripts/make_video.py` and are not
 in the repository.
 
-## Corrections to the WR3 draft text (Nov 14)
+## Corrections to the WR3 text (Nov 14)
 
 * Wall avoidance: the trained circuit keeps 0.11 m from the walls (not
   0.07 m); the hand circuit's 0.18 m is right.

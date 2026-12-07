@@ -2,6 +2,10 @@
 
 Writes docs/results/paper/: fig_e1 (T1 collision rate vs mismatch), fig_e3 (T2 falls and success vs mismatch at three noise levels), fig_selected (validation-selected circuits vs the hand timer), fig_warmstart (random start vs adapted 5 % circuit), fig_e5 (controller time scale), each as PDF and PNG; tab_validity.tex, tab_t2.tex, tab_t2_full.tex, tab_e2.tex, tab_e4.tex, tab_selected.tex. Every number comes from
 runs.csv files written by scripts/sweep.py; the manifest (docs/results/manifest.md) lists the sweeps.
+
+Error bars of fig_e1 and fig_e3. A trained series (five seeds per point): the sample standard deviation over the seeds
+(n - 1 in the denominator), which is 1.118 times the population standard deviation that the "mean ± sd" columns of
+wr4_tables.md print. A hand design (one run per point): 1.96 x the cluster standard error over the rollouts of that run.
 """
 
 import csv
@@ -110,7 +114,7 @@ def fig_e3():
             if i == 1:
                 ax.set_xlabel("mismatch $\\sigma_m$", fontsize=10)
             ax.tick_params(labelsize=9); ax.grid(alpha=0.3)
-    axes[0, 0].set_ylim(-1, 40); axes[1, 0].set_ylim(-0.02, 1.05)
+    axes[0, 0].set_ylim(-2.5, 42); axes[1, 0].set_ylim(-0.06, 1.2)        # every error-bar end and marker inside the frame
     by_label = {}
     for ax in axes.ravel():                               # one entry per series, whichever panel has it
         for h, lab in zip(*ax.get_legend_handles_labels()):
@@ -141,7 +145,7 @@ def tab_validity():
                            ("D1", "digital timer", "two states")):
         b = best(fam)
         if b:
-            lines.append(f"{name} ({mem}) & {b['encounter_success']:.2f} & {100 * b['failure_rate']:.1f} \\\\")
+            lines.append(f"{name} & {mem} & {b['encounter_success']:.2f} & {100 * b['failure_rate']:.1f} \\\\")
     B3 = rows("runs/ledge_B3b")
     if B3:
         for h in sorted({int(r["mlp.hidden"]) for r in B3}):
