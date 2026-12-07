@@ -2259,10 +2259,11 @@ circuits (entries above), and a first B4 sampling-period sweep at a
 3.125 ms solver step (`ledge_P1` → `ledge_P2`,
 `docs/results/b4_period.md`).
 *Saved circuits.* The run directories of Nov 14 had not been kept, so
-every sweep behind the paper's tables and figures was trained again from
-its committed definition and seeds, and the trained parameters of every
-run are now in `checkpoints/`. `docs/results/number_changes.md` compares
-the regenerated tables with those of Nov 14, cell by cell.
+every sweep behind the paper's tables and figures was run again from its
+committed definition and seeds (trained again where the sweep trains),
+and the parameters of every run are now in `checkpoints/`.
+`docs/results/number_changes.md` compares the regenerated tables with
+those of Nov 14, cell by cell.
 *Few-bit check.* The few-bit circuits live on a grid over ±10 while the
 circuit clips recurrent couplings to ±5; `docs/results/final_items.md`,
 section 6, compares the stored and the used recurrent levels of every

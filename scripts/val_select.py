@@ -50,7 +50,9 @@ def main(argv=None):
           "(`scripts/reeval.py`, same evaluation hardware settings as the cell), one seed is selected by a rule fixed in advance "
           "(highest validation success after rounding to the nearest 0.005; ties to the lower validation fall rate, then the lower seed), and that "
           "seed's held-out result is reported. \"3 of 5\" applies the rule to each of the ten subsets of three seeds: the "
-          "lowest and mean held-out success of the selected circuit, and in how many subsets it is at least 0.80.", ""]
+          "lowest and mean held-out success of the selected circuit, and in how many subsets it is at least 0.80. Rates are read from "
+          "`runs.csv` (four significant digits) and rounded again, so the last printed digit of a cell can differ by one from the "
+          "rounding of the exact rate.", ""]
     for d in dirs:
         vrows = read(Path(d) / "runs.csv")
         groups = {}

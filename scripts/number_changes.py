@@ -6,13 +6,21 @@ The tables as they stood on Nov 14 are kept in docs/results/nov14/. This script 
 the same files as they are now (docs/results/wr4_tables.md, val_selection.md, paired_stats.md, derisk.md and the
 LaTeX tables under docs/results/paper/), and lists every cell that differs with its old value and its new value.
 
-Three things changed between the two states:
-  * the run directories of Nov 14 were not kept; every sweep was trained again from the committed sweep
-    definitions and seeds (docs/results/manifest.md). A sweep reproduces when every per-seed value it contributes
-    to these tables is identical to the printed precision;
+What changed between the two states:
+  * the run directories of Nov 14 were not kept; every sweep that existed on Nov 14 was run again from its
+    committed definition and seeds (docs/results/manifest.md): trained where the sweep trains, evaluated only where
+    it holds hand or digital designs or evaluates saved circuits. A sweep reproduces when every per-seed value it
+    contributes to these tables is identical to the printed precision. The sweeps in ADDED_AFTER were first run
+    after Nov 14 and have no earlier value;
   * the seed means of the E3 figure count a seed with no valid encounter as success 0 (they left such a seed out
-    before); the tables always counted it as 0. The figure values are computed here under both rules;
-  * nothing else: the scripts that write these tables are unchanged.
+    before); the tables always counted it as 0. The figure points are computed here from the current runs under
+    both rules (the Nov 14 figure files are not read);
+  * the scripts that write these tables compute the same values as on Nov 14: paired_stats.py and derisk_table.py
+    are unchanged, wr4_tables.py and val_select.py changed in wording only, and paper_figures.py changed in the
+    layout and counting rule of the E3 figure and stops with an error where it used to print a marker.
+
+The comparison covers these ten files and the E3 figure. The older result documents listed in
+docs/results/manifest.md are kept as they were and are not compared here.
 
 A cell that holds an interval "x (a to b)" changes verdict when 0 was outside the old interval and is inside the
 new one, or the reverse; such cells are listed first. Sweeps that do not reproduce are listed first as well.
@@ -20,8 +28,9 @@ new one, or the reverse; such cells are listed first. Sweeps that do not reprodu
 Which cells a sweep stands behind is measured, not typed: `wr4_tables.py` is run once per sweep with that sweep's
 runs left out (its own run directory and its rows in every re-evaluation), and the cells that change are the
 sweep's cells. Rows of `val_selection.md` name their source sweep, and the headings of `paired_stats.md` name the
-two sweeps they compare. The last section lists every sweep of the pipeline with the number of its cells, how
-many of them had a value on Nov 14 and how many of those differ.
+two sweeps they compare. The last section lists every sweep of the pipeline with the number of its cells in these
+three files, how many of them had a value on Nov 14 and how many of those differ; the cells of `derisk.md` and of
+the LaTeX tables are compared but not attributed to a sweep.
 """
 
 import contextlib
@@ -44,6 +53,7 @@ TEX_FILES = ("paper/tab_validity.tex", "paper/tab_t2.tex", "paper/tab_t2_full.te
              "paper/tab_selected.tex")
 LABEL_COLUMNS = {"arm", "controller", "circuit", "metric", "mismatch", "noise", "bits", "k", "seed", "setting", "source sweep",
                  "variant"}
+ADDED_AFTER = ("ledge_P1", "ledge_P2", "ledge_S1", "ledge_S2", "ledge_S3", "ledge_Ht", "bump_Ht")   # first run after Nov 14
 INTERVAL = re.compile(r"([+\-−]?\d+(?:\.\d+)?)\s*\(\s*([+\-−]?\d+(?:\.\d+)?)\s*(?:to|,)\s*([+\-−]?\d+(?:\.\d+)?)\s*\)")
 
 def split_row(line):
@@ -84,6 +94,21 @@ def tex_tables(text):
     return {("table", 0): (["arm"] + header[1:], body)}
 
 
+def columns(header, width):
+    """One name per column; a name that occurs again in the header gets its occurrence number."""
+    out, seen = [], {}
+    for i in range(max(width, len(header))):
+        h = header[i] if i < len(header) else f"column {i + 1}"
+        seen[h] = seen.get(h, 0) + 1
+        out.append(h if seen[h] == 1 else f"{h} ({seen[h]})")
+    return out
+
+
+def table_name(key):
+    """The heading of a table; the second and later tables under one heading get their number."""
+    return key[0] if key[1] == 0 else f"{key[0]} (table {key[1] + 1})"
+
+
 def keyed(header, rows):
     lab = [i for i, h in enumerate(header) if h.lower() in LABEL_COLUMNS] or [0]
     out, seen = {}, {}
@@ -117,29 +142,31 @@ def compare_file(name):
         for rk in list(ko) + [k for k in kn if k not in ko]:
             label = " / ".join(map(str, rk))
             if rk not in ko or rk not in kn:
-                notes.append(f"\"{key[0]}\": row \"{label}\" is only in the {'new' if rk in kn else 'Nov 14'} file")
+                notes.append(f"\"{table_name(key)}\": row \"{label}\" is only in the {'new' if rk in kn else 'Nov 14'} file")
                 continue
-            for i in range(max(len(ko[rk]), len(kn[rk]))):
+            width = max(len(ko[rk]), len(kn[rk]))
+            cols = columns(hn, width)
+            for i in range(width):
                 if i in lab:
                     continue
                 a = ko[rk][i] if i < len(ko[rk]) else ""
                 b = kn[rk][i] if i < len(kn[rk]) else ""
                 n_cells += 1
                 if a != b:
-                    col = (hn[i] if i < len(hn) else ho[i] if i < len(ho) else f"column {i + 1}")
-                    diffs.append((key[0], label, col, a, b))
+                    diffs.append((table_name(key), label, cols[i], a, b))
     return diffs, notes, n_cells
 
 
 def cell_map(tables):
     """{(heading, row label, column): value} over the cells of parsed tables that are not labels."""
     out = {}
-    for (heading, _), (header, rows) in tables.items():
+    for key, (header, rows) in tables.items():
         lab, k = keyed(header, rows)
         for rk, r in k.items():
+            cols = columns(header, len(r))
             for i, c in enumerate(r):
                 if i not in lab:
-                    out[(heading, " / ".join(map(str, rk)), header[i] if i < len(header) else f"column {i + 1}")] = c
+                    out[(table_name(key), " / ".join(map(str, rk)), cols[i])] = c
     return out
 
 
@@ -236,6 +263,7 @@ def main():
         had = [c for c in owned[s] if old_cells[c[0]].get(c[1:], "") not in ("", "not run")]
         status[s] = (len(owned[s]), len(had), len([c for c in had if c in differing]))
     bad = [s for s in pipeline if status[s][2]]
+    assert all(s in status and not status[s][1] for s in ADDED_AFTER), "a sweep listed as first run after Nov 14 has a Nov 14 value"
 
     def verdict(s):
         n, had, diff = status[s]
@@ -245,11 +273,12 @@ def main():
             return "reproduces"
         if n:
             return "no Nov 14 value: first run after Nov 14"
+        new = "first run after Nov 14; " if s in ADDED_AFTER else ""
         kids = children[s]
         if kids:
-            return "no cell of its own; starting point of " + ", ".join(f"`{k}` ({'does not reproduce' if k in bad else 'reproduces' if status[k][1] else 'see its row'})"
-                                                                         for k in kids)
-        return "not in the compared tables (`manifest.md` names the document that reports it)"
+            return new + "no cell of its own; starting point of " + ", ".join(
+                f"`{k}` ({'does not reproduce' if k in bad else 'reproduces' if status[k][1] else 'see its row'})" for k in kids)
+        return new + "no cell in these three files (`manifest.md` names the documents that report it)"
 
     def owners(name, h, lab, col):
         return [s for s in pipeline if (name, h, lab, col) in owned[s]]
@@ -257,15 +286,17 @@ def main():
     md = ["# Values that changed since the tables of Nov 14, 2026", "",
           "Generated by `scripts/number_changes.py` (docstring: what is compared and why values can differ). The Nov 14 tables are kept in "
           "`docs/results/nov14/`; the current ones are `wr4_tables.md`, `val_selection.md`, `paired_stats.md`, `derisk.md` and the LaTeX "
-          "tables in `paper/`.", "",
+          "tables in `paper/`. The comparison covers these ten files and the E3 figure. The older result documents listed in "
+          "`manifest.md` are kept as they were and are not compared here; `manifest.md` lists the five text lines edited in two of them.", "",
           "## At a glance", "",
-          f"* Cells compared: **{total}** table cells in {len(MD_FILES) + len(TEX_FILES)} files and **{n_fig}** points of the E3 figure.",
+          f"* Cells compared: **{total}** table cells in {len(MD_FILES) + len(TEX_FILES)} files. The **{n_fig}** success points of the E3 "
+          "figure were computed from the current runs under the counting rule of Nov 14 and under the current one.",
           f"* Values that differ: **{n_changed}** ({n_changed - len(fig)} table cells, {len(fig)} figure points).",
           f"* Verdict changes (an interval that excluded 0 now includes it, or the reverse): **{len(flips)}**" + (":" if flips else "."),
           ]
     md += [f"  * `{n}`, {h}, {lab}, {col}: {a} → {b}" for n, h, lab, col, a, b in flips]
-    md += [f"* Sweeps trained again that do not reproduce their Nov 14 values: **{len(bad)}** of {sum(1 for s in pipeline if status[s][1])} "
-           "that have a Nov 14 value in these tables" + (":" if bad else ".")]
+    md += [f"* Sweeps run again that do not reproduce their Nov 14 values: **{len(bad)}** of {sum(1 for s in pipeline if status[s][1])} "
+           "that have a Nov 14 value in `wr4_tables.md`, `val_selection.md` or `paired_stats.md`" + (":" if bad else ".")]
     md += [f"  * `{s}`: {status[s][2]} of {status[s][1]} cells differ" for s in bad]
     md += [f"* Rows or tables present in one state only: **{len(structural)}**" + (":" if structural else ".")]
     md += [f"  * {s}" for s in structural]
@@ -273,7 +304,10 @@ def main():
     md += ["## Table cells that differ", ""]
     if n_changed - len(fig) == 0:
         md += ["None. Every cell of every compared table is identical to its Nov 14 value: the circuits trained again give the same "
-               "per-seed values to the printed precision, and the table scripts are unchanged.", ""]
+               "per-seed values to the printed precision, and the scripts that write these tables compute the same values as on Nov 14 "
+               "(`paired_stats.py` and `derisk_table.py` are unchanged, `wr4_tables.py` and `val_select.py` changed in wording only, "
+               "`paper_figures.py` changed in the layout and counting rule of `fig_e3` and stops with an error where it used to print a "
+               "marker).", ""]
     for name, ds in all_diffs.items():
         if not ds:
             continue
@@ -292,7 +326,8 @@ def main():
            "`paper/fig_e3`: the plotted mean and error bar (standard deviation over the seeds) of the success panels. Counting rule: a seed "
            "with no valid encounter now counts as success 0 in the mean, as it always did in the tables; before, the figure left such a seed "
            "out. The fall panels and every other figure (`fig_e1`, `fig_selected`, `fig_warmstart`, `fig_e5`) plot per-seed values or rates "
-           "that the rule does not touch; they change only if a table cell above changed.", ""]
+           "that the rule does not touch; their plotted values change only if a table cell above changed. The figure files themselves are "
+           "drawn again at every run and are not compared (`fig_e3` also has a new layout).", ""]
     if fig:
         md += ["| panel | series | noise std | mismatch | seeds | Nov 14 rule: mean ± sd | now: mean ± sd | reason |", "|---|---|---|---|---|---|---|---|"]
         md += [f"| {p} | {s} | {noise:g} | {m:g} | {n} | {a} | {b} | counting rule (a seed with no valid encounter counts as 0) |" for p, s, noise, m, a, b, n in fig]
@@ -300,11 +335,13 @@ def main():
         md += ["None: no plotted arm has a seed without a valid encounter, so the rule changes no point."]
     md.append("")
     md += ["## Every sweep of the pipeline against its Nov 14 values", "",
-           "The run directories of Nov 14 were not kept, so every sweep was trained again from its committed definition and seeds. "
+           "The run directories of Nov 14 were not kept, so every sweep that existed on Nov 14 was run again from its committed definition "
+           "and seeds: trained where the sweep trains, evaluated only where it holds hand or digital designs or evaluates saved circuits. "
+           f"{len(ADDED_AFTER)} sweeps were first run after Nov 14 and have no earlier value (" + ", ".join(f"`{s}`" for s in ADDED_AFTER) + "). "
            "\"Cells\" counts the cells of `wr4_tables.md`, `val_selection.md` and `paired_stats.md` that the sweep stands behind (per-seed "
-           "values, their means and the intervals computed from them); a sweep reproduces when every one of its cells that had a value on "
-           "Nov 14 is identical now. A first-stage sweep has no cell of its own: its circuits are the starting point of the sweep named in "
-           "its row.", "",
+           "values, their means and the intervals computed from them); the cells of `derisk.md` and of the LaTeX tables are compared above "
+           "but not counted per sweep. A sweep reproduces when every one of its cells that had a value on Nov 14 is identical now. A "
+           "first-stage sweep has no cell of its own: its circuits are the starting point of the sweep named in its row.", "",
            "| sweep | cells | with a Nov 14 value | differ | result |", "|---|---|---|---|---|"]
     md += [f"| `{s}` | {status[s][0]} | {status[s][1]} | {status[s][2]} | {verdict(s)} |" for s in pipeline]
     md.append("")
